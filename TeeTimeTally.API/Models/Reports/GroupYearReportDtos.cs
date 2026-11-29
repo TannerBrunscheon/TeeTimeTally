@@ -1,4 +1,4 @@
-namespace TeeTimeTally.Shared.Reports;
+namespace TeeTimeTally.API.Models.Reports;
 
 public record PlayerYearStatsDto(
     Guid GolferId,

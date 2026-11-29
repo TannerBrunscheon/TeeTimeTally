@@ -3,7 +3,8 @@
 	"build": {
 		"builder": "DOCKERFILE",
 		"watchPatterns": [
-			"/TeeTimeTally.API/*",
+			"/TeeTimeTally.API/**",
+			"/Directory.Packages.props",
 			"/build/Dockerfiles/API.Dockerfile",
 			"/build/Railway/api.railway.json"
 		],
@@ -13,6 +14,7 @@
 		"runtime": "V2",
 		"numReplicas": 1,
 		"sleepApplication": false,
+		"healthcheckPath": "/health",
 		"multiRegionConfig": {
 			"us-east4-eqdc4a": {
 				"numReplicas": 1
@@ -22,10 +24,10 @@
 		"restartPolicyMaxRetries": 10
 	},
 	"environments": {
-        "test": {
-            "deploy": {
-                "sleepApplication": true
-            }
-        }
-    }
+		"test": {
+			"deploy": {
+				"sleepApplication": true
+			}
+		}
+	}
 }

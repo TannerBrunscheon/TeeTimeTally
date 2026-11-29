@@ -1,107 +1,61 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Scalar.AspNetCore;
 using System.Globalization;
 using System.Security.Claims;
 using TeeTimeTally.API.Identity;
 using TeeTimeTally.API.Services;
 
-
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 var cultureInfo = new CultureInfo("en-US");
 CultureInfo.DefaultThreadCurrentCulture = cultureInfo;
 CultureInfo.DefaultThreadCurrentUICulture = cultureInfo;
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-// Add FastEndpoints services
-builder.Services.AddFastEndpoints();
 
-builder.Services.AddSwaggerGen(options =>
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-	// adds a security definition named "Bearer" to Swagger, 
-	// specifying that the API uses JWT Bearer tokens for authentication.
-	options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
-	{
-		Description = "JWT Authorization: Bearer {token}",
-		Name = "Authorization",
-		In = ParameterLocation.Header,
-		Type = SecuritySchemeType.Http,
-		Scheme = "Bearer"
-	});
-
-	options.AddSecurityRequirement(new OpenApiSecurityRequirement()
-	{
-		{
-			new OpenApiSecurityScheme
-			{
-				Reference = new OpenApiReference
-				{
-					Type = ReferenceType.SecurityScheme,
-					Id = "Bearer"
-				},
-			},
-			new List<string>()
-		}
-	});
+	options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+	options.KnownIPNetworks.Clear();
+	options.KnownProxies.Clear();
 });
+
+builder.Services.AddOpenApi();
+builder.Services.AddFastEndpoints();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 	.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
 	{
 		options.Authority = builder.Configuration["Auth0:Domain"];
-		options.Audience = builder.Configuration["Auth0:Audience"]; // Audience can also be set directly here
+		options.Audience = builder.Configuration["Auth0:Audience"];
 		options.TokenValidationParameters = new TokenValidationParameters
 		{
 			ValidIssuer = builder.Configuration["Auth0:Domain"],
 			NameClaimType = ClaimTypes.NameIdentifier,
-			// IMPORTANT: Change RoleClaimType to "permissions"
-			// This is crucial for Auth0 JWTs where permissions are in a 'permissions' array claim.
-			RoleClaimType = "permissions", // <--- THIS IS THE KEY CHANGE
-			ValidateLifetime = true,
-			// IssuerSigningKeyResolver is usually not needed unless you have custom key retrieval logic
-			// IssuerSigningKeyResolver = (token, securityToken, kid, parameters) => {
-			//     return new List<SecurityKey>();
-			// },
-			// AuthenticationType is generally not set here; it's handled by the scheme name.
-			// Removing it to avoid potential conflicts or redundancy.
-			// AuthenticationType = JwtBearerDefaults.AuthenticationScheme // Removed this line
+			RoleClaimType = "permissions",
+			ValidateLifetime = true
 		};
 		options.Events = new JwtBearerEvents
 		{
 			OnAuthenticationFailed = context =>
 			{
 				var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-				logger.LogWarning(context.Exception, "API Auth Failed");
+				logger.LogWarning(context.Exception, "API authentication failed");
 				return Task.CompletedTask;
 			},
 			OnTokenValidated = context =>
 			{
 				var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-				logger.LogInformation("API Token validated for: {User}", context.Principal!.Identity!.Name);
-				if (logger.IsEnabled(LogLevel.Debug))
-				{
-					logger.LogDebug("Claims after JwtBearer validation:");
-					foreach (var claim in context.Principal.Claims)
-					{
-						logger.LogDebug("  Type: {Type}, Value: {Value}", claim.Type, claim.Value);
-					}
-				}
+				logger.LogDebug("API token validated for subject: {User}", context.Principal?.Identity?.Name);
 				return Task.CompletedTask;
 			},
 			OnChallenge = context =>
 			{
 				var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-				logger.LogWarning("API OnChallenge: {Error} - {Description}", context.Error, context.ErrorDescription);
-				return Task.CompletedTask;
-			},
-			OnMessageReceived = context =>
-			{
-				var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-				logger.LogDebug("API Message Received. Token: {HasToken}", string.IsNullOrEmpty(context.Token) ? "NOT FOUND" : "FOUND");
+				logger.LogWarning("API auth challenge: {Error} - {Description}", context.Error, context.ErrorDescription);
 				return Task.CompletedTask;
 			}
 		};
@@ -109,52 +63,56 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddNpgsqlDataSource(builder.Configuration["DBConnectionString"]!);
+var dbConnectionString = builder.Configuration["DBConnectionString"]
+	?? throw new InvalidOperationException("Configuration value 'DBConnectionString' is required.");
 
-// Register application services
-builder.Services.AddScoped<TeeTimeTally.API.Services.ReportService>();
-// Hosted service to periodically refresh materialized views (configurable via MaterializedViewRefresh:IntervalMinutes)
-builder.Services.AddHostedService<MaterializedViewRefresher>();
+builder.Services.AddNpgsqlDataSource(dbConnectionString);
+builder.Services.AddScoped<ReportService>();
 
+// Temporary until Phase 2 replaces 22-scope RBAC with DB-backed Admin / Per-Group Scorer / Standard User roles
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, ApplicationAuthorizationPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, ScopeAuthorizationHandler>();
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+{
+	allowedOrigins = ["http://localhost:5173", "http://localhost:8080"];
+}
+
 builder.Services.AddCors(options =>
 {
-	options.AddPolicy("AllowSpecificOrigin",
-		builder =>
+	options.AddPolicy("AllowedOrigins", policy =>
+	{
+		if (allowedOrigins.Length > 0)
 		{
-			builder
-			.WithOrigins(["https://localhost:7248", "https://localhost:5054"])
-			.AllowAnyMethod()
-			.AllowAnyHeader()
-			.AllowCredentials();
-		});
+			policy
+				.WithOrigins(allowedOrigins)
+				.AllowAnyMethod()
+				.AllowAnyHeader()
+				.AllowCredentials();
+		}
+	});
 });
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+app.UseForwardedHeaders();
+
+if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
-	app.UseSwagger();
-	app.UseSwaggerUI();
+	app.MapOpenApi();
+	app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
-
-app.UseCors("AllowSpecificOrigin");
-
+app.UseCors("AllowedOrigins");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+
 app.UseFastEndpoints(config =>
 {
-	config.Endpoints.RoutePrefix = "api"; // Optional: if you want all FastEndpoints to be under /api
+	config.Endpoints.RoutePrefix = "api";
 });
-
-
-
-app.UseCors("AllowSpecificOrigin");
 
 app.Run();
