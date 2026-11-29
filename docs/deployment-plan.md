@@ -31,7 +31,7 @@ flowchart LR
 | `Auth0 SPA Client ID` *(new app)* | `TMsRnTBwaFnRLOzRepd6MA9d3MyQcNUc` | `TMsRnTBwaFnRLOzRepd6MA9d3MyQcNUc` | *(same or prod app)* | Verified |
 | `Auth0 API Audience` | `https://teetimetally.com/api` | `https://teetimetally.com/api` | `https://teetimetally.com/api` | Verified |
 | `Web Public URL` | `http://localhost:5173` / `:8080` | `https://teetimetallytest.up.railway.app` *(moved from `UI` -> `Vue`)* | `TBD` | Verified |
-| `API Public URL` | `http://localhost:5200` | `https://api-test-0d6fb75b.up.railway.app` | `TBD` | Verified |
+| `API Internal URL` | `http://localhost:5200` | `http://teetimetally.railway.internal:8080` *(private; proxied by Caddy `/api/*`)* | `http://teetimetally.railway.internal:8080` *(private)* | Verified |
 | `Railway Services (test)` | — | `API`, `Vue` (`/build/Railway/web.railway.json`), `UI` (retired), `Flyway`, `Database` | *(Off-limits to agent)* | Verified |
 
 ---
