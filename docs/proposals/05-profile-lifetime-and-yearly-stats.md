@@ -20,7 +20,7 @@ Because pairings rotate from week to week, we can separate **how good *you* are*
 
 ---
 
-## 2. Five Backward-Compatible Individual Metrics (Separating *You* from *Your Partners*)
+## 2. Four Backward-Compatible Individual Metrics (Separating *You* from *Your Partners*)
 
 ### 2.1 Field-Adjusted Strokes Gained (`Strokes vs. Field` / Round)
 * **Why raw scoring average lies:** Shooting `68` on a windy day where the rest of the group averages `72` (`-4.0 vs. field`) is far more impressive than shooting `67` on a calm day where the group averages `65` (`+2.0 vs. field`).
@@ -56,12 +56,6 @@ From the 18 hole rows already stored per round:
 2. **Front 9 vs. Back 9 Closing Split:** `Avg Front 9 (34.6)` vs. `Avg Back 9 (33.7)` (`-0.9 Back-9 Closer`).
 3. **Skin Sniper Rate (Skins Won per 18 Holes & Carryover Conversion):** Measures how often your team posts the *lone* low score on a hole (especially on holes with active carryover pots $\ge 2\times$).
 4. **Consistency (Score Standard Deviation / IQR):** Distinguishes a steady `67–69` player from a volatile `62 / 75` player.
-
-### 2.5 Optional Future Micro-Input (100% Optional & Backward-Compatible)
-If a group *ever* wants to record one extra individual data point during live scoring without slowing down the round:
-* **Optional "Clutch Skin Hero" Tap (`round_scores.skin_hero_golfer_id UUID NULL`):**
-  * Only on the ~3–6 holes per round where a team wins an outright skin, allow an optional 1-tap pill (`Alice` | `Bob` | `Team`) to credit who drained the winning putt or stuck the approach.
-  * Because the column is **nullable (`NULL` by default)**, all existing rounds and any round where the scorer ignores it continue to work identically.
 
 ---
 
