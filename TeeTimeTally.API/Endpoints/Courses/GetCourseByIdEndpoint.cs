@@ -2,7 +2,6 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 
 namespace TeeTimeTally.API.Endpoints.Courses; // Using a more specific namespace
 
@@ -25,7 +24,7 @@ public record GetSingleCourseResponse(
 );
 
 // 3. Endpoint Class
-[HttpGet("/courses/{Id}"), Authorize(Policy = Auth0Scopes.ReadCourses)]
+[HttpGet("/courses/{Id}"), Authorize]
 public class GetCourseByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetCourseByIdEndpoint> logger) : Endpoint<GetCourseByIdRequest, GetSingleCourseResponse>
 {
 	public override async Task HandleAsync(GetCourseByIdRequest req, CancellationToken ct)

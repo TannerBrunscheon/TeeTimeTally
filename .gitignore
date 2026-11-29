@@ -75,3 +75,10 @@ nunit-*.xml
 
 # Generated per-component inventory files (IDE/extension artifacts)
 **/*.inventory.json
+
+# Local environment & settings files (never commit local overrides/secrets)
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+

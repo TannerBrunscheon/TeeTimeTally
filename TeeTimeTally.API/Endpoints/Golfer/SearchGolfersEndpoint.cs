@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 using System.Text; // For StringBuilder
 using FluentValidation;
 
@@ -54,7 +53,7 @@ public class SearchGolfersRequestValidator : Validator<SearchGolfersRequest>
 }
 
 
-[HttpGet("/golfers"), Authorize(Policy = Auth0Scopes.ReadGolfers)]
+[HttpGet("/golfers"), Authorize]
 public class SearchGolfersEndpoint(NpgsqlDataSource dataSource, ILogger<SearchGolfersEndpoint> logger) : Endpoint<SearchGolfersRequest, IEnumerable<SearchGolfersResponse>>
 {
 	public override async Task HandleAsync(SearchGolfersRequest req, CancellationToken ct)

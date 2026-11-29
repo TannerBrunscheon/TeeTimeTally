@@ -1,25 +1,30 @@
 # TeeTimeTally
 
-Monorepo for TeeTimeTally application. Contains backend API, database migrations/seeds, shared DTOs, and a Vue 3 + TypeScript client.
+Monorepo for TeeTimeTally — golf group scoring, skins/CTH payout automation, and year-end reporting.
 
-Quick overview:
-- `TeeTimeTally.API/` - .NET 8 Web API (FastEndpoints + Dapper + Npgsql)
-- `TeeTimeTally.Database/` - SQL migrations and seeds (Flyway style)
-- `TeeTimeTally.Shared/` - Shared DTOs and models used by API and client codegen/typings
-- `TeeTimeTally.UI/` - Frontend app (Vue 3 + TypeScript + Pinia + Vite). Client lives in `TeeTimeTally.UI/Client`.
-- `build/` - docker-compose / Dockerfiles and deployment helpers
+## Architecture (2 Services + PostgreSQL)
 
-Developer notes:
-- Backend: `dotnet build` / `dotnet run` from the solution root or within the `TeeTimeTally.API` folder.
-- rontend: run the client under WSL (recommended) to avoid devtools/plugin issues on some Windows hosts. From the repo root
+- `TeeTimeTally.API/` — `.NET 10 LTS` Web API (FastEndpoints + Dapper + Npgsql + OpenAPI/Scalar)
+- `TeeTimeTally.Web/` — Vue 3 + TypeScript + Vite SPA (served statically by Caddy with SPA fallback in production)
+- `TeeTimeTally.Database/` — PostgreSQL migrations and seeds (Flyway)
+- `build/` — Dockerfiles (`API`, `Web` + `Caddyfile`, `Flyway`), `docker-compose.yaml`, and Railway manifests
+- `docs/` — [Modernization Runbook](docs/modernization-plan.md) and [Deployment & Handoff Plan](docs/deployment-plan.md)
+
+## Quick Start (Local Development)
 
 ```bash
-# from WSL (recommended)
-cd TeeTimeTally.UI/Client
-npm ci
-npm run build
+# Full stack (Postgres 17 + Flyway + API on :5200 + Web on :8080)
+docker compose -f build/docker-compose.yaml up --build
 ```
 
-- Materialized views: The API uses materialized views for year-end reports for speed. See `TeeTimeTally.Database/migrations/V2__year_end_report_views.sql` and `TeeTimeTally.API/Services/MaterializedViewRefresher.cs` for refresh strategy.
+Or run services individually for fast hot-reload:
 
-If you need a project-specific README, see the subfolder READMEs.
+```bash
+# Backend API
+dotnet watch --project TeeTimeTally.API
+
+# Frontend Web
+cd TeeTimeTally.Web
+npm ci
+npm run dev
+```

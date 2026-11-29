@@ -1,18 +1,16 @@
 # TeeTimeTally.API
 
-Backend API for TeeTimeTally.
+Backend REST API for TeeTimeTally.
 
-Tech: .NET 8, FastEndpoints, Dapper, Npgsql (Postgres).
+- **Stack:** .NET 10 LTS, FastEndpoints, Dapper, Npgsql (PostgreSQL), OpenAPI + Scalar
+- **Healthcheck:** `GET /health`
+- **API Docs (Development/Staging):** `/scalar/v1` (OpenAPI spec at `/openapi/v1.json`)
 
-Running locally:
+## Running Locally
 
 ```bash
-cd TeeTimeTally.API
 dotnet build
-dotnet run
+dotnet run --project TeeTimeTally.API
 ```
 
-Notes:
-- Reports are implemented in `ReportService.cs` and exposed through endpoints under `Endpoints/Reports`.
-- Materialized views for report performance are in `TeeTimeTally.Database/migrations` and a background refresher exists in `Services/MaterializedViewRefresher.cs`.
-- Auth uses Auth0 and scope-based policies located in `Identity/`.
+Configure `DBConnectionString`, `Auth0:Domain`, `Auth0:Audience`, and `Cors:AllowedOrigins` via User Secrets, environment variables, or `appsettings.Development.json`.

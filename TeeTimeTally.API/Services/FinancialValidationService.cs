@@ -3,6 +3,20 @@ using System.Globalization;
 
 namespace TeeTimeTally.API.Services;
 
+public sealed record FinancialSimulationRow(
+	int PlayerCount,
+	decimal TotalPot,
+	decimal CalculatedSkinValue,
+	decimal TotalPotentialSkins,
+	decimal CalculatedCthPayout,
+	decimal RemainingForWinner,
+	bool IsValid,
+	string? ErrorMessage);
+
+public sealed record FinancialSimulationResult(
+	bool IsValid,
+	List<string> Errors,
+	List<FinancialSimulationRow> Simulations);
 
 public static class FinancialValidationService
 {
@@ -12,7 +26,18 @@ public static class FinancialValidationService
 		string cthPayoutFormula,
 		ILogger logger)
 	{
+		var simulation = await SimulateConfigurationAsync(buyInAmount, skinValueFormula, cthPayoutFormula, logger);
+		return (simulation.IsValid, simulation.Errors);
+	}
+
+	public static async Task<FinancialSimulationResult> SimulateConfigurationAsync(
+		decimal buyInAmount,
+		string skinValueFormula,
+		string cthPayoutFormula,
+		ILogger logger)
+	{
 		var errors = new List<string>();
+		var simulations = new List<FinancialSimulationRow>();
 		bool overallIsValid = true;
 
 		if (buyInAmount <= 0)
@@ -33,7 +58,7 @@ public static class FinancialValidationService
 
 		if (!overallIsValid)
 		{
-			return (false, errors);
+			return new FinancialSimulationResult(false, errors, simulations);
 		}
 
 		const int minPlayers = 6;
@@ -47,72 +72,89 @@ public static class FinancialValidationService
 				{ "roundPlayers", playerCount }
 			};
 
+			decimal totalPot = playerCount * buyInAmount;
+
 			try
 			{
-				decimal totalPot = playerCount * buyInAmount;
+				var (isSkinEvaluated, skinValue) = await EvaluateFormulaAsync(skinValueFormula, formulaParameters, logger);
+				var (isCthEvaluated, cthPayout) = await EvaluateFormulaAsync(cthPayoutFormula, formulaParameters, logger);
 
-				// Evaluate formulas asynchronously
-				(bool isSkinFormulaEvaluated, decimal skinValue) = await EvaluateFormulaAsync(skinValueFormula, formulaParameters, logger);
-				if (!isSkinFormulaEvaluated)
+				string? rowError = null;
+				if (!isSkinEvaluated)
 				{
-					errors.Add($"Skin value formula ('{skinValueFormula}') is invalid. Please check syntax and ensure it results in a number (for {playerCount} players).");
-					overallIsValid = false;
+					rowError = $"Skin value formula ('{skinValueFormula}') is invalid for {playerCount} players.";
+					errors.Add(rowError);
 				}
 				else if (skinValue < 0)
 				{
-					errors.Add($"Calculated skin value is negative ({skinValue:C}) for {playerCount} players using formula '{skinValueFormula}'.");
-					overallIsValid = false;
+					rowError = $"Calculated skin value is negative ({skinValue:C}) for {playerCount} players.";
+					errors.Add(rowError);
 				}
 
-				(bool isCthFormulaEvaluated, decimal cthPayout) = await EvaluateFormulaAsync(cthPayoutFormula, formulaParameters, logger);
-				if (!isCthFormulaEvaluated)
+				if (!isCthEvaluated)
 				{
-					errors.Add($"CTH payout formula ('{cthPayoutFormula}') is invalid. Please check syntax and ensure it results in a number (for {playerCount} players).");
-					overallIsValid = false;
+					var cthErr = $"CTH payout formula ('{cthPayoutFormula}') is invalid for {playerCount} players.";
+					errors.Add(cthErr);
+					rowError ??= cthErr;
 				}
 				else if (cthPayout < 0)
 				{
-					errors.Add($"Calculated CTH payout is negative ({cthPayout:C}) for {playerCount} players using formula '{cthPayoutFormula}'.");
-					overallIsValid = false;
+					var cthErr = $"Calculated CTH payout is negative ({cthPayout:C}) for {playerCount} players.";
+					errors.Add(cthErr);
+					rowError ??= cthErr;
 				}
 
-				if (!isSkinFormulaEvaluated || !isCthFormulaEvaluated || skinValue < 0 || cthPayout < 0)
+				if (rowError is not null)
 				{
 					overallIsValid = false;
+					simulations.Add(new FinancialSimulationRow(
+						playerCount,
+						totalPot,
+						Math.Round(skinValue, 2),
+						0m,
+						Math.Round(cthPayout, 2),
+						0m,
+						false,
+						rowError));
 					continue;
 				}
 
 				decimal totalPotentialSkinsValue = numberOfHoles * skinValue;
 				decimal remainingForWinner = totalPot - totalPotentialSkinsValue - cthPayout;
+				bool rowValid = remainingForWinner > 0;
 
-				if (remainingForWinner <= 0)
+				if (!rowValid)
 				{
-					errors.Add($"Configuration is invalid for {playerCount} players: Does not guarantee a positive payout for the overall winner (Remaining: {remainingForWinner:C}). Pot: {totalPot:C}, Skins Total: {totalPotentialSkinsValue:C}, CTH: {cthPayout:C}.");
+					rowError = $"Does not guarantee a positive payout for the overall winner (Remaining: {remainingForWinner:C}).";
+					errors.Add($"Configuration is invalid for {playerCount} players: {rowError} Pot: {totalPot:C}, Skins Total: {totalPotentialSkinsValue:C}, CTH: {cthPayout:C}.");
 					overallIsValid = false;
 				}
+
+				simulations.Add(new FinancialSimulationRow(
+					playerCount,
+					Math.Round(totalPot, 2),
+					Math.Round(skinValue, 2),
+					Math.Round(totalPotentialSkinsValue, 2),
+					Math.Round(cthPayout, 2),
+					Math.Round(remainingForWinner, 2),
+					rowValid,
+					rowError));
 			}
 			catch (Exception ex)
 			{
-				logger.LogError(ex, "Error during financial simulation for {PlayerCount} players. BuyIn: {BuyIn}, SkinFormula: {SkinFormula}, CthFormula: {CthFormula}",
-					playerCount, buyInAmount, skinValueFormula, cthPayoutFormula);
-				errors.Add($"An unexpected error occurred during simulation for {playerCount} players.");
+				logger.LogError(ex, "Error during financial simulation for {PlayerCount} players.", playerCount);
+				var err = $"An unexpected error occurred during simulation for {playerCount} players.";
+				errors.Add(err);
 				overallIsValid = false;
+				simulations.Add(new FinancialSimulationRow(playerCount, totalPot, 0m, 0m, 0m, 0m, false, err));
 			}
 		}
 
-		if (!overallIsValid && !errors.Any(e => e.StartsWith("Buy-in amount") || e.StartsWith("Skin value formula cannot be empty") || e.StartsWith("Closest to the Hole")))
-		{
-			if (errors.All(e => !e.Contains("Does not guarantee a positive payout")))
-			{
-				errors.Insert(0, "The financial configuration is invalid due to issues found during player count simulations (6-30).");
-			}
-		}
-		return (overallIsValid, errors);
+		return new FinancialSimulationResult(overallIsValid, errors, simulations);
 	}
 
 	/// <summary>
-	/// Evaluates a given formula string using NCalcAsync with provided parameters.
-	/// Assumes formulas use parameter names directly (e.g., "roundPlayers").
+	/// Evaluates a given formula string using NCalc with provided parameters (e.g., "[roundPlayers]").
 	/// </summary>
 	public static async Task<(bool Success, decimal Value)> EvaluateFormulaAsync(string formula, IDictionary<string, object> parameters, ILogger logger)
 	{
@@ -122,35 +164,32 @@ public static class FinancialValidationService
 		}
 		try
 		{
-			// NCalcAsync might use ExpressionContext for more advanced scenarios or options
-			var expression = new AsyncExpression(formula, ExpressionOptions.IgnoreCaseAtBuiltInFunctions);
+			var expression = new Expression(formula, ExpressionOptions.IgnoreCaseAtBuiltInFunctions);
 
 			foreach (var param in parameters)
 			{
 				expression.Parameters[param.Key] = param.Value;
 			}
 
-			object? evaluationResult = await expression.EvaluateAsync(); // Use EvaluateAsync
+			object? evaluationResult = await expression.EvaluateAsync();
 
-			if (expression.HasErrors()) // Check for errors after evaluation
+			if (expression.HasErrors())
 			{
-				logger.LogWarning("NCalcAsync evaluation error for formula '{Formula}': {Error}", formula, expression.Error);
+				logger.LogWarning("NCalc evaluation error for formula '{Formula}': {Error}", formula, expression.Error);
 				return (false, 0);
 			}
 
 			if (evaluationResult != null)
 			{
-				// NCalc can return various numeric types (int, double, long, decimal).
-				// Convert safely to decimal.
 				return (true, Convert.ToDecimal(evaluationResult, CultureInfo.InvariantCulture));
 			}
 
-			logger.LogWarning("NCalcAsync evaluation for formula '{Formula}' resulted in null.", formula);
+			logger.LogWarning("NCalc evaluation for formula '{Formula}' resulted in null.", formula);
 			return (false, 0);
 		}
 		catch (Exception ex)
 		{
-			logger.LogError(ex, "Exception evaluating formula '{Formula}' with NCalcAsync. Parameters: {@Parameters}", formula, parameters);
+			logger.LogError(ex, "Exception evaluating formula '{Formula}' with NCalc. Parameters: {@Parameters}", formula, parameters);
 			return (false, 0);
 		}
 	}

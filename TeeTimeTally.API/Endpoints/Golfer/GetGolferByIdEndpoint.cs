@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 using Microsoft.AspNetCore.Mvc;
 
 namespace TeeTimeTally.API.Endpoints.Golfer;
@@ -31,7 +30,7 @@ public record GetGolferByIdResponse(
 	DateTime? DeletedAt
 );
 
-[FastEndpoints.HttpGet("/golfers/{Id:guid}"), Authorize(Policy = Auth0Scopes.ReadGolfers)]
+[FastEndpoints.HttpGet("/golfers/{Id:guid}"), Authorize]
 public class GetGolferByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetGolferByIdEndpoint> logger) : Endpoint<GetGolferByIdRequest, GetGolferByIdResponse>
 {
 	public override async Task HandleAsync(GetGolferByIdRequest req, CancellationToken ct)

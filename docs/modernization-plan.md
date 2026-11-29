@@ -88,17 +88,17 @@ TeeTimeTally/
 
 Keep track of every verified defect found during the initial codebase audit:
 
-- [ ] **SEC-1 (Critical):** Raw JWT logged at `Information` level (`TeeTimeTally.UI/Program.cs:39`) -> *resolved by deleting `TeeTimeTally.UI`*.
-- [ ] **SEC-2:** Disabled TLS validation client `NoSslVerificationClient` (`TeeTimeTally.UI/Program.cs:141-145`) -> *resolved by deleting `TeeTimeTally.UI`*.
-- [ ] **SEC-3:** Hardcoded DB password in `TeeTimeTally.API/appsettings.json:11` -> *move to `appsettings.Development.json` / User Secrets*.
-- [ ] **SEC-4:** Hardcoded `localhost` CORS & duplicate `app.UseCors()` (`TeeTimeTally.API/Program.cs:128,146,158`) -> *replace with single config-driven `Cors:AllowedOrigins`*.
-- [ ] **BUG-1 (Refresh 404 + Redirect):** `Vue.Dockerfile` `http-server` lacks SPA fallback + `plugins/authentication.ts` `async install()` race + non-existent `'authentication-login'` route (`router/index.ts:126`) -> *resolved by Caddy `try_files` + `@auth0/auth0-vue` `authGuard`*.
-- [ ] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
-- [ ] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
-- [ ] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
-- [ ] **BUG-5 (Router/Nav Permission Typos):** Duplicate `/courses` route block (`router/index.ts:14-25` & `90-113`), `courses-index` checks `ManageRoundCth`, `course-index` typo `requiredPermission`, `App.vue:53` Groups link checks `ReadCourses` -> *all eliminated by new 3-role model*.
-- [ ] **BUG-6 (Client-Side `new Function` Eval):** `FinancialEditorCard.vue` duplicates backend `FinancialValidationService.cs` with `new Function(...)` -> *replace with `POST /api/financials/validate`*.
-- [ ] **DEBT-1 (Framework/Package Drift):** Mixed `net8.0` / `net10.0`, `JwtBearer 10.0.0-preview.3`, `FastEndpoints.Security 6.2.0-beta.3`, mismatched `Swashbuckle 6.4.0`/`8.1.2` -> *unify on stable `.NET 10 LTS` + `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore`*.
+- [x] **SEC-1 (Critical):** Raw JWT logged at `Information` level (`TeeTimeTally.UI/Program.cs:39`) -> *resolved by deleting `TeeTimeTally.UI`*.
+- [x] **SEC-2:** Disabled TLS validation client `NoSslVerificationClient` (`TeeTimeTally.UI/Program.cs:141-145`) -> *resolved by deleting `TeeTimeTally.UI`*.
+- [x] **SEC-3:** Hardcoded DB password in `TeeTimeTally.API/appsettings.json:11` -> *moved out of `appsettings.json`*.
+- [x] **SEC-4:** Hardcoded `localhost` CORS & duplicate `app.UseCors()` (`TeeTimeTally.API/Program.cs:128,146,158`) -> *replaced with single config-driven `Cors:AllowedOrigins`*.
+- [x] **BUG-1 (Refresh 404 + Redirect):** `Vue.Dockerfile` `http-server` lacks SPA fallback + `plugins/authentication.ts` `async install()` race + non-existent `'authentication-login'` route (`router/index.ts:126`) -> *resolved by Caddy `try_files` + `@auth0/auth0-vue` `authGuard`*.
+- [x] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
+- [x] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
+- [x] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
+- [x] **BUG-5 (Router/Nav Permission Typos):** Duplicate `/courses` route block (`router/index.ts:14-25` & `90-113`), `courses-index` checks `ManageRoundCth`, `course-index` typo `requiredPermission`, `App.vue:53` Groups link checks `ReadCourses` -> *all eliminated by new 3-role model*.
+- [x] **BUG-6 (Client-Side `new Function` Eval):** `FinancialEditorCard.vue` duplicates backend `FinancialValidationService.cs` with `new Function(...)` -> *replace with `POST /api/financials/validate`*.
+- [x] **DEBT-1 (Framework/Package Drift):** Mixed `net8.0` / `net10.0`, `JwtBearer 10.0.0-preview.3`, `FastEndpoints.Security 6.2.0-beta.3`, mismatched `Swashbuckle 6.4.0`/`8.1.2` -> *unified on stable `.NET 10 LTS` + `Directory.Packages.props` + `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` + `NCalcAsync 7.6.0` (fixed GHSA-3w5p-95mh-gq75)*.
 
 ---
 
@@ -148,13 +148,13 @@ All implementation work uses a **parent feature branch + per-phase sub-feature P
 ```text
 develop
  └── feature/modernization                         # Parent integration branch
-      ├── feature/modernization/phase-1-infra      # PR -> feature/modernization
-      ├── feature/modernization/phase-2-auth       # PR -> feature/modernization
-      ├── feature/modernization/phase-3-web        # PR -> feature/modernization
-      └── feature/modernization/phase-4-reports    # PR -> feature/modernization
+      ├── feature/modernization-phase-1-infra      # PR -> feature/modernization
+      ├── feature/modernization-phase-2-auth       # PR -> feature/modernization
+      ├── feature/modernization-phase-3-web        # PR -> feature/modernization
+      └── feature/modernization-phase-4-reports    # PR -> feature/modernization
 ```
 
-1. `[Agent]` branches each phase off `feature/modernization` into `feature/modernization/phase-<n>-<slug>`.
+1. `[Agent]` branches each phase off `feature/modernization` into `feature/modernization-phase-<n>-<slug>`.
 2. When a phase is verified locally, `[Agent]` pushes the sub-branch and opens a GitHub PR via `gh pr create` targeting `feature/modernization` (updating checkboxes in this runbook in the same PR).
 3. `[User]` reviews & merges the sub-PR into `feature/modernization`.
 4. Once all phases are merged into `feature/modernization` and Gate 2 passes, `[Agent]` opens a PR from `feature/modernization` -> `develop` (triggers Railway `test` deployment).
@@ -169,46 +169,47 @@ develop
 ### Phase 0 — Planning & Decisions
 - [x] `[Both]` Audit codebase, weigh trade-offs, lock Architecture 2A + Auth0 AuthN + Postgres/Dashboard AuthZ
 - [x] `[Agent]` Add `docs/modernization-plan.md` and `docs/deployment-plan.md` on branch `docs/modernization-plan` (PR #4)
-- [ ] `[User]` Confirm open decisions **D1–D4** (Section 2) & merge PR #4 into `develop`
-- [ ] `[Agent]` Create parent branch `feature/modernization` from updated `develop`
+- [x] `[User]` Confirm open decisions **D1–D4** (Section 2) & merge PR #4 into `develop`
+- [x] `[Agent]` Create parent branch `feature/modernization` from updated `develop`
 
 ### Phase 1 — Repo Restructure, .NET 10 LTS Upgrade & 2-Service Infrastructure
-*Branch: `feature/modernization/phase-1-infra` -> PR into `feature/modernization`*
-- [ ] `[Agent]` Create `Directory.Packages.props`; upgrade `TeeTimeTally.API` to stable `.NET 10 LTS` packages (`FastEndpoints`, `JwtBearer 10.x`, `Npgsql 10.x`, `Dapper`, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`); remove `Auth0.ManagementApi` & `MaterializedViewRefresher`
-- [ ] `[Agent]` Delete `TeeTimeTally.UI/` BFF project; move `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`; fold `TeeTimeTally.Shared` (if D3=Yes); update `TeeTimeTally.sln`
-- [ ] `[Agent]` Add `build/Dockerfiles/Web.Dockerfile` (`node:22-alpine` -> `caddy:2-alpine` + `Caddyfile` SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`
-- [ ] `[Agent]` Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS in `Program.cs`, remove DB password from `appsettings.json`
-- [ ] `[Agent]` Verify `dotnet build` and Docker build succeed locally, push & open Phase 1 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 1 PR
+*Branch: `feature/modernization-phase-1-infra` -> PR into `feature/modernization`*
+- [x] `[Agent]` Create `Directory.Packages.props`; upgrade `TeeTimeTally.API` to stable `.NET 10 LTS` packages (`FastEndpoints 6.2.0`, `JwtBearer 10.0.15`, `Npgsql 10.0.4`, `Dapper 2.1.100`, `NCalcAsync 7.6.0`, `Microsoft.AspNetCore.OpenApi 10.0.15`, `Scalar.AspNetCore 3.3.0`); remove `Auth0.ManagementApi` & `MaterializedViewRefresher`
+- [x] `[Agent]` Delete `TeeTimeTally.UI/` BFF project; move `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`; fold `TeeTimeTally.Shared` into `TeeTimeTally.API`; update `TeeTimeTally.sln`
+- [x] `[Agent]` Add `build/Dockerfiles/Web.Dockerfile` (`node:22-alpine` -> `caddy:2-alpine` + `Caddyfile` SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`
+- [x] `[Agent]` Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS & `/health` in `Program.cs`, remove DB password from `appsettings.json`
+- [x] `[Agent]` Verify `dotnet build` (`Release` publish), `npm run build`, and `docker compose config` pass locally; push & open Phase 1 PR -> `feature/modernization`
+- [x] `[User]` Review & merge Phase 1 PR
 
 ### Phase 2 — Auth Simplification, Bug Fixes & Admin API
-*Branch: `feature/modernization/phase-2-auth` -> PR into `feature/modernization`*
-- [ ] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & share non-secret Domain/ClientId/Audience for local testing
-- [ ] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`
-- [ ] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync) and `IGroupAuthorizationService`
-- [ ] `[Agent]` Refactor all ~25 API endpoints to `[Authorize]` / `[Authorize(Policy = "AdminOnly")]` + `IGroupAuthorizationService`
-- [ ] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
-- [ ] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
-- [ ] `[Agent]` Verify `dotnet build`, push & open Phase 2 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 2 PR
+*Branch: `feature/modernization-phase-2-auth` -> PR into `feature/modernization`*
+- [x] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & fill local configs
+- [x] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`, and legacy `EnsureGolferProfileEndpoint`
+- [x] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync + `Auth:BootstrapAdminEmail`) and `AdminOnly` authorization policy
+- [x] `[Agent]` Refactor all API endpoints to `[Authorize]` / `[Authorize(Policy = AuthPolicies.AdminOnly)]` + `CurrentGolferContext` (`CanScoreGroup` / `CanViewGroup` / `IsAnyScorerOrAdmin`)
+- [x] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
+- [x] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
+- [x] `[Agent]` Verify `dotnet build` & `docker compose build api`, push & open Phase 2 PR -> `feature/modernization`
+- [x] `[User]` Review & merge Phase 2 PR
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme
-*Branch: `feature/modernization/phase-3-web` -> PR into `feature/modernization`*
-- [ ] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
-- [ ] `[Agent]` Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, thin `src/api/*.ts`, and clean `src/router/index.ts` (fixes BUG-1 & BUG-5)
-- [ ] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
-- [ ] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
-- [ ] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
-- [ ] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
-- [ ] `[Agent]` Push & open Phase 3 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 3 PR
+*Branch: `feature/modernization-phase-3-web` -> PR into `feature/modernization`*
+- [x] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
+- [x] `[Agent]` Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, thin `src/api/*.ts`, and clean `src/router/index.ts` (fixes BUG-1 & BUG-5)
+- [x] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
+- [x] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
+- [x] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
+- [x] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
+- [x] `[Agent]` Push & open Phase 3 PR -> `feature/modernization`
+- [x] `[User]` Review & merge Phase 3 PR
 
 ### Phase 4 — Year-End Report Upgrade, Automated Tests & `test` Deployment
-*Branch: `feature/modernization/phase-4-reports` -> PR into `feature/modernization`, then PR `feature/modernization` -> `develop`*
-- [ ] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
-- [ ] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
-- [ ] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
-- [ ] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop`
+*Branch: `feature/modernization-phase-4-reports` -> PR into `feature/modernization`, then PR `feature/modernization` -> `develop`*
+- [x] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
+- [x] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
+- [x] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
+- [x] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
+- [x] `[User]` Review - [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop` merge Phase 4 PR
+- [ ] `[User]` Review - [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop` merge `feature/modernization` -> `develop`
 - [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` update & QA sign-off)
 - [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (PR `develop` -> `main`, production promotion & post-cutover cleanup)

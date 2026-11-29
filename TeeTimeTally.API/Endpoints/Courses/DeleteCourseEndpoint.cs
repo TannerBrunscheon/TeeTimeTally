@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Courses;
 
@@ -16,7 +16,7 @@ public class DeleteCourseRequest
 }
 
 // 2. Endpoint Class
-[HttpDelete("/courses/{Id}"), Authorize(Policy = Auth0Scopes.ManageCourses)]
+[HttpDelete("/courses/{Id}"), Authorize(Policy = AuthPolicies.AdminOnly)]
 public class DeleteCourseEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteCourseEndpoint> logger) : Endpoint<DeleteCourseRequest>
 {
 	public override async Task HandleAsync(DeleteCourseRequest req, CancellationToken ct)
