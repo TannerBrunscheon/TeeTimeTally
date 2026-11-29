@@ -62,7 +62,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
           <span>{{ group?.name || 'Group Summary' }}</span>
-          <span class="text-muted small">Season {{ year }}</span>
+          <span class="small opacity-75">Season {{ year }}</span>
         </div>
         <div class="card-body">
           <div class="row text-center g-3 tabular-nums">

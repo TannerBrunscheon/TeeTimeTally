@@ -1,38 +1,28 @@
 /**
- * Composable for standardizing the display of status badges and text.
+ * Composable for standardizing the display of round status badges and text.
  */
 export function useStatusBadges() {
-  /**
-   * Returns the appropriate Bootstrap badge class based on the round status.
-   * @param status The status string of the round.
-   * @returns A string of CSS classes for the badge.
-   */
   const getStatusBadgeClass = (status: string): string => {
     switch (status) {
       case 'Finalized':
-        return 'badge bg-success';
+        return 'badge status-badge status-finalized';
       case 'Completed':
-        return 'badge bg-info text-dark';
+        return 'badge status-badge status-completed';
       case 'InProgress':
-        return 'badge bg-primary';
+        return 'badge status-badge status-in-progress';
       case 'SetupComplete':
-        return 'badge bg-secondary';
+        return 'badge status-badge status-setup';
       default:
-        return 'badge bg-light text-dark';
+        return 'badge status-badge status-setup';
     }
   };
 
-  /**
-   * Returns a human-readable string for a given status key.
-   * @param status The status string of the round.
-   * @returns A formatted string for display.
-   */
   const formatStatusText = (status: string): string => {
-    const statusMap: { [key: string]: string } = {
-      'SetupComplete': 'Setup Complete',
-      'InProgress': 'In Progress',
-      'Completed': 'Completed',
-      'Finalized': 'Finalized',
+    const statusMap: Record<string, string> = {
+      SetupComplete: 'Setup Complete',
+      InProgress: 'In Progress',
+      Completed: 'Completed',
+      Finalized: 'Finalized',
     };
     return statusMap[status] || status;
   };
