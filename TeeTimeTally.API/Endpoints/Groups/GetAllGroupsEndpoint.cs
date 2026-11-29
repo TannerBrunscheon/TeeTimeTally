@@ -2,8 +2,7 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
@@ -31,49 +30,23 @@ public record GetGroupsResponse(
 	DateTime? DeletedAt
 );
 
-// Helper record to fetch golfer's admin status and internal ID
-file record GolferAdminStatus(Guid Id, bool IsSystemAdmin);
-
-
-[HttpGet("/groups"), Authorize(Policy = Auth0Scopes.ReadGroups)]
-public class GetAllGroupsEndpoint(NpgsqlDataSource dataSource, ILogger<GetAllGroupsEndpoint> logger) : EndpointWithoutRequest<IEnumerable<GetGroupsResponse>>
+[HttpGet("/groups"), Authorize]
+public class GetAllGroupsEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<GetAllGroupsEndpoint> logger) : EndpointWithoutRequest<IEnumerable<GetGroupsResponse>>
 {
 	public override async Task HandleAsync(CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentGolfer is null)
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendOkAsync(Enumerable.Empty<GetGroupsResponse>(), ct);
 			return;
 		}
 
-		bool isSystemAdminUser = false;
-		Guid currentGolferUuid = Guid.Empty;
-
-		try
-		{
-			await using var prelimConnection = await dataSource.OpenConnectionAsync(ct);
-			var golferStatus = await prelimConnection.QuerySingleOrDefaultAsync<GolferAdminStatus>(
-				"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-				new { Auth0UserId = auth0UserId });
-
-			if (golferStatus == null)
-			{
-				logger.LogWarning("No active golfer profile found for Auth0 User ID {Auth0UserId}. Returning empty list of groups.", auth0UserId);
-				await SendOkAsync(Enumerable.Empty<GetGroupsResponse>(), ct);
-				return;
-			}
-			currentGolferUuid = golferStatus.Id;
-			isSystemAdminUser = golferStatus.IsSystemAdmin;
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error fetching golfer profile/admin status for Auth0 User ID {Auth0UserId}", auth0UserId);
-			var errorProblem = TypedResults.Problem(title: "Service Error", detail: "Could not retrieve user profile information.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
-			return;
-		}
+		bool isSystemAdminUser = currentGolfer.IsSystemAdmin;
+		Guid currentGolferUuid = currentGolfer.Id;
 
 		string sql;
 		object? queryParams;

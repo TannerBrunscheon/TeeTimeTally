@@ -2,11 +2,8 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Features.Groups.Endpoints.UpdateGroup;
-using TeeTimeTally.API.Models;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Services;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
@@ -48,31 +45,24 @@ public record CreateGroupResponse(
 	DateTime? DeletedAt
 );
 
-[HttpPost("/groups"), Authorize(Policy = Auth0Scopes.CreateGroups)]
-public class CreateGroupEndpoint(NpgsqlDataSource dataSource, ILogger<CreateGroupEndpoint> logger) : Endpoint<CreateGroupRequest, CreateGroupResponse>
+[HttpPost("/groups"), Authorize]
+public class CreateGroupEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<CreateGroupEndpoint> logger) : Endpoint<CreateGroupRequest, CreateGroupResponse>
 {
 	public override async Task HandleAsync(CreateGroupRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		Guid newGroupId = Guid.NewGuid();
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 		await using var transaction = await connection.BeginTransactionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
 
 		try
 		{
@@ -87,6 +77,18 @@ public class CreateGroupEndpoint(NpgsqlDataSource dataSource, ILogger<CreateGrou
 				req.Name,
 				req.DefaultCourseId,
 				CreatedByGolferId = currentUserInfo.Id
+			}, transaction);
+
+			// Auto-enroll the group creator as a Scorer for the new group (D1)
+			const string enrollCreatorSql = @"
+                INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at)
+                VALUES (@GroupId, @GolferId, TRUE, NOW())
+                ON CONFLICT (group_id, golfer_id) DO UPDATE SET is_scorer = TRUE;";
+
+			await connection.ExecuteAsync(enrollCreatorSql, new
+			{
+				GroupId = newGroupId,
+				GolferId = currentUserInfo.Id
 			}, transaction);
 
 			if (req.OptionalInitialFinancials != null)
@@ -154,14 +156,14 @@ public class CreateGroupEndpoint(NpgsqlDataSource dataSource, ILogger<CreateGrou
                     g.updated_at AS UpdatedAt,
                     g.is_deleted AS IsDeleted,
                     g.deleted_at AS DeletedAt,
-                    gfc.id AS GfcId, 
-                    gfc.group_id AS GfcGroupId, 
-                    gfc.buy_in_amount AS GfcBuyInAmount,
-                    gfc.skin_value_formula AS GfcSkinValueFormula,
-                    gfc.cth_payout_formula AS GfcCthPayoutFormula,
-                    gfc.is_validated AS GfcIsValidated,
-                    gfc.created_at AS GfcCreatedAt,
-                    gfc.validated_at AS GfcValidatedAt
+                    gfc.id AS ActiveConfig_Id, 
+                    gfc.group_id AS ActiveConfig_GroupId, 
+                    gfc.buy_in_amount AS ActiveConfig_BuyInAmount,
+                    gfc.skin_value_formula AS ActiveConfig_SkinValueFormula,
+                    gfc.cth_payout_formula AS ActiveConfig_CthPayoutFormula,
+                    gfc.is_validated AS ActiveConfig_IsValidated,
+                    gfc.created_at AS ActiveConfig_CreatedAt,
+                    gfc.validated_at AS ActiveConfig_ValidatedAt
                 FROM groups g
                 LEFT JOIN group_financial_configurations gfc ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
                 WHERE g.id = @GroupId AND g.is_deleted = FALSE;";

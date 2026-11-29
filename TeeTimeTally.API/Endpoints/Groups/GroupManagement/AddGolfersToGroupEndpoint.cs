@@ -2,11 +2,9 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc; // For [FromRoute]
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups.GroupManagement;
 
@@ -27,7 +25,6 @@ public record AddGolfersToGroupResponse(
 );
 
 // Helper for checking if user is a scorer for the group
-file record GroupScorerCheck(bool IsScorer);
 
 // --- Fluent Validator for AddGolfersToGroupRequest ---
 public class AddGolfersToGroupRequestValidator : Validator<AddGolfersToGroupRequest>
@@ -74,57 +71,27 @@ public class AddGolfersToGroupRequestValidator : Validator<AddGolfersToGroupRequ
 }
 
 
-[FastEndpoints.HttpPost("/groups/{GroupId:guid}/members"), Authorize(Policy = Auth0Scopes.ManageGroupMembers)]
-public class AddGolfersToGroupEndpoint(NpgsqlDataSource dataSource, ILogger<AddGolfersToGroupEndpoint> logger)
+[FastEndpoints.HttpPost("/groups/{GroupId:guid}/members"), Authorize]
+public class AddGolfersToGroupEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<AddGolfersToGroupEndpoint> logger)
 	: Endpoint<AddGolfersToGroupRequest, AddGolfersToGroupResponse>
 {
 	public override async Task HandleAsync(AddGolfersToGroupRequest req, CancellationToken ct)
 	{
-		// Request DTO validation (GroupId exists, GolferIds exist & active) is now handled by AddGolfersToGroupRequestValidator.
-		// If validation fails, FastEndpoints returns a 400 Bad Request automatically.
+		var distinctGolferIds = req.GolferIds.Distinct().ToList();
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 
-		var distinctGolferIds = req.GolferIds.Distinct().ToList(); // Already validated for presence by validator
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-		if (string.IsNullOrEmpty(auth0UserId)) // Should be caught by [Authorize] but defensive check
+		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to add members to this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		// --- Authorization Check (Resource-based: is user Admin or Scorer for *this* group?) ---
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			logger.LogWarning("No active golfer profile found for Auth0 User ID {Auth0UserId} attempting to add members to group {GroupId}.", auth0UserId, req.GroupId);
-			var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden);
-			await SendResultAsync(forbiddenProblem);
-			return;
-		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var scorerCheck = await connection.QuerySingleOrDefaultAsync<GroupScorerCheck>(
-				"SELECT is_scorer AS IsScorer FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId;",
-				new { req.GroupId, GolferId = currentUserInfo.Id });
-
-			if (scorerCheck == null || !scorerCheck.IsScorer)
-			{
-				logger.LogWarning("User {UserId} (GolferId: {GolferId}) is not an admin and not a scorer for group {GroupId}. Attempt to add members denied.",
-					auth0UserId, currentUserInfo.Id, req.GroupId);
-				var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to add members to this group.", statusCode: StatusCodes.Status403Forbidden);
-				await SendResultAsync(forbiddenProblem);
-				return;
-			}
-		}
 		logger.LogInformation("User {UserId} (GolferId: {GolferId}, IsAdmin: {IsAdmin}) authorized to add members to group {GroupId}.",
-			auth0UserId, currentUserInfo.Id, currentUserInfo.IsSystemAdmin, req.GroupId);
+			currentUserInfo.Auth0UserId, currentUserInfo.Id, currentUserInfo.IsSystemAdmin, req.GroupId);
 
 		var golfersSuccessfullyAddedCount = 0;
 		var golfersAlreadyMembers = new List<Guid>();

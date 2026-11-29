@@ -3,9 +3,8 @@ using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Endpoints.Golfer;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 
 namespace TeeTimeTally.API.Features.Golfers.Endpoints.CreateGolfer;
 
@@ -50,22 +49,28 @@ public class CreateGolferRequestValidator : Validator<CreateGolferRequest>
 }
 
 
-[HttpPost("/golfers"), Authorize(Policy = Auth0Scopes.CreateGolfers)]
-public class CreateGolferEndpoint : Endpoint<CreateGolferRequest, CreateGolferResponse>
+[HttpPost("/golfers"), Authorize]
+public class CreateGolferEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<CreateGolferEndpoint> logger) : Endpoint<CreateGolferRequest, CreateGolferResponse>
 {
-	private readonly NpgsqlDataSource _dataSource;
-	private readonly ILogger<CreateGolferEndpoint> _logger;
-
-	public CreateGolferEndpoint(NpgsqlDataSource dataSource, ILogger<CreateGolferEndpoint> logger)
-	{
-		_dataSource = dataSource;
-		_logger = logger;
-	}
+	private readonly NpgsqlDataSource _dataSource = dataSource;
+	private readonly ILogger<CreateGolferEndpoint> _logger = logger;
 
 	public override async Task HandleAsync(CreateGolferRequest req, CancellationToken ct)
 	{
-		// Request DTO format validation is handled by CreateGolferRequestValidator.
-		var creatingUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "System"; // Log who is performing action
+		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentGolfer is null || !currentGolfer.IsAnyScorerOrAdmin)
+		{
+			await SendResultAsync(TypedResults.Problem(
+				title: "Forbidden",
+				detail: "Only System Admins or Group Scorers can create golfer profiles.",
+				statusCode: StatusCodes.Status403Forbidden));
+			return;
+		}
+
+		var creatingUserId = currentGolfer.Auth0UserId;
 
 		// is_system_admin defaults to FALSE in the DB for new golfers.
 		// is_deleted defaults to FALSE, deleted_at to NULL.

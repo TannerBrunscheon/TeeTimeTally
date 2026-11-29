@@ -2,12 +2,11 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc; // For FromRoute
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Models;
-using TeeTimeTally.API.Services; // For IFinancialValidationService
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Features.Groups.Endpoints.UpdateGroup;
 
@@ -148,47 +147,26 @@ public class UpdateGroupRequestValidator : Validator<UpdateGroupRequest>
 }
 
 
-[FastEndpoints.HttpPut("/groups/{GroupId:guid}"), Authorize(Policy = Auth0Scopes.ManageGroupSettings)]
+[FastEndpoints.HttpPut("/groups/{GroupId:guid}"), Authorize]
 public class UpdateGroupEndpoint(
 	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
 	ILogger<UpdateGroupEndpoint> logger)
 	: Endpoint<UpdateGroupRequest, UpdateGroupResponse>
 {
 	public override async Task HandleAsync(UpdateGroupRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var groupIdFromRoute = req.GroupId;
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+
+		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(groupIdFromRoute))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to update this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
-
-		var groupIdFromRoute = req.GroupId;
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { GroupId = groupIdFromRoute, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to update this group.", statusCode: StatusCodes.Status403Forbidden));
-				return;
-			}
-		}
-		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to update group {GroupId}.", auth0UserId, currentUserInfo.Id, groupIdFromRoute);
+		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to update group {GroupId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, groupIdFromRoute);
 
 		var currentGroupData = await connection.QuerySingleOrDefaultAsync<CurrentGroupData>(
 			 "SELECT name AS CurrentName, default_course_id AS CurrentDefaultCourseId, active_financial_configuration_id AS CurrentActiveFinancialConfigurationId FROM groups WHERE id = @GroupId AND is_deleted = FALSE;",

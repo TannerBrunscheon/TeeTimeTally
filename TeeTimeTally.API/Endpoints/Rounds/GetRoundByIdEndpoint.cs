@@ -2,12 +2,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
-using TeeTimeTally.API.Models;
 using System.Text.Json;
-using TeeTimeTally.API.Features.Rounds.Endpoints.CompleteRound; // Reusing DTOs
+using TeeTimeTally.API.Auth;
+using TeeTimeTally.API.Features.Rounds.Endpoints.CompleteRound;
 
 namespace TeeTimeTally.API.Endpoints.Rounds;
 
@@ -80,20 +78,23 @@ file record RoundBaseInfo(
 	decimal? FinalOverallWinnerPayoutAmount, DateTime? FinalizedAt, DateTime CreatedAt, DateTime UpdatedAt
 );
 
-[FastEndpoints.HttpGet("/rounds/{RoundId:guid}"), Authorize(Policy = Auth0Scopes.ReadGroupRounds)]
-public class GetRoundByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetRoundByIdEndpoint> logger) : Endpoint<GetRoundByIdRequest, GetRoundByIdResponse>
+[FastEndpoints.HttpGet("/rounds/{RoundId:guid}"), Authorize]
+public class GetRoundByIdEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<GetRoundByIdEndpoint> logger) : Endpoint<GetRoundByIdRequest, GetRoundByIdResponse>
 {
 	public override async Task HandleAsync(GetRoundByIdRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
-	await using var connection = await dataSource.OpenConnectionAsync(ct);
-	const int dbCommandTimeoutSeconds = 60; // increase for large rounds
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
+		const int dbCommandTimeoutSeconds = 60;
 
 		// Fetch base round details along with joined info
 		const string roundSql = @"
@@ -119,7 +120,7 @@ public class GetRoundByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetRoundB
             LEFT JOIN group_financial_configurations gfc ON r.financial_configuration_id = gfc.id
             WHERE r.id = @RoundId AND r.is_deleted = FALSE AND gr.is_deleted = FALSE;";
 
-	var roundBaseInfo = await connection.QuerySingleOrDefaultAsync<RoundBaseInfo>(roundSql, new { req.RoundId }, commandTimeout: dbCommandTimeoutSeconds);
+		var roundBaseInfo = await connection.QuerySingleOrDefaultAsync<RoundBaseInfo>(roundSql, new { req.RoundId }, commandTimeout: dbCommandTimeoutSeconds);
 
 		if (roundBaseInfo == null)
 		{
@@ -127,40 +128,22 @@ public class GetRoundByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetRoundB
 			return;
 		}
 
-		// --- Authorization Check: Admin, Scorer for the group, or Participant in the round ---
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId }, commandTimeout: dbCommandTimeoutSeconds);
-
-		if (currentUserInfo == null)
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
-
-		bool isAuthorized = currentUserInfo.IsSystemAdmin;
+		// Authorization Check: Admin, Group Member/Scorer, or Participant in the round
+		bool isAuthorized = currentUserInfo.CanViewGroup(roundBaseInfo.GroupId);
 		if (!isAuthorized)
 		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { roundBaseInfo.GroupId, GolferId = currentUserInfo.Id }, commandTimeout: dbCommandTimeoutSeconds);
-			if (isScorer) isAuthorized = true;
-		}
-		if (!isAuthorized)
-		{
-			var isParticipant = await connection.QuerySingleOrDefaultAsync<bool>(
+			isAuthorized = await connection.QuerySingleOrDefaultAsync<bool>(
 				"SELECT TRUE FROM round_participants WHERE round_id = @RoundId AND golfer_id = @GolferId;",
 				new { req.RoundId, GolferId = currentUserInfo.Id }, commandTimeout: dbCommandTimeoutSeconds);
-			if (isParticipant) isAuthorized = true;
 		}
 
 		if (!isAuthorized)
 		{
-			logger.LogWarning("User {Auth0UserId} (GolferId {GolferId}) is not authorized to view round {RoundId}.", auth0UserId, currentUserInfo.Id, req.RoundId);
+			logger.LogWarning("User {Auth0UserId} (GolferId {GolferId}) is not authorized to view round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
 			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view this round.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
-		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to view round {RoundId}.", auth0UserId, currentUserInfo.Id, req.RoundId);
+		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to view round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
 
 
 		// Fetch Teams and their Members

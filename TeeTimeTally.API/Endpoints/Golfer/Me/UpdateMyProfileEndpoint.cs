@@ -3,11 +3,7 @@ using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
-// Assuming MyGolferProfileResponse is accessible or defined similarly
-// If not, you might need to define it or reference it from another Me endpoint.
-// For this example, let's assume it's defined as in GetMyProfileEndpoint.
-// namespace TeeTimeTally.API.Endpoints.Golfer.Me; (ensure this matches if response is shared)
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Golfer.Me;
 
@@ -44,20 +40,23 @@ public class UpdateMyProfileRequestValidator : Validator<UpdateMyProfileRequest>
 	}
 }
 
-[HttpPut("/golfers/me"), Authorize] // Requires user to be authenticated
-public class UpdateMyProfileEndpoint(NpgsqlDataSource dataSource, ILogger<UpdateMyProfileEndpoint> logger)
+[HttpPut("/golfers/me"), Authorize]
+public class UpdateMyProfileEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<UpdateMyProfileEndpoint> logger)
 	: Endpoint<UpdateMyProfileRequest, UpdateMyProfileResponse>
 {
 	public override async Task HandleAsync(UpdateMyProfileRequest req, CancellationToken ct)
 	{
-		var auth0UserIdFromClaims = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-		if (string.IsNullOrEmpty(auth0UserIdFromClaims))
+		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentGolfer is null)
 		{
-			logger.LogWarning("Auth0 User ID claim (NameIdentifier) is missing for user attempting to update their profile.");
-			await SendUnauthorizedAsync(ct);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
+
+		var auth0UserIdFromClaims = currentGolfer.Auth0UserId;
 
 		// SQL to update the golfer's full_name based on their Auth0 User ID
 		// and return the updated profile.
