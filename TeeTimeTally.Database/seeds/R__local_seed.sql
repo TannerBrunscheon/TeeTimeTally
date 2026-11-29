@@ -100,10 +100,8 @@ DECLARE
     round_2_completed_g2_c2 UUID := '20000000-0000-0000-0000-000000000002';
     round_3_inprogress_g1_c3 UUID := '30000000-0000-0000-0000-000000000003';
     round_4_setupcomplete_g5_c1 UUID := '40000000-0000-0000-0000-000000000004';
-    round_5_pending_g2_c2 UUID := '50000000-0000-0000-0000-000000000005';
     round_6_finalized_rollover_g1_c1 UUID := '60000000-0000-0000-0000-000000000006';
     round_7_completed_tie_g2_c3 UUID := '70000000-0000-0000-0000-000000000007';
-    round_8_pending_g6_c1 UUID := '80000000-0000-0000-0000-000000000008';
     round_9_setupcomplete_g6_c2 UUID := '90000000-0000-0000-0000-000000000009';
     round_10_inprogress_g6_c3 UUID := 'A1000000-0000-0000-0000-000000000010'; -- Using A for 10 to keep it hex
 
@@ -234,11 +232,9 @@ INSERT INTO rounds (id, group_id, course_id, financial_configuration_id, round_d
 (round_2_completed_g2_c2, group_g2, course_c2, gfc_g2_active, '2024-05-15', 'Completed', 8, 80.00, 1.50, 7.00, regular_golfer_r8, 0.00, 27.00, 46.00, '2024-05-15 17:00:00+00', scorer_golfer_s2, '2024-05-15 09:00:00+00', '2024-05-15 17:00:00+00'),
 (round_3_inprogress_g1_c3, group_g1, course_c3, gfc_g1_active, '2024-05-20', 'InProgress', 10, 200.00, 4.00, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s1, '2024-05-20 07:00:00+00', '2024-05-20 14:00:00+00'),
 (round_4_setupcomplete_g5_c1, group_g5_complex_fin, course_c1, gfc_g5_active, '2024-05-25', 'SetupComplete', 7, 350.00, 5.00, 20.00, NULL, NULL, NULL, NULL, NULL, admin_golfer_id_2, '2024-05-25 10:00:00+00', '2024-05-25 10:05:00+00'),
-(round_5_pending_g2_c2, group_g2, course_c2, gfc_g2_active, '2024-06-01', 'PendingSetup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s2, '2024-05-28 11:00:00+00', '2024-05-28 11:00:00+00'),
 (round_6_finalized_rollover_g1_c1, group_g1, course_c1, gfc_g1_active, '2024-04-20', 'Finalized', 12, 240.00, 5.00, 12.00, regular_golfer_r14, 10.00, 80.00, 138.00, '2024-04-20 19:00:00+00', scorer_golfer_s1, '2024-04-20 08:30:00+00', '2024-04-20 19:05:00+00'),
 (round_7_completed_tie_g2_c3, group_g2, course_c3, gfc_g2_active, '2024-04-25', 'Completed', 6, 60.00, 1.00, 5.50, regular_golfer_r9, 0.00, 18.00, 36.50, '2024-04-25 17:30:00+00', scorer_golfer_s3, '2024-04-25 09:00:00+00', '2024-04-25 17:30:00+00'),
--- New rounds for Secret Agent Man
-(round_8_pending_g6_c1, group_g6_secret_agents, course_c1, gfc_g6_active, '2024-06-05', 'PendingSetup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-01 10:00:00+00', '2024-06-01 10:00:00+00'),
+-- Rounds for the Secret Agent group
 (round_9_setupcomplete_g6_c2, group_g6_secret_agents, course_c2, gfc_g6_active, '2024-06-10', 'SetupComplete', 6, 90.00, 1.50, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-02 10:00:00+00', '2024-06-02 10:05:00+00'),
 (round_10_inprogress_g6_c3, group_g6_secret_agents, course_c3, gfc_g6_active, '2024-06-15', 'InProgress', 6, 90.00, 1.50, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-03 10:00:00+00', '2024-06-03 11:00:00+00');
 

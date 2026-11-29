@@ -41,7 +41,7 @@ public class GetAllOpenRoundsEndpoint(
 		object? queryParams;
 		// Statuses considered "open" for viewing in this list.
 		// "Completed" means scores are in, but it's not yet "Finalized" with payouts.
-		var openStatuses = new[] { "PendingSetup", "SetupComplete", "InProgress", "Completed" };
+		var openStatuses = new[] { "SetupComplete", "InProgress", "Completed" };
 
 		if (currentUserInfo.IsSystemAdmin)
 		{

@@ -17,8 +17,6 @@ export function useStatusBadges() {
         return 'badge bg-primary';
       case 'SetupComplete':
         return 'badge bg-secondary';
-      case 'PendingSetup':
-        return 'badge bg-warning text-dark';
       default:
         return 'badge bg-light text-dark';
     }
@@ -31,7 +29,6 @@ export function useStatusBadges() {
    */
   const formatStatusText = (status: string): string => {
     const statusMap: { [key: string]: string } = {
-      'PendingSetup': 'Pending Setup',
       'SetupComplete': 'Setup Complete',
       'InProgress': 'In Progress',
       'Completed': 'Completed',
