@@ -6,8 +6,8 @@ Architectural and UX proposals for upcoming enhancements following the .NET 10 /
    * Keeps the existing **Spreadsheet Scorecard** as the default view while adding a manual toggle to a touch-friendly **Hole-by-Hole** scoring mode (`−` / `+` steppers, CTH hole reminder, and `Save & Next Hole`).
 2. **[Proposal 02 — Live Skins Preview & Carryover Tracker](./02-live-skins-preview.md)**
    * Highlights outright hole winners and tracks carryover skin pots in real time while a round is `InProgress` or `Completed`, matching the backend finalization algorithm in `CompleteRoundEndpoint.cs`.
-3. **[Proposal 03 — Course Par (`course_par`) & Relative-to-Par (`+/-`) Scoring](./03-course-par-and-to-par-scoring.md)**
-   * Adds `course_par SMALLINT NOT NULL DEFAULT 72` to `courses` so scorecards and year-end reports display both raw strokes and relative-to-par (`62 (-10)`, `E`, `+2`).
+3. **[Proposal 03 — Comprehensive Course Management: Per-Hole Pars, Overall Par, Editing & Course Analytics](./03-course-par-and-to-par-scoring.md)**
+   * Upgrades `courses` with `hole_pars SMALLINT[18]`, derived `course_par`, optional `location`, and Admin course editing (`PUT /api/courses/{id}`); adds a 1-tap `3 | 4 | 5` hole-par builder, Par-3 CTH recommendations, a `PAR` row + Birdie/Eagle markers + live mid-round `+/-` on the scorecard, and Course Record stats on the course overview page.
 4. **[Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements](./04-misc-ux-and-db-improvements.md)**
    * Pre-selects the group when launching `/rounds/new?groupId=<id>`, adds `Select All` / `Clear` player buttons, enables 1-tap `Randomize Teams` (auto-prepare + Fisher–Yates shuffle), paginates the `Group Members` and `Round History` cards (10 per page), and adds missing foreign-key B-tree indexes in PostgreSQL.
 5. **[Proposal 05 — Personal Lifetime & Yearly Stats in Golfer Profile](./05-profile-lifetime-and-yearly-stats.md)**
