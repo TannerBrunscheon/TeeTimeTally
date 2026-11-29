@@ -141,7 +141,28 @@ Keep track of every verified defect found during the initial codebase audit:
 
 ---
 
-## 6. Master Phase Tracker (Update As Work Proceeds)
+## 6. Git Branching & PR Review Workflow
+
+All implementation work uses a **parent feature branch + per-phase sub-feature PRs** so every phase can be reviewed cleanly before landing in `develop`:
+
+```text
+develop
+ └── feature/modernization                         # Parent integration branch
+      ├── feature/modernization/phase-1-infra      # PR -> feature/modernization
+      ├── feature/modernization/phase-2-auth       # PR -> feature/modernization
+      ├── feature/modernization/phase-3-web        # PR -> feature/modernization
+      └── feature/modernization/phase-4-reports    # PR -> feature/modernization
+```
+
+1. `[Agent]` branches each phase off `feature/modernization` into `feature/modernization/phase-<n>-<slug>`.
+2. When a phase is verified locally, `[Agent]` pushes the sub-branch and opens a GitHub PR via `gh pr create` targeting `feature/modernization` (updating checkboxes in this runbook in the same PR).
+3. `[User]` reviews & merges the sub-PR into `feature/modernization`.
+4. Once all phases are merged into `feature/modernization` and Gate 2 passes, `[Agent]` opens a PR from `feature/modernization` -> `develop` (triggers Railway `test` deployment).
+5. After Railway `test` QA sign-off (Gate 4), `[User]` promotes `develop` -> `main` for production.
+
+---
+
+## 7. Master Phase Tracker (Update As Work Proceeds)
 
 > **Ownership Tags:** `[Agent]` = executed in code/git/local Docker · `[User]` = executed in Auth0/Railway/GitHub · `[Both]` = interactive review/QA
 
@@ -149,33 +170,45 @@ Keep track of every verified defect found during the initial codebase audit:
 - [x] `[Both]` Audit codebase, weigh trade-offs, lock Architecture 2A + Auth0 AuthN + Postgres/Dashboard AuthZ
 - [x] `[Agent]` Add `docs/modernization-plan.md` and `docs/deployment-plan.md` on branch `docs/modernization-plan` (PR #4)
 - [ ] `[User]` Confirm open decisions **D1–D4** (Section 2) & merge PR #4 into `develop`
+- [ ] `[Agent]` Create parent branch `feature/modernization` from updated `develop`
 
 ### Phase 1 — Repo Restructure, .NET 10 LTS Upgrade & 2-Service Infrastructure
+*Branch: `feature/modernization/phase-1-infra` -> PR into `feature/modernization`*
 - [ ] `[Agent]` Create `Directory.Packages.props`; upgrade `TeeTimeTally.API` to stable `.NET 10 LTS` packages (`FastEndpoints`, `JwtBearer 10.x`, `Npgsql 10.x`, `Dapper`, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`); remove `Auth0.ManagementApi` & `MaterializedViewRefresher`
 - [ ] `[Agent]` Delete `TeeTimeTally.UI/` BFF project; move `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`; fold `TeeTimeTally.Shared` (if D3=Yes); update `TeeTimeTally.sln`
 - [ ] `[Agent]` Add `build/Dockerfiles/Web.Dockerfile` (`node:22-alpine` -> `caddy:2-alpine` + `Caddyfile` SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`
 - [ ] `[Agent]` Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS in `Program.cs`, remove DB password from `appsettings.json`
-- [ ] `[Agent]` Verify `dotnet build` and Docker build succeed locally
+- [ ] `[Agent]` Verify `dotnet build` and Docker build succeed locally, push & open Phase 1 PR -> `feature/modernization`
+- [ ] `[User]` Review & merge Phase 1 PR
 
 ### Phase 2 — Auth Simplification, Bug Fixes & Admin API
+*Branch: `feature/modernization/phase-2-auth` -> PR into `feature/modernization`*
+- [ ] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & share non-secret Domain/ClientId/Audience for local testing
 - [ ] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`
 - [ ] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync) and `IGroupAuthorizationService`
 - [ ] `[Agent]` Refactor all ~25 API endpoints to `[Authorize]` / `[Authorize(Policy = "AdminOnly")]` + `IGroupAuthorizationService`
 - [ ] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
 - [ ] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
-- [ ] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & share non-secret Domain/ClientId/Audience for local testing
+- [ ] `[Agent]` Verify `dotnet build`, push & open Phase 2 PR -> `feature/modernization`
+- [ ] `[User]` Review & merge Phase 2 PR
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme
+*Branch: `feature/modernization/phase-3-web` -> PR into `feature/modernization`*
 - [ ] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
 - [ ] `[Agent]` Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, thin `src/api/*.ts`, and clean `src/router/index.ts` (fixes BUG-1 & BUG-5)
 - [ ] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
 - [ ] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
 - [ ] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
 - [ ] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
+- [ ] `[Agent]` Push & open Phase 3 PR -> `feature/modernization`
+- [ ] `[User]` Review & merge Phase 3 PR
 
 ### Phase 4 — Year-End Report Upgrade, Automated Tests & `test` Deployment
+*Branch: `feature/modernization/phase-4-reports` -> PR into `feature/modernization`, then PR `feature/modernization` -> `develop`*
 - [ ] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
 - [ ] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
 - [ ] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
-- [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` stand-up & QA sign-off)
-- [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (Production promotion & post-cutover cleanup)
+- [ ] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
+- [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop`
+- [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` update & QA sign-off)
+- [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (PR `develop` -> `main`, production promotion & post-cutover cleanup)

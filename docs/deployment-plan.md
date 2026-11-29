@@ -75,19 +75,22 @@ Do **not** modify or delete the existing `TeeTimeTally UI (BFF)` Regular Web App
 
 ---
 
-### Gate 3 — Stand Up 2 Services in Railway `test` (Development) *(Phase 4)*
+### Gate 3 — Update Existing Services in Railway `test` (Development) *(Phase 4)*
+
+> Railway `test` is already provisioned — this gate updates the existing `api` service and repoints the frontend service to `web` (pausing legacy `ui` BFF).
 
 #### What `[Agent]` Prepares in Repo Beforehand
 - [ ] `build/Dockerfiles/API.Dockerfile` (`.NET 10 LTS`, listens on `PORT` / `8080`)
 - [ ] `build/Dockerfiles/Web.Dockerfile` (multi-stage `node:22-alpine` -> `caddy:2-alpine` with `ARG VITE_*` build args and `Caddyfile` SPA fallback)
 - [ ] `build/Railway/api.railway.json` and `build/Railway/web.railway.json` (with `test` environment config)
-- [ ] Push verified branch / merge PR into `develop`
+- [ ] Open final PR `feature/modernization` -> `develop` for `[User]` to merge
 
 #### What `[User]` Needs to Do in Railway (`test` Environment) & Auth0
-1. **Configure `api` service in Railway `test`:**
-   - [ ] Point `api` service to `develop` with config path `/build/Railway/api.railway.json`.
-   - [ ] Generate/attach a **public HTTPS domain** for `test` `api` (e.g., `api-test.<yourdomain>` or Railway `*.up.railway.app`) — needed because browsers now call `api` directly instead of through YARP.
-   - [ ] Set runtime env vars on `test` `api`:
+1. **Merge `feature/modernization` -> `develop`** so Railway `test` picks up the new manifests & Dockerfiles.
+2. **Update existing `api` service in Railway `test`:**
+   - [ ] Confirm config path is `/build/Railway/api.railway.json`.
+   - [ ] Ensure `test` `api` has a **public HTTPS domain** (e.g., `api-test.<yourdomain>` or Railway `*.up.railway.app`) — needed because browsers now call `api` directly instead of through YARP.
+   - [ ] Update runtime env vars on `test` `api`:
      * `ASPNETCORE_ENVIRONMENT=Staging`
      * `ASPNETCORE_URLS=http://+:8080` *(match Railway target port)*
      * `DBConnectionString=<existing test Postgres reference>`
@@ -95,19 +98,19 @@ Do **not** modify or delete the existing `TeeTimeTally UI (BFF)` Regular Web App
      * `Auth0__Audience=<api-audience>`
      * `Cors__AllowedOrigins__0=https://<test-web-domain>`
      * *(Optional)* `Auth__BootstrapAdminEmail=<your-email>` *(so your `test` account is automatically System Admin without manual SQL)*
-   - [ ] Run/trigger Flyway in `test` so `V3__drop_unused_materialized_views.sql` applies cleanly to `test` Postgres.
-2. **Create `web` service in Railway `test`:**
-   - [ ] Add a new service `web` in Railway `test` pointing to the same repo (`develop`) with config path `/build/Railway/web.railway.json`.
-   - [ ] Generate/attach a public HTTPS domain (`<test-web-domain>`).
+   - [ ] Let Flyway apply `V3__drop_unused_materialized_views.sql` against `test` Postgres.
+3. **Update/replace frontend service (`vue` -> `web`) in Railway `test`:**
+   - [ ] Repoint the existing `vue` service (or add `web` and pause `ui` + `vue`) to `/build/Railway/web.railway.json` on `develop`.
+   - [ ] Ensure `web` has the `<test-web-domain>` public HTTPS domain (moved off `ui` BFF).
    - [ ] Set build-time env vars on `test` `web` (Railway passes these to Docker `ARG`s automatically):
      * `VITE_API_URL=https://<test-api-domain>` *(no trailing slash)*
      * `VITE_AUTH0_DOMAIN=<tenant>.us.auth0.com` *(no `https://`)*
      * `VITE_AUTH0_CLIENT_ID=<new-spa-client-id>`
      * `VITE_AUTH0_AUDIENCE=<api-audience>`
-   - [ ] Trigger redeploy of `web` once `VITE_API_URL` is set, and ensure `api`'s `Cors__AllowedOrigins__0` matches `https://<test-web-domain>`.
-3. **Update Auth0 SPA App for `test`:**
+   - [ ] Redeploy `web` once `VITE_API_URL` is set, and confirm `api`'s `Cors__AllowedOrigins__0` matches `https://<test-web-domain>`.
+4. **Update Auth0 SPA App for `test`:**
    - [ ] Add `https://<test-web-domain>` to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins** on `TeeTimeTally Web (SPA)`.
-- [ ] **Hand back to `[Agent]`:** Share any build/runtime logs if anything fails in `test` so `[Agent]` can fix immediately.
+- [ ] **Hand back to `[Agent]`:** Share any build/runtime logs if anything fails in `test` so `[Agent]` can fix immediately via a follow-up PR.
 
 ---
 
