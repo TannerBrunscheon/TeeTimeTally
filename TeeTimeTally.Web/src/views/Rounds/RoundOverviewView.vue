@@ -117,7 +117,7 @@ watch(() => props.roundId, loadRound);
               &middot; CTH Hole {{ round.courseCthHoleNumber }}
             </div>
           </div>
-          <span v-if="!canScoreThisRound && !isFinalized" class="badge bg-secondary">Read-only</span>
+          <span v-if="!canScoreThisRound && !isFinalized" class="text-muted small">Read-only</span>
         </div>
       </div>
 

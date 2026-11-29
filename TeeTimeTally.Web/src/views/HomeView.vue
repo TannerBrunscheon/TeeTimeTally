@@ -58,9 +58,6 @@ function navigateToRound(roundId: string) {
     <div class="hero-augusta p-4 p-md-5 mb-4">
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
         <div>
-          <span class="badge badge-gold mb-2 px-3 py-2 rounded-pill">
-            <i class="bi bi-trophy-fill me-1"></i>Clubhouse Leaderboard &amp; Payouts
-          </span>
           <h1 class="display-5 fw-bold mb-2">Welcome to TeeTimeTally</h1>
           <p class="fs-5 mb-0 opacity-90">
             Manage group golf rounds, track live scorecards, and automate skins &amp; CTH payouts.

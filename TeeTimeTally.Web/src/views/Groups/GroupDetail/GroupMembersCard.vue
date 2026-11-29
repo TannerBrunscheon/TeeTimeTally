@@ -88,7 +88,7 @@ async function confirmToggleScorer() {
           <div>
             <strong>{{ member.fullName }}</strong>
             <span class="text-muted small ms-2">{{ member.email }}</span>
-            <span v-if="member.isScorer" class="badge badge-gold ms-2">Scorer</span>
+            <span v-if="member.isScorer" class="text-muted small ms-2">&middot; Scorer</span>
           </div>
 
           <div v-if="canManageMembers && member.golferId !== currentUser.profile?.id" class="d-flex gap-2">

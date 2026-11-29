@@ -68,7 +68,7 @@ function formatNullableNumber(value?: number | null) {
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
           <span>{{ group?.name || 'Group Summary' }}</span>
-          <span class="badge badge-gold">Season {{ year }}</span>
+          <span class="text-muted small">Season {{ year }}</span>
         </div>
         <div class="card-body">
           <div class="row text-center g-3 tabular-nums">
@@ -134,7 +134,6 @@ function formatNullableNumber(value?: number | null) {
           <div class="card shadow-sm h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
               <span>Top Players</span>
-              <span class="badge badge-gold">🏆</span>
             </div>
             <div class="card-body">
               <p class="mb-2">
@@ -159,7 +158,6 @@ function formatNullableNumber(value?: number | null) {
           <div class="card shadow-sm h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
               <span>Top Teams</span>
-              <span class="badge badge-gold">⛳</span>
             </div>
             <div class="card-body">
               <p class="mb-2">

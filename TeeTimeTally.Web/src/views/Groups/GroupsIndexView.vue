@@ -72,7 +72,7 @@ onMounted(loadGroups);
             <div role="button" @click="router.push({ name: 'group-detail', params: { groupId: group.id } })">
               <div class="d-flex justify-content-between align-items-start mb-2">
                 <h4 class="card-title mb-0 text-primary">{{ group.name }}</h4>
-                <span v-if="currentUser.isScorerFor(group.id)" class="badge badge-gold">
+                <span v-if="currentUser.isScorerFor(group.id)" class="text-muted small">
                   {{ currentUser.isAdmin ? 'Admin' : 'Scorer' }}
                 </span>
               </div>

@@ -18,7 +18,6 @@ const sortedPayouts = computed(() =>
   <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center">
       <span><i class="bi bi-cash-stack me-2"></i>Payout Summary</span>
-      <span class="badge badge-gold">Finalized</span>
     </div>
     <div class="card-body">
       <div class="row text-center g-3 tabular-nums mb-3">

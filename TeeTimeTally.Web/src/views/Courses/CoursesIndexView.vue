@@ -108,7 +108,7 @@ onMounted(fetchCourses);
                   </RouterLink>
                 </td>
                 <td class="text-center tabular-nums">
-                  <span class="badge badge-gold">Hole {{ course.cthHoleNumber }}</span>
+                  Hole {{ course.cthHoleNumber }}
                 </td>
                 <td>{{ formatDate(course.createdAt) }}</td>
                 <td>{{ formatDate(course.updatedAt) }}</td>

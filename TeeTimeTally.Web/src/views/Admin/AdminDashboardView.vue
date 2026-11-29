@@ -88,9 +88,6 @@ onMounted(loadGolfers);
           Manage System Admin access and active golfer accounts. Per-group Scorer roles are managed inside each group.
         </p>
       </div>
-      <span class="badge badge-gold px-3 py-2 rounded-pill">
-        <i class="bi bi-shield-lock-fill me-1"></i>System Admin
-      </span>
     </div>
 
     <div class="card shadow-sm">
@@ -152,24 +149,22 @@ onMounted(loadGolfers);
                   <div class="small text-muted">{{ g.email || 'No email' }}</div>
                 </td>
                 <td>
-                  <span v-if="g.auth0UserId" class="badge bg-success-subtle text-success border border-success-subtle">
-                    <i class="bi bi-check-circle me-1"></i>Linked
-                  </span>
-                  <span v-else class="badge bg-secondary-subtle text-secondary border">Pending signup</span>
+                  <span v-if="g.auth0UserId">Linked</span>
+                  <span v-else class="text-muted">Pending signup</span>
                 </td>
                 <td class="text-center tabular-nums">
                   <span>{{ g.groupCount }}</span>
-                  <span v-if="g.scorerGroupCount > 0" class="badge badge-augusta ms-1">
-                    {{ g.scorerGroupCount }} scorer
+                  <span v-if="g.scorerGroupCount > 0" class="text-muted small ms-1">
+                    ({{ g.scorerGroupCount }} scorer)
                   </span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isSystemAdmin" class="badge badge-gold">Admin</span>
-                  <span v-else class="badge bg-light text-dark border">User</span>
+                  <span v-if="g.isSystemAdmin" class="fw-semibold">Admin</span>
+                  <span v-else class="text-muted">User</span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isDeleted" class="badge bg-danger">Deactivated</span>
-                  <span v-else class="badge bg-success">Active</span>
+                  <span v-if="g.isDeleted" class="text-danger">Deactivated</span>
+                  <span v-else>Active</span>
                 </td>
                 <td class="text-end">
                   <div class="d-inline-flex gap-2">

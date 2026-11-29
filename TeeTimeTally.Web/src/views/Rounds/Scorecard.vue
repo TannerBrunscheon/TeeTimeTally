@@ -121,7 +121,6 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center">
       <span><i class="bi bi-grid-3x3-gap-fill me-2"></i>Scorecard</span>
-      <span class="badge badge-gold">18 Holes</span>
     </div>
     <div class="card-body p-0 table-responsive">
       <table

@@ -58,7 +58,7 @@ watch(() => props.courseId, loadCourse);
             <p class="mb-2"><strong>Course Name:</strong> {{ course.name }}</p>
             <p class="mb-0">
               <strong>CTH Contest Hole:</strong>
-              <span class="badge badge-gold ms-2">Hole {{ course.cthHoleNumber }}</span>
+              <span class="ms-2">Hole {{ course.cthHoleNumber }}</span>
             </p>
           </div>
           <div class="col-md-6">

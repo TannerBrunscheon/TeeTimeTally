@@ -97,11 +97,11 @@ async function handleProfileUpdate() {
               <div class="mb-3 row">
                 <label class="col-sm-3 col-form-label fw-semibold">Role</label>
                 <div class="col-sm-9 d-flex align-items-center gap-2">
-                  <span v-if="user.isSystemAdmin" class="badge badge-gold">System Admin</span>
-                  <span v-else-if="user.scorerGroupIds.length > 0" class="badge badge-augusta">
+                  <span v-if="user.isSystemAdmin">System Admin</span>
+                  <span v-else-if="user.scorerGroupIds.length > 0">
                     Group Scorer ({{ user.scorerGroupIds.length }} group{{ user.scorerGroupIds.length === 1 ? '' : 's' }})
                   </span>
-                  <span v-else class="badge bg-secondary">Standard User</span>
+                  <span v-else>Standard User</span>
                 </div>
               </div>
 

@@ -162,7 +162,7 @@ defineExpose({ openModal, closeModal });
                   <span class="text-muted small ms-1">({{ golfer.email }})</span>
                 </span>
               </label>
-              <span v-if="isSelected(golfer.id)" class="badge badge-augusta">Selected</span>
+              <i v-if="isSelected(golfer.id)" class="bi bi-check-circle-fill text-success" aria-label="Selected"></i>
             </li>
           </ul>
         </div>
