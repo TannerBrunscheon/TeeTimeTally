@@ -34,11 +34,12 @@ builder.Services.AddHttpClient("Auth0UserInfo", client =>
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 	.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
 	{
-		options.Authority = builder.Configuration["Auth0:Domain"];
+		var auth0Authority = Auth0Settings.ToAuthority(builder.Configuration["Auth0:Domain"]);
+		options.Authority = auth0Authority;
 		options.Audience = builder.Configuration["Auth0:Audience"];
 		options.TokenValidationParameters = new TokenValidationParameters
 		{
-			ValidIssuer = builder.Configuration["Auth0:Domain"],
+			ValidIssuer = auth0Authority,
 			NameClaimType = ClaimTypes.NameIdentifier,
 			ValidateLifetime = true
 		};

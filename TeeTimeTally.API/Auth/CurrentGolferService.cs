@@ -267,7 +267,7 @@ public sealed class CurrentGolferService(
 			return (emailClaim, nameClaim);
 		}
 
-		var auth0Domain = configuration["Auth0:Domain"];
+		var auth0Domain = Auth0Settings.ToAuthority(configuration["Auth0:Domain"]);
 		if (string.IsNullOrWhiteSpace(auth0Domain))
 		{
 			logger.LogError("Auth0:Domain is not configured; cannot call /userinfo.");
