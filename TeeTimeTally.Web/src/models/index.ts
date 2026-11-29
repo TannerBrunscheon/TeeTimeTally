@@ -1,5 +1,3 @@
-export * from './auth/user';
-export * from './admin';
 export * from './financials';
 export * from './course';
 export * from './round';

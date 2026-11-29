@@ -6,139 +6,55 @@ using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
-// --- DTOs for this endpoint ---
-public record GetGroupsFinancialConfigurationResponseDTO(
-	Guid Id,
-	Guid GroupId,
-	decimal BuyInAmount,
-	string SkinValueFormula,
-	string CthPayoutFormula,
-	bool IsValidated,
-	DateTime CreatedAt,
-	DateTime? ValidatedAt
-);
-
-public record GetGroupsResponse(
-	Guid Id,
-	string Name,
-	Guid? DefaultCourseId,
-	GetGroupsFinancialConfigurationResponseDTO? ActiveFinancialConfiguration,
-	Guid CreatedByGolferId,
-	DateTime CreatedAt,
-	DateTime UpdatedAt,
-	bool IsDeleted,
-	DateTime? DeletedAt
-);
-
 [HttpGet("/groups"), Authorize]
 public class GetAllGroupsEndpoint(
 	NpgsqlDataSource dataSource,
 	ICurrentGolferService currentGolferService,
-	ILogger<GetAllGroupsEndpoint> logger) : EndpointWithoutRequest<IEnumerable<GetGroupsResponse>>
+	ILogger<GetAllGroupsEndpoint> logger) : EndpointWithoutRequest<IEnumerable<GroupResponse>>
 {
+	private static readonly string AdminSql = $@"
+        SELECT {GroupQueries.SelectColumns}
+        FROM groups g
+        LEFT JOIN group_financial_configurations gfc
+            ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
+        WHERE g.is_deleted = FALSE
+        ORDER BY g.name;";
+
+	private static readonly string MemberSql = $@"
+        SELECT {GroupQueries.SelectColumns}
+        FROM groups g
+        INNER JOIN group_members gm ON g.id = gm.group_id
+        LEFT JOIN group_financial_configurations gfc
+            ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
+        WHERE g.is_deleted = FALSE AND gm.golfer_id = @CurrentGolferId
+        ORDER BY g.name;";
+
 	public override async Task HandleAsync(CancellationToken ct)
 	{
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null)
 		{
-			await SendOkAsync(Enumerable.Empty<GetGroupsResponse>(), ct);
+			await SendOkAsync([], ct);
 			return;
 		}
 
-		bool isSystemAdminUser = currentGolfer.IsSystemAdmin;
-		Guid currentGolferUuid = currentGolfer.Id;
-
-		string sql;
-		object? queryParams;
-
-		if (isSystemAdminUser)
-		{
-			logger.LogInformation("Admin user {GolferId} fetching all active groups.", currentGolferUuid);
-			sql = @"
-                SELECT 
-                    g.id AS Id, g.name AS Name, g.default_course_id AS DefaultCourseId,
-                    g.created_by_golfer_id AS CreatedByGolferId, g.created_at AS CreatedAt, g.updated_at AS UpdatedAt,
-                    g.is_deleted AS IsDeleted, g.deleted_at AS DeletedAt,
-                    gfc.id AS ActiveConfig_Id, gfc.group_id AS ActiveConfig_GroupId, 
-                    gfc.buy_in_amount AS ActiveConfig_BuyInAmount, gfc.skin_value_formula AS ActiveConfig_SkinValueFormula,
-                    gfc.cth_payout_formula AS ActiveConfig_CthPayoutFormula, gfc.is_validated AS ActiveConfig_IsValidated,
-                    gfc.created_at AS ActiveConfig_CreatedAt, gfc.validated_at AS ActiveConfig_ValidatedAt
-                FROM groups g
-                LEFT JOIN group_financial_configurations gfc 
-                    ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
-                WHERE g.is_deleted = FALSE
-                ORDER BY g.name;";
-			queryParams = null;
-		}
-		else
-		{
-			logger.LogInformation("Non-admin user {GolferId} fetching their groups.", currentGolferUuid);
-			sql = @"
-                SELECT 
-                    g.id AS Id, g.name AS Name, g.default_course_id AS DefaultCourseId,
-                    g.created_by_golfer_id AS CreatedByGolferId, g.created_at AS CreatedAt, g.updated_at AS UpdatedAt,
-                    g.is_deleted AS IsDeleted, g.deleted_at AS DeletedAt,
-                    gfc.id AS ActiveConfig_Id, gfc.group_id AS ActiveConfig_GroupId, 
-                    gfc.buy_in_amount AS ActiveConfig_BuyInAmount, gfc.skin_value_formula AS ActiveConfig_SkinValueFormula,
-                    gfc.cth_payout_formula AS ActiveConfig_CthPayoutFormula, gfc.is_validated AS ActiveConfig_IsValidated,
-                    gfc.created_at AS ActiveConfig_CreatedAt, gfc.validated_at AS ActiveConfig_ValidatedAt
-                FROM groups g
-                INNER JOIN group_members gm ON g.id = gm.group_id
-                LEFT JOIN group_financial_configurations gfc 
-                    ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
-                WHERE g.is_deleted = FALSE AND gm.golfer_id = @CurrentGolferId
-                ORDER BY g.name;";
-			queryParams = new { CurrentGolferId = currentGolferUuid };
-		}
-
-		IEnumerable<GetGroupsResponse> groupResponses;
+		var sql = currentGolfer.IsSystemAdmin ? AdminSql : MemberSql;
+		var parameters = currentGolfer.IsSystemAdmin ? null : new { CurrentGolferId = currentGolfer.Id };
 
 		try
 		{
 			await using var connection = await dataSource.OpenConnectionAsync(ct);
-			var resultRows = await connection.QueryAsync<dynamic>(sql, queryParams);
-
-			groupResponses = resultRows.Select(row =>
-			{
-				GetGroupsFinancialConfigurationResponseDTO? activeConfig = null;
-				// Access properties directly from the dynamic row using the exact casing provided
-				if (row.activeconfig_id != null) // Check if the property exists and is not null
-				{
-					activeConfig = new GetGroupsFinancialConfigurationResponseDTO(
-						Id: (Guid)row.activeconfig_id,
-						GroupId: (Guid)row.activeconfig_groupid,
-						BuyInAmount: (decimal)row.activeconfig_buyinamount,
-						SkinValueFormula: (string)row.activeconfig_skinvalueformula,
-						CthPayoutFormula: (string)row.activeconfig_cthpayoutformula,
-						IsValidated: (bool)row.activeconfig_isvalidated,
-						CreatedAt: (DateTime)row.activeconfig_createdat,
-						ValidatedAt: (DateTime?)row.activeconfig_validatedat
-					);
-				}
-				return new GetGroupsResponse(
-					Id: (Guid)row.id,
-					Name: (string)row.name,
-					DefaultCourseId: (Guid?)row.defaultcourseid,
-					ActiveFinancialConfiguration: activeConfig,
-					CreatedByGolferId: (Guid)row.createdbygolferid,
-					CreatedAt: (DateTime)row.createdat,
-					UpdatedAt: (DateTime)row.updatedat,
-					IsDeleted: (bool)row.isdeleted,
-					DeletedAt: (DateTime?)row.deletedat
-				);
-			}).ToList();
+			var rows = await connection.QueryAsync<GroupFlatRow>(
+				new CommandDefinition(sql, parameters, cancellationToken: ct));
+			await SendOkAsync(rows.Select(r => r.ToResponse()).ToList(), ct);
 		}
 		catch (Exception ex)
 		{
-			logger.LogError(ex, "Error fetching groups. Admin query: {IsAdmin}", isSystemAdminUser);
-			var errorProblem = TypedResults.Problem(
+			logger.LogError(ex, "Error fetching groups. Admin query: {IsAdmin}", currentGolfer.IsSystemAdmin);
+			await SendResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while fetching groups data.",
-				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
-			return;
+				statusCode: StatusCodes.Status500InternalServerError));
 		}
-
-		await SendOkAsync(groupResponses, ct);
 	}
 }

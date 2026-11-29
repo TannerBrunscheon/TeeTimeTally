@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import type { Course } from '@/models';
 
 const currentUser = useCurrentUserStore();
@@ -42,10 +43,6 @@ async function handleDeleteCourse(course: Course) {
   } finally {
     deletingId.value = null;
   }
-}
-
-function formatDate(dateString?: string | null) {
-  return dateString ? new Date(dateString).toLocaleDateString() : 'N/A';
 }
 
 onMounted(fetchCourses);

@@ -7,7 +7,7 @@ import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
 import type { CourseSummary, Group, GroupMember, TeamDefinitionRequest } from '@/models';
-import AddMembersModal from '@/views/Groups/GroupDetail/GroupMembers/AddMembersModal.vue';
+import AddMembersModal from '@/views/Groups/GroupDetail/AddMembersModal.vue';
 
 const router = useRouter();
 const currentUser = useCurrentUserStore();

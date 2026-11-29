@@ -3,9 +3,7 @@ export interface CourseSummary {
   name: string;
 }
 
-export interface Course {
-  id: string;
-  name: string;
+export interface Course extends CourseSummary {
   cthHoleNumber: number;
   createdAt: string;
   updatedAt: string;
@@ -24,10 +22,4 @@ export interface CreateCourseRequest {
   cthHoleNumber: number;
 }
 
-export interface CreateCourseResponse {
-  id: string;
-  name: string;
-  cthHoleNumber: number;
-  createdAt: string;
-  updatedAt: string;
-}
+export type CreateCourseResponse = Course;

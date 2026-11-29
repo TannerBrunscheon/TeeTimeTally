@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using TeeTimeTally.API.Auth;
-using TeeTimeTally.API.Models;
 using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Endpoints.Rounds;
@@ -131,11 +130,9 @@ public class StartRoundEndpoint(
 			return;
 		}
 
-		// --- Database Operations (Transaction) ---
-		Guid newRoundId = Guid.NewGuid(); // Placeholder
-		var teamResponses = new List<RoundTeamResponse>(); // Placeholder
+		Guid newRoundId;
+		var teamResponses = new List<RoundTeamResponse>();
 
-		// For this example, let's assume the DB part was successful and we have newRoundId and teamResponses
 		await using var transaction = await connection.BeginTransactionAsync(ct);
 		try
 		{

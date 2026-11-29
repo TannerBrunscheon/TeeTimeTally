@@ -23,8 +23,6 @@ services:
     build:
       context: ..
       dockerfile: build/Dockerfiles/Flyway.Dockerfile
-      args:
-        RUN_TEST_ENV_SEED_SQL: ${RUN_TEST_ENV_SEED_SQL:-false}
     container_name: teetimetally_flyway_local
     command: migrate
     volumes:

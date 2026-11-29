@@ -3,6 +3,7 @@ import { ref, onMounted, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import type { Course } from '@/models';
 
 const props = defineProps<{ courseId: string }>();
@@ -22,12 +23,6 @@ async function loadCourse() {
   } finally {
     isLoading.value = false;
   }
-}
-
-function formatDate(dateString?: string | null) {
-  return dateString
-    ? new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-    : 'N/A';
 }
 
 onMounted(loadCourse);

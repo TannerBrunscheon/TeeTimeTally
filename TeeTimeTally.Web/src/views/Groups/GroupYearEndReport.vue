@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import * as groupsApi from '@/api/groups';
 import { useReportTable } from '@/composables/useReportTable';
 import { getErrorMessage } from '@/lib/api';
+import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
 import type { Group, GroupYearEndReportResponse } from '@/models';
 import ReportTableHeader from '@/components/ReportTableHeader.vue';
 
@@ -17,7 +18,7 @@ const group = ref<Group | null>(null);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
 
-const { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers } = useReportTable(report, group);
+const { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers } = useReportTable(report);
 
 onMounted(async () => {
   isLoading.value = true;
@@ -36,19 +37,8 @@ onMounted(async () => {
   }
 });
 
-function formatCurrency(value?: number | null) {
-  if (value === null || value === undefined) return '—';
-  return `$${value.toFixed(2)}`;
-}
-
-function formatRoundDate(value: string) {
-  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function formatNullableNumber(value?: number | null) {
-  if (value === null || value === undefined) return '—';
-  return value.toFixed(2);
-}
+const formatRoundDate = (value: string) => formatDate(value);
+const formatNullableNumber = (value?: number | null) => formatNumber(value);
 </script>
 
 <template>

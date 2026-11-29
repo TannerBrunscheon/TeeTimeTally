@@ -7,7 +7,7 @@ using Npgsql;
 using System.Text.Json;
 using TeeTimeTally.API.Auth;
 
-namespace TeeTimeTally.API.Features.Rounds.Endpoints.CompleteRound;
+namespace TeeTimeTally.API.Endpoints.Rounds;
 
 // --- DTOs for this endpoint ---
 
