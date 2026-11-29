@@ -1,9 +1,19 @@
+-- SAFETY GUARD: this script DELETES ALL DATA. It is a Flyway *repeatable* migration that
+-- docker-compose mounts for local development ONLY (never copied into the Railway images).
+-- It refuses to run against any database other than the local compose one.
+DO $guard$
+BEGIN
+    IF current_database() <> 'teetimetallydb' THEN
+        RAISE EXCEPTION 'Refusing to run local seed against database %', current_database();
+    END IF;
+END $guard$;
+
 -- Flyway Seed Data Script for TeeTimeTally
 -- Version: 4 (3-role model: secritagentman@gmail.com = Admin, admin@teetimetally.com = Standard User)
 -- Description: Clears existing data and populates tables with initial seed data.
 -- Includes specific admin users and a new scorer with open rounds.
 -- Auth0UserIDs are set to NULL for all golfers to allow linking via EnsureGolferProfileEndpoint.
--- NOTE: This script is only run manually and is not part of the migration process.
+-- NOTE: Applied automatically by the local docker-compose Flyway service (re-runs whenever this file changes).
 
 -- Clear existing data in the correct order to respect foreign key constraints
 DELETE FROM round_payout_summary;

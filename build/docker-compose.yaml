@@ -27,10 +27,14 @@ services:
         RUN_TEST_ENV_SEED_SQL: ${RUN_TEST_ENV_SEED_SQL:-false}
     container_name: teetimetally_flyway_local
     command: migrate
+    volumes:
+      # Local-only dev seed data (repeatable migration). Never mounted/copied for Railway.
+      - ../TeeTimeTally.Database/seeds:/flyway/seeds:ro
     environment:
       FLYWAY_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-teetimetallydb}
       FLYWAY_USER: ${POSTGRES_USER:-teetimetallyuser}
       FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-localdevpassword}
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql,filesystem:/flyway/seeds
     depends_on:
       db:
         condition: service_healthy
