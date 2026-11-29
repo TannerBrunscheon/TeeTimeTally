@@ -194,12 +194,12 @@ develop
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme
 *Branch: `feature/modernization-phase-3-web` -> PR into `feature/modernization`*
-- [ ] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
+- [x] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
 - [x] `[Agent]` Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, thin `src/api/*.ts`, and clean `src/router/index.ts` (fixes BUG-1 & BUG-5)
 - [x] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
 - [x] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
 - [x] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
-- [x] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
+- [ ] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
 - [x] `[Agent]` Push & open Phase 3 PR -> `feature/modernization`
 - [ ] `[User]` Review & merge Phase 3 PR
 
