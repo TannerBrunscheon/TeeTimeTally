@@ -7,56 +7,33 @@ using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
-// --- DTOs for this endpoint ---
-
-// This DTO is used within CreateGroupRequest
 public record CreateGroupFinancialConfigurationInputDTO(
 	decimal BuyInAmount,
 	string SkinValueFormula,
 	string CthPayoutFormula
 );
 
-public record CreateGroupFinancialConfigurationResponseDTO(
-	Guid Id,
-	Guid GroupId,
-	decimal BuyInAmount,
-	string SkinValueFormula,
-	string CthPayoutFormula,
-	bool IsValidated,
-	DateTime CreatedAt,
-	DateTime? ValidatedAt
-);
-
 public record CreateGroupRequest(
 	string Name,
-	Guid? DefaultCourseId, // Optional
-	CreateGroupFinancialConfigurationInputDTO? OptionalInitialFinancials // Optional
-);
-
-public record CreateGroupResponse(
-	Guid Id,
-	string Name,
 	Guid? DefaultCourseId,
-	CreateGroupFinancialConfigurationResponseDTO? ActiveFinancialConfiguration, // Full DTO
-	Guid CreatedByGolferId,
-	DateTime CreatedAt,
-	DateTime UpdatedAt,
-	bool IsDeleted,
-	DateTime? DeletedAt
+	CreateGroupFinancialConfigurationInputDTO? OptionalInitialFinancials
 );
 
 [HttpPost("/groups"), Authorize]
 public class CreateGroupEndpoint(
 	NpgsqlDataSource dataSource,
 	ICurrentGolferService currentGolferService,
-	ILogger<CreateGroupEndpoint> logger) : Endpoint<CreateGroupRequest, CreateGroupResponse>
+	ILogger<CreateGroupEndpoint> logger) : Endpoint<CreateGroupRequest, GroupResponse>
 {
 	public override async Task HandleAsync(CreateGroupRequest req, CancellationToken ct)
 	{
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
+			await SendResultAsync(TypedResults.Problem(
+				title: "Forbidden",
+				detail: "User profile not found or inactive.",
+				statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -93,141 +70,84 @@ public class CreateGroupEndpoint(
 
 			if (req.OptionalInitialFinancials != null)
 			{
-				// Call validation service with individual parameters
 				var validationResult = await FinancialValidationService.ValidateConfigurationAsync(
 					req.OptionalInitialFinancials.BuyInAmount,
 					req.OptionalInitialFinancials.SkinValueFormula,
 					req.OptionalInitialFinancials.CthPayoutFormula,
-					logger
-				);
+					logger);
 
 				if (!validationResult.IsValid)
 				{
-					// Construct a dictionary for ValidationProblem details
 					var errorsDict = new Dictionary<string, string[]>();
 					if (validationResult.Errors.Count != 0)
 					{
-						errorsDict.Add("OptionalInitialFinancials", validationResult.Errors.ToArray());
+						errorsDict["OptionalInitialFinancials"] = validationResult.Errors.ToArray();
 					}
 
-					var validationProblem = TypedResults.ValidationProblem(
+					await SendResultAsync(TypedResults.ValidationProblem(
 						title: "Financial Configuration Validation Failed",
 						errors: errorsDict,
-						detail: "The provided initial financial configuration is invalid."
-					);
-					await SendResultAsync(validationProblem);
+						detail: "The provided initial financial configuration is invalid."));
 					await transaction.RollbackAsync(ct);
 					return;
 				}
 
 				const string insertFinancialsSql = @"
-                    INSERT INTO group_financial_configurations 
+                    INSERT INTO group_financial_configurations
                         (group_id, buy_in_amount, skin_value_formula, cth_payout_formula, is_validated, validated_at)
                     VALUES (@GroupId, @BuyInAmount, @SkinValueFormula, @CthPayoutFormula, TRUE, NOW())
                     RETURNING id;";
 
-				Guid? newFinancialConfigId = await connection.ExecuteScalarAsync<Guid>(insertFinancialsSql, new
+				var newFinancialConfigId = await connection.ExecuteScalarAsync<Guid>(insertFinancialsSql, new
 				{
 					GroupId = newGroupId,
 					req.OptionalInitialFinancials.BuyInAmount,
 					req.OptionalInitialFinancials.SkinValueFormula,
 					req.OptionalInitialFinancials.CthPayoutFormula
 				}, transaction);
-				const string updateGroupSql = @"
-                    UPDATE groups 
-                    SET active_financial_configuration_id = @ActiveFinancialConfigId, updated_at = NOW()
-                    WHERE id = @GroupId;";
-				await connection.ExecuteAsync(updateGroupSql, new
-				{
-					ActiveFinancialConfigId = newFinancialConfigId,
-					GroupId = newGroupId
-				}, transaction);
+
+				await connection.ExecuteAsync(
+					"UPDATE groups SET active_financial_configuration_id = @ActiveFinancialConfigId, updated_at = NOW() WHERE id = @GroupId;",
+					new { ActiveFinancialConfigId = newFinancialConfigId, GroupId = newGroupId },
+					transaction);
 			}
 
 			await transaction.CommitAsync(ct);
 
-			const string selectGroupSql = @"
-                SELECT 
-                    g.id AS Id, 
-                    g.name AS Name, 
-                    g.default_course_id AS DefaultCourseId,
-                    g.created_by_golfer_id AS CreatedByGolferId,
-                    g.created_at AS CreatedAt, 
-                    g.updated_at AS UpdatedAt,
-                    g.is_deleted AS IsDeleted,
-                    g.deleted_at AS DeletedAt,
-                    gfc.id AS ActiveConfig_Id, 
-                    gfc.group_id AS ActiveConfig_GroupId, 
-                    gfc.buy_in_amount AS ActiveConfig_BuyInAmount,
-                    gfc.skin_value_formula AS ActiveConfig_SkinValueFormula,
-                    gfc.cth_payout_formula AS ActiveConfig_CthPayoutFormula,
-                    gfc.is_validated AS ActiveConfig_IsValidated,
-                    gfc.created_at AS ActiveConfig_CreatedAt,
-                    gfc.validated_at AS ActiveConfig_ValidatedAt
-                FROM groups g
-                LEFT JOIN group_financial_configurations gfc ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
-                WHERE g.id = @GroupId AND g.is_deleted = FALSE;";
-
-			var resultRow = (await connection.QueryAsync(selectGroupSql, new { GroupId = newGroupId })).FirstOrDefault();
-
-			if (resultRow == null)
+			var createdGroup = await GroupQueries.FetchByIdAsync(connection, newGroupId, ct);
+			if (createdGroup is null)
 			{
-				var fetchErrorProblem = TypedResults.Problem(title: "Fetch Error", detail: "Could not retrieve the newly created group.", statusCode: StatusCodes.Status500InternalServerError);
-				await SendResultAsync(fetchErrorProblem);
+				await SendResultAsync(TypedResults.Problem(
+					title: "Fetch Error",
+					detail: "Could not retrieve the newly created group.",
+					statusCode: StatusCodes.Status500InternalServerError));
 				return;
 			}
 
-			CreateGroupFinancialConfigurationResponseDTO? activeConfig = null;
-			if (resultRow.activeconfig_id != null)
-			{
-				activeConfig = new CreateGroupFinancialConfigurationResponseDTO(
-							Id: (Guid)resultRow.activeconfig_id,
-							GroupId: (Guid)resultRow.activeconfig_groupid,
-							BuyInAmount: (decimal)resultRow.activeconfig_buyinamount,
-							SkinValueFormula: (string)resultRow.activeconfig_skinvalueformula,
-							CthPayoutFormula: (string)resultRow.activeconfig_cthpayoutformula,
-							IsValidated: (bool)resultRow.activeconfig_isvalidated,
-							CreatedAt: (DateTime)resultRow.activeconfig_createdat,
-							ValidatedAt: (DateTime?)resultRow.activeconfig_validatedat
-				);
-			}
-
-			var createdGroupResponse = new CreateGroupResponse(
-					Id: (Guid)resultRow.id,
-						Name: (string)resultRow.name,
-						DefaultCourseId: (Guid?)resultRow.defaultcourseid,
-						ActiveFinancialConfiguration: activeConfig,
-						CreatedByGolferId: (Guid)resultRow.createdbygolferid,
-						CreatedAt: (DateTime)resultRow.createdat,
-						UpdatedAt: (DateTime)resultRow.updatedat,
-						IsDeleted: (bool)resultRow.isdeleted,
-						DeletedAt: (DateTime?)resultRow.deletedat
-			);
-
 			await SendCreatedAtAsync<GetGroupByIdEndpoint>(
-				routeValues: new { createdGroupResponse.Id },
-				responseBody: createdGroupResponse,
+				routeValues: new { createdGroup.Id },
+				responseBody: createdGroup,
 				cancellation: ct);
 		}
 		catch (PostgresException ex)
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Database error during group creation transaction. SQLState: {SqlState}", ex.SqlState);
-			var problemDetails = TypedResults.Problem(
+			await SendResultAsync(TypedResults.Problem(
 				title: ex.SqlState == "23505" ? "Conflict" : "Database Error",
-				detail: ex.SqlState == "23505" ? $"A group with the name '{req.Name}' already exists or another unique constraint was violated." : "An unexpected database error occurred.",
-				statusCode: ex.SqlState == "23505" ? StatusCodes.Status409Conflict : StatusCodes.Status500InternalServerError
-			);
-			await SendResultAsync(problemDetails);
-			return;
+				detail: ex.SqlState == "23505"
+					? $"A group with the name '{req.Name}' already exists or another unique constraint was violated."
+					: "An unexpected database error occurred.",
+				statusCode: ex.SqlState == "23505" ? StatusCodes.Status409Conflict : StatusCodes.Status500InternalServerError));
 		}
 		catch (Exception ex)
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Unexpected error during group creation transaction.");
-			var generalErrorProblem = TypedResults.Problem(title: "Internal Server Error", detail: "An unexpected error occurred.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(generalErrorProblem);
-			return;
+			await SendResultAsync(TypedResults.Problem(
+				title: "Internal Server Error",
+				detail: "An unexpected error occurred.",
+				statusCode: StatusCodes.Status500InternalServerError));
 		}
 	}
 }

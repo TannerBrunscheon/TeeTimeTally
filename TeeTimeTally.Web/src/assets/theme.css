@@ -165,6 +165,43 @@ h1, h2, h3, .clubhouse-heading, .navbar-brand {
   font-weight: 600;
 }
 
+/* Round status badges — high contrast on both white table rows and dark Augusta green card headers */
+.status-badge {
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  padding: 0.38em 0.75em;
+  border-radius: 999px;
+}
+
+.status-setup {
+  background-color: #e2e8f0;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+.status-in-progress {
+  background-color: var(--masters-gold);
+  color: var(--clubhouse-ink);
+  border: 1px solid var(--masters-gold-deep);
+}
+
+.status-completed {
+  background-color: #2563eb;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.status-finalized {
+  background-color: #d1fae5;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+}
+
+.card-header:not(.card-header-subtle) .text-muted {
+  color: rgba(255, 255, 255, 0.82) !important;
+}
+
 /* Tables & Numerical Alignment */
 .table thead th {
   background-color: var(--augusta-sage);
@@ -183,4 +220,19 @@ h1, h2, h3, .clubhouse-heading, .navbar-brand {
   border-top: 1px solid var(--clubhouse-border);
   color: #5c6f65;
   font-size: 0.9rem;
+}
+
+/* Year-end "Best Score" featured card */
+.trophy-card {
+  background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 100%);
+  color: #fff;
+  border: 0;
+  border-bottom: 4px solid var(--masters-gold);
+}
+.trophy-card .display-5 {
+  color: var(--masters-gold);
+}
+.trophy-link {
+  color: var(--masters-gold);
+  text-decoration: underline;
 }

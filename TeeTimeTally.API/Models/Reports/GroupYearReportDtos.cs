@@ -26,7 +26,6 @@ public record TeamYearStatsDto(
     Guid TeamId,
     string TeamName,
     decimal? AvgScorePerRound,
-    decimal? BestRoundScore,
     List<TeamMemberDto> Members,
     int RoundsPlayedTogether
 );
@@ -41,6 +40,15 @@ public record MostPlayedTeamDto(
     int Count
 );
 
+/// <summary>The lowest single-round team score of the year (ties are all returned), with partner(s).</summary>
+public record BestSingleRoundDto(
+    Guid RoundId,
+    DateTime RoundDate,
+    string CourseName,
+    int Score,
+    List<TeamMemberDto> Players
+);
+
 public record GroupYearEndReportDto(
     Guid GroupId,
     int Year,
@@ -49,9 +57,8 @@ public record GroupYearEndReportDto(
     PlayerYearStatsDto? BestPlayerByMedian,
     PlayerYearStatsDto? BestPlayerByCth,
     TeamYearStatsDto? BestTeamByAvg,
-    TeamYearStatsDto? BestTeamBestRound,
     List<TeamYearStatsDto>? BestTeamsByAvg,
-    List<TeamYearStatsDto>? BestTeamsByBestRound,
+    List<BestSingleRoundDto> BestScores,
     List<MostPlayedTeamDto>? MostPlayedTeams,
     GroupYearSummaryDto GroupSummary
 );

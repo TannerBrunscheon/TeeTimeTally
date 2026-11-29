@@ -1,30 +1,27 @@
-// --- DTO for listing open rounds ---
 export interface OpenRound {
-  roundId: string
-  roundDate: string // Store as string, format in component
-  status: string
-  groupId: string
-  groupName: string
-  courseId: string
-  courseName: string
-  numPlayers: number | null
+  roundId: string;
+  roundDate: string;
+  status: string;
+  groupId: string;
+  groupName: string;
+  courseId: string;
+  courseName: string;
+  numPlayers: number | null;
 }
 
-// --- DTOs for starting a new round ---
-
 export interface TeamDefinitionRequest {
-  teamNameOrNumber: string
-  golferIdsInTeam: string[]
+  teamNameOrNumber: string;
+  golferIdsInTeam: string[];
 }
 
 export interface StartRoundRequest {
-  courseId: string
-  allParticipatingGolferIds: string[]
-  teams: TeamDefinitionRequest[]
-  roundDate?: string | null
+  courseId: string;
+  allParticipatingGolferIds: string[];
+  teams: TeamDefinitionRequest[];
+  roundDate?: string | null;
 }
 
-export interface GolferBasicResponse {
+export interface GolferParticipantResponse {
   golferId: string;
   fullName: string;
 }
@@ -32,36 +29,25 @@ export interface GolferBasicResponse {
 export interface RoundTeamResponse {
   teamId: string;
   teamNameOrNumber: string;
-  members: GolferBasicResponse[];
+  members: GolferParticipantResponse[];
 }
-
 
 export interface StartRoundResponse {
-  roundId: string
-  groupId: string
-  courseId: string
-  financialConfigurationIdUsed: string
-  roundDate: string
-  status: string
-  numPlayers: number
-  totalPot: number
-  calculatedSkinValuePerHole: number
-  calculatedCthPayout: number
-  teamsInRound: RoundTeamResponse[]
-  createdAt: string
+  roundId: string;
+  groupId: string;
+  courseId: string;
+  financialConfigurationIdUsed: string;
+  roundDate: string;
+  status: string;
+  numPlayers: number;
+  totalPot: number;
+  calculatedSkinValuePerHole: number;
+  calculatedCthPayout: number;
+  teamsInRound: RoundTeamResponse[];
+  createdAt: string;
 }
 
-// --- DTOs for Getting a Round by ID & Finalization ---
-
-export interface GolferParticipantResponse {
-  golferId: string;
-  fullName: string;
-}
-
-export interface TeamInRoundResponse {
-  teamId: string;
-  teamNameOrNumber: string;
-  members: GolferParticipantResponse[];
+export interface TeamInRoundResponse extends RoundTeamResponse {
   isOverallWinner: boolean;
 }
 
@@ -97,7 +83,6 @@ export interface PlayerPayoutSummaryResponse {
   breakdown: PlayerPayoutBreakdown;
 }
 
-
 export interface GetRoundByIdResponse {
   roundId: string;
   roundDate: string;
@@ -124,9 +109,6 @@ export interface GetRoundByIdResponse {
   payoutVerificationMessage?: string;
 }
 
-
-// --- DTOs for Submitting Scores ---
-
 export interface TeamHoleScoreRequest {
   teamId: string;
   holeNumber: number;
@@ -143,8 +125,6 @@ export interface SubmitScoresResponse {
   scoresProcessedSuccessfully: number;
   roundStatusAfterSubmit?: string;
 }
-
-// --- DTOs for Completing a Round ---
 
 export interface CompleteRoundRequest {
   roundId: string;

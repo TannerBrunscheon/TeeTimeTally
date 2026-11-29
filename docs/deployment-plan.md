@@ -66,7 +66,7 @@ Do **not** modify or delete the existing `TeeTimeTally UI (BFF)` Regular Web App
 
 #### What `[Agent]` Does
 - [ ] Verify `dotnet build`, `dotnet test`, `npm run type-check`, and `npm run build` all pass cleanly.
-- [ ] Verify `docker compose -f build/docker-compose.yaml up --build` starts Postgres 17, Flyway (`V1`–`V2`; `V3` arrives in Phase 4), `.NET 10 API` (`:5200`), and Caddy-served `Web` (`:8080`).
+- [ ] Verify `docker compose -f build/docker-compose.yaml up --build` starts Postgres 17, Flyway (`V1`–`V3`), `.NET 10 API` (`:5200`), and Caddy-served `Web` (`:8080`).
 - [ ] Confirm hard-refreshing nested routes on `:8080` returns `200 OK` (Caddy SPA fallback working).
 
 #### What `[User]` Needs to Do

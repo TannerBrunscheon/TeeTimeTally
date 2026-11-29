@@ -5,6 +5,7 @@ import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
 import * as roundsApi from '@/api/rounds';
 import { getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import type { OpenRound } from '@/models';
 
 const currentUser = useCurrentUserStore();
@@ -39,14 +40,6 @@ watch(
   },
   { immediate: true },
 );
-
-function formatDate(dateString: string): string {
-  if (!dateString) return 'Date N/A';
-  const d = new Date(dateString);
-  return Number.isNaN(d.getTime())
-    ? dateString
-    : d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-}
 
 function navigateToRound(roundId: string) {
   router.push({ name: 'round-overview', params: { roundId } });

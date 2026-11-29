@@ -4,7 +4,7 @@ import * as groupsApi from '@/api/groups';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
 import type { Group, GroupMember } from '@/models';
-import AddMembersModal from './GroupMembers/AddMembersModal.vue';
+import AddMembersModal from './AddMembersModal.vue';
 
 const props = defineProps<{
   group: Group;

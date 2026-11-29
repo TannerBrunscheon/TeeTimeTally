@@ -2,6 +2,7 @@
 import { ref, computed, watchEffect } from 'vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 
 const currentUser = useCurrentUserStore();
 const user = computed(() => currentUser.profile);
@@ -20,13 +21,9 @@ const isNameChanged = computed(() => {
   return trimmed.length > 0 && trimmed !== user.value.fullName.trim();
 });
 
-const formattedCreatedAt = computed(() => {
-  if (!user.value?.createdAt) return 'N/A';
-  const d = new Date(user.value.createdAt);
-  return Number.isNaN(d.getTime())
-    ? user.value.createdAt
-    : d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-});
+const formattedCreatedAt = computed(() =>
+  formatDate(user.value?.createdAt, { year: 'numeric', month: 'long', day: 'numeric' }),
+);
 
 async function handleProfileUpdate() {
   if (!isNameChanged.value) return;

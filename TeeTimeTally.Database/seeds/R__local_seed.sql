@@ -410,28 +410,28 @@ END LOOP;
 -- 10. round_payout_summary
 RAISE NOTICE 'Seeding round_payout_summary...';
 INSERT INTO round_payout_summary (id, round_id, golfer_id, team_id, total_winnings, breakdown, calculated_at) VALUES
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r1, rt_r1_t1, 48.00, '{"overall": 39.00, "skins": 9.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r2, rt_r1_t1, 48.00, '{"overall": 39.00, "skins": 9.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r3, rt_r1_t2, 9.00, '{"overall": 0.00, "skins": 9.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r4, rt_r1_t2, 9.00, '{"overall": 0.00, "skins": 9.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r5, rt_r1_t3, 0.00, '{"overall": 0.00, "skins": 0.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
-(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r6, rt_r1_t3, 0.00, '{"overall": 0.00, "skins": 0.00, "cth": 0.00}'::JSONB, '2024-05-10 18:00:00+00');
-UPDATE round_payout_summary SET total_winnings = 51.00, breakdown = '{"overall": 39.00, "skins": 9.00, "cth": 3.00}'::JSONB
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r1, rt_r1_t1, 48.00, '{"OverallWinnings": 39.00, "SkinsWinnings": 9.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r2, rt_r1_t1, 48.00, '{"OverallWinnings": 39.00, "SkinsWinnings": 9.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r3, rt_r1_t2, 9.00, '{"OverallWinnings": 0.00, "SkinsWinnings": 9.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r4, rt_r1_t2, 9.00, '{"OverallWinnings": 0.00, "SkinsWinnings": 9.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r5, rt_r1_t3, 0.00, '{"OverallWinnings": 0.00, "SkinsWinnings": 0.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00'),
+(gen_random_uuid(), round_1_finalized_g1_c1, regular_golfer_r6, rt_r1_t3, 0.00, '{"OverallWinnings": 0.00, "SkinsWinnings": 0.00, "CthWinnings": 0.00}'::JSONB, '2024-05-10 18:00:00+00');
+UPDATE round_payout_summary SET total_winnings = 51.00, breakdown = '{"OverallWinnings": 39.00, "SkinsWinnings": 9.00, "CthWinnings": 3.00}'::JSONB
 WHERE round_id = round_1_finalized_g1_c1 AND golfer_id = regular_golfer_r1;
-UPDATE round_payout_summary SET total_winnings = 51.00, breakdown = '{"overall": 39.00, "skins": 9.00, "cth": 3.00}'::JSONB
+UPDATE round_payout_summary SET total_winnings = 51.00, breakdown = '{"OverallWinnings": 39.00, "SkinsWinnings": 9.00, "CthWinnings": 3.00}'::JSONB
 WHERE round_id = round_1_finalized_g1_c1 AND golfer_id = regular_golfer_r2;
 
 INSERT INTO round_payout_summary (id, round_id, golfer_id, team_id, total_winnings, breakdown, calculated_at) VALUES
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r5, rt_r6_t3, 101.50, '{"overall": 69.00, "skins": 32.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r6, rt_r6_t3, 101.50, '{"overall": 69.00, "skins": 32.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r1, rt_r6_t1, 8.50, '{"overall": 0.00, "skins": 2.50, "cth": 6.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r2, rt_r6_t1, 8.50, '{"overall": 0.00, "skins": 2.50, "cth": 6.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r7, rt_r6_t4, 2.50, '{"overall": 0.00, "skins": 2.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r8, rt_r6_t4, 2.50, '{"overall": 0.00, "skins": 2.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r9, rt_r6_t5, 2.50, '{"overall": 0.00, "skins": 2.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
-(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r10, rt_r6_t5, 2.50, '{"overall": 0.00, "skins": 2.50, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00');
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r5, rt_r6_t3, 101.50, '{"OverallWinnings": 69.00, "SkinsWinnings": 32.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r6, rt_r6_t3, 101.50, '{"OverallWinnings": 69.00, "SkinsWinnings": 32.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r1, rt_r6_t1, 8.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 6.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r2, rt_r6_t1, 8.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 6.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r7, rt_r6_t4, 2.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r8, rt_r6_t4, 2.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r9, rt_r6_t5, 2.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'),
+(gen_random_uuid(), round_6_finalized_rollover_g1_c1, regular_golfer_r10, rt_r6_t5, 2.50, '{"OverallWinnings": 0.00, "SkinsWinnings": 2.50, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00');
 INSERT INTO round_payout_summary (id, round_id, golfer_id, team_id, total_winnings, breakdown, calculated_at)
-SELECT gen_random_uuid(), round_6_finalized_rollover_g1_c1, rp.golfer_id, rp.round_team_id, 0.00, '{"overall": 0.00, "skins": 0.00, "cth": 0.00}'::JSONB, '2024-04-20 19:00:00+00'
+SELECT gen_random_uuid(), round_6_finalized_rollover_g1_c1, rp.golfer_id, rp.round_team_id, 0.00, '{"OverallWinnings": 0.00, "SkinsWinnings": 0.00, "CthWinnings": 0.00}'::JSONB, '2024-04-20 19:00:00+00'
 FROM round_participants rp
 WHERE rp.round_id = round_6_finalized_rollover_g1_c1
 AND NOT EXISTS (SELECT 1 FROM round_payout_summary rps WHERE rps.round_id = rp.round_id AND rps.golfer_id = rp.golfer_id);

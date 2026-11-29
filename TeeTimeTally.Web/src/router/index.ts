@@ -14,7 +14,7 @@ const router = createRouter({
     {
       path: '/profile',
       name: 'profile',
-      component: () => import('@/views/Authentication/ProfileView.vue'),
+      component: () => import('@/views/ProfileView.vue'),
       beforeEnter: authGuard,
     },
     {

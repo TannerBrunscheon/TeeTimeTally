@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import * as groupsApi from '@/api/groups';
 import { useReportTable } from '@/composables/useReportTable';
 import { getErrorMessage } from '@/lib/api';
+import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
 import type { Group, GroupYearEndReportResponse } from '@/models';
 import ReportTableHeader from '@/components/ReportTableHeader.vue';
 
@@ -17,7 +18,7 @@ const group = ref<Group | null>(null);
 const isLoading = ref(true);
 const error = ref<string | null>(null);
 
-const { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers } = useReportTable(report, group);
+const { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers } = useReportTable(report);
 
 onMounted(async () => {
   isLoading.value = true;
@@ -36,15 +37,8 @@ onMounted(async () => {
   }
 });
 
-function formatCurrency(value?: number | null) {
-  if (value === null || value === undefined) return '—';
-  return `$${value.toFixed(2)}`;
-}
-
-function formatNullableNumber(value?: number | null) {
-  if (value === null || value === undefined) return '—';
-  return value.toFixed(2);
-}
+const formatRoundDate = (value: string) => formatDate(value);
+const formatNullableNumber = (value?: number | null) => formatNumber(value);
 </script>
 
 <template>
@@ -68,7 +62,7 @@ function formatNullableNumber(value?: number | null) {
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
           <span>{{ group?.name || 'Group Summary' }}</span>
-          <span class="text-muted small">Season {{ year }}</span>
+          <span class="small opacity-75">Season {{ year }}</span>
         </div>
         <div class="card-body">
           <div class="row text-center g-3 tabular-nums">
@@ -91,6 +85,34 @@ function formatNullableNumber(value?: number | null) {
               <div class="fs-4 fw-bold">{{ formatCurrency(report.groupSummary.maxPot) }}</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="card trophy-card shadow-sm mb-4" data-testid="best-score-card">
+        <div class="card-body">
+          <div class="small text-uppercase fw-semibold opacity-75 mb-2">
+            <i class="bi bi-trophy-fill me-1"></i>Best Score of {{ year }}
+          </div>
+          <div v-if="report.bestScores.length" class="d-flex flex-column gap-3">
+            <div
+              v-for="b in report.bestScores"
+              :key="`${b.roundId}-${b.players.map((p) => p.golferId).join('-')}`"
+              class="d-flex flex-wrap align-items-center gap-3"
+            >
+              <div class="display-5 fw-bold tabular-nums lh-1">{{ b.score }}</div>
+              <div>
+                <div class="fs-5 fw-semibold">{{ b.players.map((p) => p.fullName).join(' & ') }}</div>
+                <div class="small opacity-75">
+                  {{ b.courseName }} &middot; {{ formatRoundDate(b.roundDate) }} &middot;
+                  <router-link
+                    :to="{ name: 'round-overview', params: { roundId: b.roundId } }"
+                    class="trophy-link"
+                  >View scorecard</router-link>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="opacity-75">No finalized rounds yet.</div>
         </div>
       </div>
 
@@ -166,13 +188,6 @@ function formatNullableNumber(value?: number | null) {
                   {{ report.bestTeamsByAvg.map((t) => `${t.teamName} (${formatNullableNumber(t.avgScorePerRound)})`).join(' · ') }}
                 </span>
                 <span v-else class="text-muted ms-1">N/A (min 3 rounds)</span>
-              </p>
-              <p class="mb-2">
-                <strong>Best Single Round:</strong>
-                <span v-if="report.bestTeamsByBestRound?.length" class="ms-1">
-                  {{ report.bestTeamsByBestRound.map((t) => `${t.teamName} (${formatNullableNumber(t.bestRoundScore)})`).join(' · ') }}
-                </span>
-                <span v-else class="text-muted ms-1">N/A</span>
               </p>
               <p class="mb-0">
                 <strong>Most Played Together:</strong>
