@@ -49,7 +49,7 @@ public class GetAllOpenRoundsEndpoint(
 			sql = @"
                 SELECT
                     r.id AS RoundId,
-                    r.round_date AS RoundDate,
+                    r.round_date::timestamp AS RoundDate,
                     r.status::TEXT AS Status,
                     r.group_id AS GroupId,
                     g.name AS GroupName,
@@ -72,7 +72,7 @@ public class GetAllOpenRoundsEndpoint(
 			sql = @"
                 SELECT
                     r.id AS RoundId,
-                    r.round_date AS RoundDate,
+                    r.round_date::timestamp AS RoundDate,
                     r.status::TEXT AS Status,
                     r.group_id AS GroupId,
                     g.name AS GroupName,

@@ -99,7 +99,7 @@ public class GetRoundByIdEndpoint(
 		// Fetch base round details along with joined info
 		const string roundSql = @"
             SELECT 
-                r.id AS RoundId, r.round_date AS RoundDate, r.status::TEXT AS Status, r.group_id AS GroupId, gr.name AS GroupName,
+                r.id AS RoundId, r.round_date::timestamp AS RoundDate, r.status::TEXT AS Status, r.group_id AS GroupId, gr.name AS GroupName,
                 r.course_id AS CourseId, c.name AS CourseName, c.cth_hole_number AS CourseCthHoleNumber,
                 r.num_players AS NumPlayers, r.total_pot AS TotalPot,
                 r.financial_configuration_id AS FinancialConfigurationIdUsed,
