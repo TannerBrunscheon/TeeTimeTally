@@ -29,22 +29,21 @@ const isBalanced = computed(
 
 <template>
   <div class="card shadow-sm">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span><i class="bi bi-cash-stack me-2"></i>Payout Summary</span>
-      <span
-        :title="
-          isBalanced
-            ? `Pot balanced (${formatCurrency(round.totalPot)})`
-            : `Pot mismatch (${formatCurrency(totalAccountedFor)} of ${formatCurrency(round.totalPot)})`
-        "
-      >
+      <span class="small opacity-90 tabular-nums">
         <i
           :class="
             isBalanced
-              ? 'bi bi-check-circle-fill fs-5'
-              : 'bi bi-exclamation-triangle-fill text-warning fs-5'
+              ? 'bi bi-check-circle-fill me-1'
+              : 'bi bi-exclamation-triangle-fill text-warning me-1'
           "
         ></i>
+        {{
+          isBalanced
+            ? `Pot Balanced (${formatCurrency(round.totalPot)})`
+            : `Pot Mismatch (${formatCurrency(totalAccountedFor)} of ${formatCurrency(round.totalPot)})`
+        }}
       </span>
     </div>
 
