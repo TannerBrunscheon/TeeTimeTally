@@ -122,8 +122,7 @@ public static class FinancialValidationService
 		}
 		try
 		{
-			// NCalcAsync might use ExpressionContext for more advanced scenarios or options
-			var expression = new AsyncExpression(formula, ExpressionOptions.IgnoreCaseAtBuiltInFunctions);
+			var expression = new Expression(formula, ExpressionOptions.IgnoreCaseAtBuiltInFunctions);
 
 			foreach (var param in parameters)
 			{

@@ -3,11 +3,12 @@
 	"build": {
 		"builder": "DOCKERFILE",
 		"watchPatterns": [
-			"/TeeTimeTally.UI/Client/**",
-			"/build/Dockerfiles/Vue.Dockerfile",
-			"/build/Railway/vue.railway.json"
+			"/TeeTimeTally.Web/**",
+			"/build/Dockerfiles/Web.Dockerfile",
+			"/build/Dockerfiles/Caddyfile",
+			"/build/Railway/web.railway.json"
 		],
-		"dockerfilePath": "/build/Dockerfiles/Vue.Dockerfile"
+		"dockerfilePath": "/build/Dockerfiles/Web.Dockerfile"
 	},
 	"deploy": {
 		"runtime": "V2",
@@ -22,10 +23,10 @@
 		"restartPolicyMaxRetries": 10
 	},
 	"environments": {
-        "test": {
-            "deploy": {
-                "sleepApplication": true
-            }
-        }
-    }
+		"test": {
+			"deploy": {
+				"sleepApplication": true
+			}
+		}
+	}
 }

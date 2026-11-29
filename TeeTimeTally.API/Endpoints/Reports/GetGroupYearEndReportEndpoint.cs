@@ -1,7 +1,7 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using TeeTimeTally.Shared.Auth;
-using TeeTimeTally.Shared.Reports;
+using TeeTimeTally.API.Models.Reports;
 using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Endpoints.Reports;

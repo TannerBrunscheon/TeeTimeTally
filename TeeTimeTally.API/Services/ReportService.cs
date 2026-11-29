@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using TeeTimeTally.Shared.Reports;
+using TeeTimeTally.API.Models.Reports;
 
 namespace TeeTimeTally.API.Services;
 
