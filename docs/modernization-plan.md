@@ -1,224 +1,181 @@
-# TeeTimeTally Modernization & Architecture Plan
+# TeeTimeTally Modernization Runbook & Architecture Spec
 
-> **Status:** Architecture finalized (2-service SPA + API) · **Target Branch:** `develop`  
-> **Companion Document:** [Deployment & Cutover Plan](./deployment-plan.md)
-
-## Executive Summary
-
-An audit of TeeTimeTally shows that the core golf domain (groups, financial formulas, round scoring, skins/CTH payouts, and year-end reporting) is well-modeled in PostgreSQL and FastEndpoints, **but the surrounding architecture carries unnecessary complexity**:
-
-1. **Over-engineered Auth & 3-Container Topology:** A separate `.NET 8` YARP BFF (`TeeTimeTally.UI`), a separate Node static container (`vue-client`), a `.NET 10 preview` API (`TeeTimeTally.API`), and **22 fine-grained Auth0 RBAC scopes** duplicated alongside database-level roles (`golfers.is_system_admin` and `group_members.is_scorer`).
-2. **Over-layered Vue Frontend (~5,900 LOC):** 5 Pinia stores, 6 API wrappers, 5 composables, custom C#-style `Result<T>` / `AppError` primitives, dynamic imports inside stores, leftover Vue starter files, and a 493-line unused duplicate component (`FinancialConfigCard.vue`).
-3. **Version Drift, Security Leaks & Bugs:** Mixed `.NET 8` (EOL Nov 2026) and `.NET 10 preview` targets, beta/preview NuGet packages, **raw JWT access tokens logged at `Information` level**, broken page refreshes (404 + auth race condition), unused materialized views, and zero automated tests.
+> **Purpose:** Living engineering reference & tracker for the agent and repo owner. Refer to this document and [deployment-plan.md](./deployment-plan.md) before starting or closing each phase, and update checkboxes / decisions as work progresses.  
+> **Companion Document:** [Deployment & User/Agent Handoff Plan](./deployment-plan.md)
 
 ---
 
-## 1. Locked-In Architectural Decisions
+## 1. Non-Negotiable Invariants & Guardrails
 
-| Area | Decision | Rationale |
-| :--- | :--- | :--- |
-| **Authentication (AuthN)** | **Auth0 (Login/Signup only)** via `@auth0/auth0-vue` (OAuth2 Authorization Code + PKCE) | Removes custom YARP OIDC cookie glue, `ClientSecret`, and all 22 Auth0 RBAC scopes/permissions. |
-| **Authorization (AuthZ)** | **PostgreSQL + In-App Admin Dashboard** (`Admin`, `Per-Group Scorer`, `Standard User`) | Matches existing schema (`golfers.is_system_admin`, `group_members.is_scorer`), supports per-group scorers natively, and takes effect immediately without waiting for token refresh. |
-| **Frontend** | **Radically Simplified Vue 3 + TypeScript + Vite** (`TeeTimeTally.Web`) | Preserves working interactive UIs (18-hole Scorecard, Team Builder, Financial Editor, Reports), strips ~50% boilerplate/dead code, and keeps on-course mobile responsiveness. |
-| **Deployment Topology** | **2 App Services (+ Postgres):** `TeeTimeTally.Web` (Caddy/Nginx static SPA) + `TeeTimeTally.API` (`.NET 10 LTS`) | Deletes the entire `TeeTimeTally.UI` YARP BFF project and the production Node `http-server` runtime while maintaining a clean frontend/backend separation. |
+Always verify these hold before writing code, opening PRs, or proposing commands:
 
----
-
-## 2. Architecture: Before vs. After
-
-```mermaid
-flowchart LR
-    subgraph Current["Current: 3 App Services + 22 RBAC Scopes"]
-        B1["Browser"] --> UI1["TeeTimeTally.UI (.NET 8 YARP BFF + Auth0 OIDC)"]
-        UI1 -->|"/{catch-all}"| V1["vue-client (Node http-server, no SPA fallback)"]
-        UI1 -->|"/api/* + Bearer JWT"| API1["TeeTimeTally.API (.NET 10 preview + 22 Scope Policies)"]
-        API1 --> DB1[("PostgreSQL 15 + Unused MVs")]
-    end
-
-    subgraph Target["Target (Architecture 2A): 2 App Services + 3-Role DB AuthZ"]
-        B2["Browser (Mobile / Desktop)"]
-        A0["Auth0 (Universal Login + PKCE + /userinfo)"]
-        WEB["TeeTimeTally.Web (Caddy/Nginx static Vue 3 SPA)"]
-        API2["TeeTimeTally.API (.NET 10 LTS + FastEndpoints)"]
-        DB2[("PostgreSQL 17 + Flyway")]
-
-        B2 -->|"HTTPS + SPA fallback"| WEB
-        B2 <-->|"OIDC PKCE + Rotating Refresh Tokens"| A0
-        B2 -->|"HTTPS /api/* + Bearer JWT"| API2
-        API2 -.->|"First login only: GET /userinfo"| A0
-        API2 -->|"Dapper + Npgsql"| DB2
-    end
-```
+1. **Zero Production Data Access:** Never query, dump, mutate, or connect to production Postgres. All agent work runs against local Docker Compose (seeded) or isolated Railway `test`.
+2. **2-Service Architecture (2A):**
+   * **Service 1 (`TeeTimeTally.Web`):** Simplified Vue 3 + TypeScript + Vite SPA built via multi-stage Docker and served statically by Caddy (`try_files {path} /index.html` — fixes refresh 404s permanently).
+   * **Service 2 (`TeeTimeTally.API`):** Stateless `.NET 10 LTS` FastEndpoints + Dapper + Npgsql REST API.
+   * **Retire completely:** `TeeTimeTally.UI` (.NET 8 YARP BFF) and `vue-client` (Node `http-server`).
+3. **AuthN vs. AuthZ Split:**
+   * **Auth0 = Authentication ONLY** (`@auth0/auth0-vue` PKCE SPA flow, standard `openid profile email offline_access` scopes, zero Auth0 RBAC scopes/permissions).
+   * **PostgreSQL + In-App `/admin` Dashboard = Authorization** (`Admin` via `golfers.is_system_admin`, `Per-Group Scorer` via `group_members.is_scorer`, `Standard User` for all other authenticated golfers).
+4. **No Secrets or Tokens in Logs or Git:** Never log raw JWTs/Bearer tokens, never commit `DBConnectionString` passwords in `appsettings.json`, never commit `.env` secrets.
+5. **Preserve Core Golf Domain Math:** Financial formula validation (6–30 players via `NCalcAsync`), skins rollover, CTH payout, overall winner tie override, and soft-delete semantics (`is_deleted = FALSE` partial unique indexes).
 
 ---
 
-## 3. Trade-Off Analysis
+## 2. Open Decisions to Confirm Before Phase 2
 
-### 3.1 Authentication & Authorization Options
+Track answers here as they are decided:
 
-| Option | Pros | Cons | Decision |
-| :--- | :--- | :--- | :--- |
-| **A. Auth0 = AuthN only; Postgres + Admin Dashboard = AuthZ** | Zero Auth0 RBAC config; per-group Scorer works natively; role changes take effect immediately; deletes ~400 lines of custom scope handlers. | Requires a small `/admin` UI + 3 admin API endpoints. | **Selected** |
-| **B. Auth0 Dashboard 3 Global Roles (`Admin`, `Scorer`, `User`)** | Managed in Auth0 UI without custom admin page. | Global-only (cannot model per-group Scorer without still checking Postgres); requires Auth0 Post-Login Action; role changes are stale until token refresh. | Rejected |
-| **C. Keep 22 Auth0 RBAC Scopes** | Granular per-action permissions. | Massive configuration overhead for a golf group app; duplicated DB checks anyway; caused multiple frontend permission copy-paste bugs. | Rejected |
-
-### 3.2 Frontend Options
-
-| Option | Pros | Cons | Decision |
-| :--- | :--- | :--- | :--- |
-| **1. Simplified Vue 3 SPA (`TeeTimeTally.Web`)** | Reuses working Scorecard, Team Builder, Financial Editor, and Year-End Report; snappy mobile UX on the course; ~50% less code after cleanup. | Keeps Node/Vite build step (build-time only; production serves static files via Caddy/Nginx). | **Selected** |
-| **2. ASP.NET Core Razor Pages + HTMX + Alpine.js** | 100% C#; zero Node/Vite toolchain. | Requires rewriting all ~15 views including the 18-hole Scorecard and dynamic Team Builder. | Deferred |
-| **3. Blazor Web App (.NET 10)** | C# end-to-end. | Interactive Server SignalR circuits drop on spotty golf-course cell service; WASM adds heavy mobile download. | Rejected |
-
-### 3.3 Service Topology Options
-
-| Option | Services | Trade-Offs | Decision |
-| :--- | :---: | :--- | :--- |
-| **2A. Static Vue SPA (Caddy/Nginx) + `.NET 10 API`** | **2** | Deletes YARP BFF (`TeeTimeTally.UI`) & Node runtime; clean frontend/API split; uses standard `@auth0/auth0-vue` PKCE. Requires env-driven CORS on API. | **Selected** |
-| **2B. `.NET 10 BFF (serving Vue wwwroot)` + `.NET 10 API`** | **2** | HttpOnly cookies and zero CORS, but keeps YARP proxy, two `.NET` apps, and BFF token forwarding complexity. | Rejected |
-| **1. Single Unified `.NET 10` Host** | **1** | Fewest moving parts, but couples frontend and backend deployment lifecycles. | Rejected (prefer 2-service split) |
-| **Current (BFF + Node + API)** | **3** | Highest operational overhead and root cause of refresh 404s. | Retiring |
+| # | Question | Default Proposal | Decision |
+| :---: | :--- | :--- | :--- |
+| D1 | Who can **create new groups**? | Any authenticated user (auto-added to `group_members` with `is_scorer = TRUE`) | *(Pending)* |
+| D2 | Who can **create/delete courses**? | System Admins only (all authenticated users can read/search courses) | *(Pending)* |
+| D3 | Fold `TeeTimeTally.Shared` into `TeeTimeTally.API`? | Yes — after deleting `Auth0Scopes.cs` and `TeeTimeTally.UI`, only 1 DTO file remains (`GroupYearReportDtos.cs`) | *(Pending)* |
+| D4 | Add optional `Auth__BootstrapAdminEmail` env var for fresh dev/test DBs? | Yes — promotes matching verified user on login if not already Admin (zero manual SQL needed) | *(Pending)* |
 
 ---
 
-## 4. Target AuthN / AuthZ Design
+## 3. Target Repository Map & File Inventory
 
-### 4.1 Auth0 Configuration (Minimal SPA Setup)
-* **Auth0 Application:** Single Page Application (`TeeTimeTally Web`) with **Refresh Token Rotation** enabled (important for iOS/Safari ITP on the golf course where third-party cookies are blocked).
-* **Auth0 API:** Retain existing `Auth0:Audience` identifier so Auth0 issues verifiable JWT access tokens, with **RBAC disabled** and all 22 custom permissions removed after cutover.
-* **Scopes Requested:** Standard `openid profile email offline_access` only.
-
-### 4.2 Lazy First-Login Profile Sync (`/userinfo`)
-Instead of the old BFF `OnTokenValidated` -> `POST /api/golfers/me/ensure-profile` side-channel:
-1. On login/boot, Vue calls `GET /api/golfers/me` with `Authorization: Bearer <access_token>`.
-2. `ICurrentGolferService` looks up `golfers` by `auth0_user_id = @Sub`:
-   * **Existing user:** Returns golfer profile + `isSystemAdmin` + `scorerGroupIds[]` directly from Postgres.
-   * **First-time login (no linked row):** API calls Auth0 `GET https://{Auth0:Domain}/userinfo` once using the caller's Bearer token to retrieve verified `email` & `name`, links to an existing unlinked golfer by email or inserts a new row, and returns the profile.
-3. No Auth0 Post-Login Actions needed, and client-supplied emails are never blindly trusted.
-
-### 4.3 Simplified 3-Role Model
-
-| Capability | Standard User | Per-Group Scorer | System Admin |
-| :--- | :---: | :---: | :---: |
-| View/edit own profile | ✅ | ✅ | ✅ |
-| View courses & search golfers | ✅ | ✅ | ✅ |
-| View own groups, rounds, scorecards, payouts, year-end reports | ✅ | ✅ | ✅ |
-| Manage group members, toggle group scorers, edit group settings & financials | ❌ | ✅ *(own group)* | ✅ *(all groups)* |
-| Start round, submit scores, finalize round | ❌ | ✅ *(own group)* | ✅ *(all groups)* |
-| Create/delete courses & groups | *(TBD: Admin or any user)* | *(TBD)* | ✅ |
-| Admin Dashboard (`/admin`): view all golfers, toggle System Admin, soft-delete/restore | ❌ | ❌ | ✅ |
-
-A single injected `IGroupAuthorizationService` (`RequireAdminAsync()`, `RequireGroupScorerAsync(groupId)`, `RequireGroupMemberAsync(groupId)`) replaces the repeated ~25-line SQL auth checks duplicated across endpoints.
-
----
-
-## 5. Audit Findings: Security, Bugs & Tech Debt to Fix
-
-### Critical Security & Reliability Fixes
-1. **Raw JWT Logged in Production:** `TeeTimeTally.UI/Program.cs:39` logs full access tokens at `Information` level (`logger.LogInformation("BFF: Access Token: {Token}", accessToken)`). Eliminated when `TeeTimeTally.UI` is removed.
-2. **Page Refresh 404 + Auth Race Condition (`Todos.md` #3):**
-   * `build/Dockerfiles/Vue.Dockerfile:31` runs `http-server dist` without SPA history fallback (`try_files`).
-   * `TeeTimeTally.UI/Client/src/plugins/authentication.ts` uses `async install()`, which Vue does not await, racing `router.beforeResolve`.
-   * `TeeTimeTally.UI/Client/src/router/index.ts:126` redirects unauthenticated users to non-existent route `'authentication-login'`.
-3. **Committed DB Password:** `TeeTimeTally.API/appsettings.json:11` contains a hardcoded Postgres connection string — move to `appsettings.Development.json` / User Secrets.
-4. **Hardcoded `localhost` CORS & Duplicate `UseCors`:** `TeeTimeTally.API/Program.cs:128,146,158` hardcodes localhost origins and registers `UseCors` twice — replace with config-driven `Cors:AllowedOrigins`.
-5. **Disabled SSL Verification Client:** `NoSslVerificationClient` in `TeeTimeTally.UI/Program.cs:141-145` disables TLS validation — removed with `TeeTimeTally.UI`.
-
-### Functional & Data Bugs
-6. **`CreateGroupEndpoint` Always Returns Null Financial Config:** `TeeTimeTally.API/Endpoints/Groups/CreateGroupEndpoint.cs:157-191` selects `GfcId`, `GfcGroupId`, etc. in SQL, then reads `resultRow.activeconfig_id` in C#. Also should auto-add the group creator to `group_members` with `is_scorer = TRUE`.
-7. **`ReportService.cs` `string_agg` Bug & Unused Materialized Views:**
-   * `TeeTimeTally.API/Services/ReportService.cs:389` calls `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` **without `DISTINCT`** over an 18-hole join, repeating each golfer UUID 18 times in the composition key.
-   * `V2__year_end_report_views.sql` and `MaterializedViewRefresher.cs` refresh two materialized views that `ReportService.cs` never queries. Remove the unused refresher and drop the views via Flyway `V3`.
-   * Refactor `ReportService.cs` from 12+ sequential `dynamic` + `::text` queries into clean, strongly-typed Dapper queries.
-8. **Frontend Router & Nav Copy-Paste Bugs:**
-   * `/courses` is defined twice in `router/index.ts` (lines 14–25 and 90–113).
-   * `courses-index` checks `Permissions.ManageRoundCth`; `course-index` has typo `requiredPermission`; `App.vue:53` checks `Permissions.ReadCourses` for the Groups link.
-9. **Zero Automated Tests:** Add `TeeTimeTally.Tests` (xUnit) to cover financial validation, skins/CTH payout math, authorization rules, and reporting queries.
-
----
-
-## 6. Dependency & Platform Updates
-
-| Component | Current | Target |
-| :--- | :--- | :--- |
-| **.NET Runtime / SDK** | Mixed `net8.0` (`UI`, `Shared`) & `net10.0` (`API`) | Unified **`net10.0` LTS** + `Directory.Packages.props` |
-| **Auth / API NuGets** | `JwtBearer 10.0.0-preview.3`, `FastEndpoints.Security 6.2.0-beta.3`, unused `Auth0.ManagementApi 7.37.0` | Stable `.NET 10` releases (`JwtBearer 10.x`, stable `FastEndpoints`, `Npgsql 10.x`, `Dapper`); remove `Auth0.ManagementApi` |
-| **OpenAPI / Swagger** | Mismatched `Swashbuckle 6.4.0` / `8.1.2` | Built-in `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` |
-| **PostgreSQL (Local Docker)** | `postgres:15` | `postgres:17` (match Railway major version) |
-| **Web Runtime / Frontend** | Unpinned `node:slim` running `http-server`, `axios 1.9.0`, CDN Bootstrap 5.3.3 | Multi-stage `node:22-alpine` -> `caddy:2-alpine` (or `nginx:alpine`); add `@auth0/auth0-vue`, drop `axios` (use native `fetch`), bundle Bootstrap CSS locally, upgrade Vite/Vue/TS |
-
----
-
-## 7. Frontend Simplification & `Todos.md` Features
-
-### Target Repository Layout
+### Target Layout
 ```text
 TeeTimeTally/
-├── Directory.Packages.props
-├── TeeTimeTally.sln
+├── Directory.Packages.props          # NEW: Centralized NuGet versions (.NET 10 LTS)
+├── TeeTimeTally.sln                  # UPDATE: Remove UI (and Shared if D3=Yes), add Tests
 ├── docs/
-│   ├── modernization-plan.md
-│   └── deployment-plan.md
-├── TeeTimeTally.API/          # Service 2: .NET 10 LTS API
-├── TeeTimeTally.Database/     # Flyway SQL migrations & seeds
-├── TeeTimeTally.Tests/        # xUnit automated tests
-├── TeeTimeTally.Web/          # Service 1: Simplified Vue 3 SPA (moved from TeeTimeTally.UI/Client)
+│   ├── modernization-plan.md         # THIS FILE
+│   └── deployment-plan.md            # User <-> Agent deployment & handoff runbook
+├── TeeTimeTally.API/                 # Service 2: .NET 10 LTS API
+├── TeeTimeTally.Database/            # Flyway SQL migrations (V1, V2, NEW V3) & seeds
+├── TeeTimeTally.Tests/               # NEW: xUnit tests (financials, payouts, auth, reports)
+├── TeeTimeTally.Web/                 # Service 1: Moved & simplified from TeeTimeTally.UI/Client
 └── build/
-    ├── docker-compose.yaml
+    ├── docker-compose.yaml           # UPDATE: Postgres 17 + Flyway + API + Web
     ├── Dockerfiles/
-    │   ├── API.Dockerfile
-    │   ├── Web.Dockerfile     # Multi-stage Node -> Caddy/Nginx (SPA fallback)
-    │   └── Flyway.Dockerfile
+    │   ├── API.Dockerfile            # UPDATE: .NET 10 LTS stable
+    │   ├── Web.Dockerfile            # NEW: node:22-alpine -> caddy:2-alpine + Caddyfile
+    │   └── Flyway.Dockerfile         # KEEP (update version if needed)
     └── Railway/
-        ├── api.railway.json
-        └── web.railway.json
+        ├── api.railway.json          # UPDATE watchPatterns
+        └── web.railway.json          # NEW: replaces ui.railway.json & vue.railway.json
 ```
 
-### Code Cleanup Checklist (`TeeTimeTally.Web`)
-* Delete unused `FinancialConfigCard.vue` (493 lines), Vue starter components (`HelloWorld.vue`, `TheWelcome.vue`, `WelcomeItem.vue`, `AboutView.vue`, `Icon*.vue`), Vue starter CSS (`base.css`/`main.css`), `primitives/` (`Result<T>`, `AppError`), `models/auth/permissions.ts`, `models/auth/role.ts`, `plugins/authentication.ts`, and `axios`.
-* Replace 5 heavy server-state Pinia stores with:
-  * `src/lib/api.ts`: ~40-line `apiFetch<T>()` wrapper injecting Auth0 Bearer token and parsing `ProblemDetails`.
-  * `src/stores/currentUser.ts`: single lightweight store holding `{ profile, isAdmin, scorerGroupIds, isScorerFor(groupId) }`.
-  * Thin `src/api/*.ts` endpoint modules called directly from views via standard `async/await` + `try/catch`.
-* Move financial simulation preview to `POST /api/financials/validate` on the API so `FinancialEditorCard.vue` no longer runs `new Function(...)`.
-
-### Augusta National UI Refresh (`Todos.md` #2)
-* Replace default Bootstrap styling with a cohesive Augusta National / Masters theme via CSS custom properties:
-  * **Augusta Green:** `#006747` (navbar, primary actions, card headers)
-  * **Deep Pine:** `#004B34` (hover/active states, table headers)
-  * **Masters Gold:** `#F2C75C` (trophy badges, active accents, leaderboard highlights)
-  * **Clubhouse Cream:** `#F7F6F0` (page background) with crisp `#FFFFFF` cards and `#E2E6DF` borders
-  * **Typography:** Classic serif display headings (*Playfair Display* / *Merriweather*) paired with clean sans-serif body and `tabular-nums` on scorecards/payouts.
-
-### Year-End Report Enhancement (`Todos.md` #4)
-* Add `BestSingleRoundOfYear` (`RoundId`, `RoundDate`, `CourseName`, `Score`, `Players[]` — supporting ties) to `GroupYearEndReportDto` and display it in a featured gold trophy card linking directly to the round scorecard.
+### Files to Delete (Verified During Audit)
+* **BFF & Legacy Containers:**
+  * Entire `TeeTimeTally.UI/` .NET project (after relocating `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`)
+  * `build/Dockerfiles/UI.Dockerfile`, `build/Dockerfiles/Vue.Dockerfile`
+  * `build/Railway/ui.railway.json`, `build/Railway/vue.railway.json`
+* **22-Scope RBAC Plumbing:**
+  * `TeeTimeTally.Shared/Auth/Auth0Scopes.cs`, `TeeTimeTally.Shared/Auth/Auth0ClaimTypes.cs`
+  * `TeeTimeTally.API/Identity/ApplicationAuthorizationPolicyProvider.cs`
+  * `TeeTimeTally.API/Identity/ScopeAuthorizationHandler.cs`
+  * `TeeTimeTally.API/Identity/ScopeAuthorizationRequirement.cs`
+* **Unused Backend Code & Packages:**
+  * `Auth0.ManagementApi` package reference in `TeeTimeTally.API.csproj`
+  * `TeeTimeTally.API/Services/MaterializedViewRefresher.cs` (views never queried by `ReportService.cs`)
+* **Dead / Over-Engineered Frontend Files (inside `TeeTimeTally.Web/src/`):**
+  * `views/Groups/GroupDetail/FinancialConfigCard.vue` (493 unused duplicate lines)
+  * `components/HelloWorld.vue`, `TheWelcome.vue`, `WelcomeItem.vue`, `components/icons/Icon*.vue`, `views/AboutView.vue`
+  * `assets/base.css`, `assets/main.css` (default Vue starter CSS clashing with Bootstrap)
+  * `primitives/result.ts`, `primitives/error.ts`
+  * `models/auth/permissions.ts`, `models/auth/role.ts`, `plugins/authentication.ts`
+  * `utils/httpClient.ts`, `composables/useHttpClient.ts`, `axios` dependency
+  * Heavy server-state Pinia stores (`stores/groups.ts`, `stores/rounds.ts`, `stores/courses.ts`, `stores/golfers.ts`) — replaced by thin `src/api/*.ts` modules + `src/stores/currentUser.ts`
 
 ---
 
-## 8. Phased Implementation Roadmap
+## 4. Known Audit Bugs to Eliminate (Reference Checklist)
 
-### Phase 1 — Repo Restructure, .NET 10 Upgrade & 2-Service Infrastructure
-- [ ] Add `Directory.Packages.props`; upgrade `TeeTimeTally.API` to stable `.NET 10 LTS` packages; remove `Auth0.ManagementApi` and `MaterializedViewRefresher`; fold `TeeTimeTally.Shared` into `TeeTimeTally.API` (if confirmed).
-- [ ] Delete `TeeTimeTally.UI/` BFF project; move `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`.
-- [ ] Create `build/Dockerfiles/Web.Dockerfile` (multi-stage Node -> Caddy with SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`.
-- [ ] Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS, and remove committed DB password from `appsettings.json`.
+Keep track of every verified defect found during the initial codebase audit:
 
-### Phase 2 — Auth Simplification & Admin Dashboard API
-- [ ] Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, and `ScopeAuthorizationRequirement`.
-- [ ] Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` first-login sync) and `IGroupAuthorizationService`.
-- [ ] Refactor all ~25 endpoints to use `[Authorize]` / `[Authorize(Policy = "AdminOnly")]` + `IGroupAuthorizationService`.
-- [ ] Add Admin endpoints (`GET /api/admin/golfers`, `PUT /api/admin/golfers/{id}/admin-status`, `PUT /api/admin/golfers/{id}/restore`) and `POST /api/financials/validate`.
-- [ ] Fix `CreateGroupEndpoint.cs` SQL alias bug and auto-enroll group creator as Scorer.
+- [ ] **SEC-1 (Critical):** Raw JWT logged at `Information` level (`TeeTimeTally.UI/Program.cs:39`) -> *resolved by deleting `TeeTimeTally.UI`*.
+- [ ] **SEC-2:** Disabled TLS validation client `NoSslVerificationClient` (`TeeTimeTally.UI/Program.cs:141-145`) -> *resolved by deleting `TeeTimeTally.UI`*.
+- [ ] **SEC-3:** Hardcoded DB password in `TeeTimeTally.API/appsettings.json:11` -> *move to `appsettings.Development.json` / User Secrets*.
+- [ ] **SEC-4:** Hardcoded `localhost` CORS & duplicate `app.UseCors()` (`TeeTimeTally.API/Program.cs:128,146,158`) -> *replace with single config-driven `Cors:AllowedOrigins`*.
+- [ ] **BUG-1 (Refresh 404 + Redirect):** `Vue.Dockerfile` `http-server` lacks SPA fallback + `plugins/authentication.ts` `async install()` race + non-existent `'authentication-login'` route (`router/index.ts:126`) -> *resolved by Caddy `try_files` + `@auth0/auth0-vue` `authGuard`*.
+- [ ] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
+- [ ] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
+- [ ] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
+- [ ] **BUG-5 (Router/Nav Permission Typos):** Duplicate `/courses` route block (`router/index.ts:14-25` & `90-113`), `courses-index` checks `ManageRoundCth`, `course-index` typo `requiredPermission`, `App.vue:53` Groups link checks `ReadCourses` -> *all eliminated by new 3-role model*.
+- [ ] **BUG-6 (Client-Side `new Function` Eval):** `FinancialEditorCard.vue` duplicates backend `FinancialValidationService.cs` with `new Function(...)` -> *replace with `POST /api/financials/validate`*.
+- [ ] **DEBT-1 (Framework/Package Drift):** Mixed `net8.0` / `net10.0`, `JwtBearer 10.0.0-preview.3`, `FastEndpoints.Security 6.2.0-beta.3`, mismatched `Swashbuckle 6.4.0`/`8.1.2` -> *unify on stable `.NET 10 LTS` + `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore`*.
+
+---
+
+## 5. Detailed Design Reference
+
+### 5.1 Backend Auth Services (`TeeTimeTally.API/Auth/`)
+* **`ICurrentGolferService` (Scoped, per-request cached):**
+  * Reads `sub` (`ClaimTypes.NameIdentifier`) from validated Auth0 JWT.
+  * Queries `golfers` + `group_members` (where `is_scorer = TRUE`) for `CurrentGolferContext(Id, Auth0UserId, FullName, Email, IsSystemAdmin, ScorerGroupIds)`.
+  * **Lazy First-Login Sync:** If no `golfers` row exists for `sub`, calls `GET https://{Auth0:Domain}/userinfo` once with the caller's Bearer token to obtain verified `email`/`name`, links an unlinked active row by email or inserts a new golfer, and returns the context.
+* **`IGroupAuthorizationService` (Scoped):**
+  * `RequireAdminAsync()` -> checks `IsSystemAdmin`
+  * `RequireGroupScorerAsync(Guid groupId)` -> checks `IsSystemAdmin || ScorerGroupIds.Contains(groupId)`
+  * `RequireGroupMemberAsync(Guid groupId)` -> checks `IsSystemAdmin || is member of groupId`
+* **Policies in `Program.cs`:**
+  * Default `[Authorize]` = valid Auth0 JWT (Standard User).
+  * `[Authorize(Policy = "AdminOnly")]` = custom requirement delegating to `ICurrentGolferService.IsSystemAdmin`.
+* **New Admin Endpoints (`TeeTimeTally.API/Endpoints/Admin/`):**
+  * `GET /api/admin/golfers` (search/list all golfers including soft-deleted + group scorer counts)
+  * `PUT /api/admin/golfers/{Id:guid}/admin-status` (`{ isSystemAdmin: bool }` — guard against removing own admin status)
+  * `PUT /api/admin/golfers/{Id:guid}/restore` (reactivate soft-deleted golfer)
+* **New Financial Validation Endpoint:**
+  * `POST /api/financials/validate` -> runs `FinancialValidationService` for 6–30 players and returns per-player-count simulation rows + validation errors.
+
+### 5.2 Simplified Vue 3 Architecture (`TeeTimeTally.Web/src/`)
+* **Auth (`src/main.ts` + `src/stores/currentUser.ts`):**
+  * `createAuth0({ domain, clientId, authorizationParams: { redirect_uri: window.location.origin, audience }, useRefreshTokens: true, cacheLocation: 'localstorage' })` *(required for iOS Safari ITP reliability on the golf course)*.
+  * Routes use `@auth0/auth0-vue` `authGuard` + lightweight `requiresAdmin` guard (awaits `currentUser.ensureLoaded()`).
+* **API Client (`src/lib/api.ts`):**
+  * ~40-line `apiFetch<T>(path, options)` attaching `Authorization: Bearer <token>` from `getAccessTokenSilently()` and throwing typed `ApiError` from RFC 7807 `ProblemDetails`.
+  * Thin endpoint modules (`src/api/golfers.ts`, `groups.ts`, `rounds.ts`, `courses.ts`, `reports.ts`, `admin.ts`) called directly by views.
+* **Augusta National Design System (`src/assets/theme.css`):**
+  * Augusta Green `#006747` (navbar, card headers, primary buttons)
+  * Deep Pine `#004B34` (table headers, hover/active states)
+  * Masters Gold `#F2C75C` (trophy badges, leaderboard accents, active indicators)
+  * Clubhouse Cream `#F7F6F0` (page background) + `#FFFFFF` cards + `#E2E6DF` borders
+  * Serif display headings (*Playfair Display* / *Merriweather*) + crisp sans-serif body + `tabular-nums` for scorecards & payouts.
+* **Year-End Report Addition (`Todos.md` #4):**
+  * `BestSingleRoundDto(Guid RoundId, DateOnly RoundDate, string CourseName, int Score, List<TeamMemberDto> Players)` (returned as `List<BestSingleRoundDto>` to handle ties cleanly) rendered as a featured gold trophy card linking to the round overview.
+
+---
+
+## 6. Master Phase Tracker (Update As Work Proceeds)
+
+> **Ownership Tags:** `[Agent]` = executed in code/git/local Docker · `[User]` = executed in Auth0/Railway/GitHub · `[Both]` = interactive review/QA
+
+### Phase 0 — Planning & Decisions
+- [x] `[Both]` Audit codebase, weigh trade-offs, lock Architecture 2A + Auth0 AuthN + Postgres/Dashboard AuthZ
+- [x] `[Agent]` Add `docs/modernization-plan.md` and `docs/deployment-plan.md` on branch `docs/modernization-plan` (PR #4)
+- [ ] `[User]` Confirm open decisions **D1–D4** (Section 2) & merge PR #4 into `develop`
+
+### Phase 1 — Repo Restructure, .NET 10 LTS Upgrade & 2-Service Infrastructure
+- [ ] `[Agent]` Create `Directory.Packages.props`; upgrade `TeeTimeTally.API` to stable `.NET 10 LTS` packages (`FastEndpoints`, `JwtBearer 10.x`, `Npgsql 10.x`, `Dapper`, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`); remove `Auth0.ManagementApi` & `MaterializedViewRefresher`
+- [ ] `[Agent]` Delete `TeeTimeTally.UI/` BFF project; move `TeeTimeTally.UI/Client/` -> `TeeTimeTally.Web/`; fold `TeeTimeTally.Shared` (if D3=Yes); update `TeeTimeTally.sln`
+- [ ] `[Agent]` Add `build/Dockerfiles/Web.Dockerfile` (`node:22-alpine` -> `caddy:2-alpine` + `Caddyfile` SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`
+- [ ] `[Agent]` Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS in `Program.cs`, remove DB password from `appsettings.json`
+- [ ] `[Agent]` Verify `dotnet build` and Docker build succeed locally
+
+### Phase 2 — Auth Simplification, Bug Fixes & Admin API
+- [ ] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`
+- [ ] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync) and `IGroupAuthorizationService`
+- [ ] `[Agent]` Refactor all ~25 API endpoints to `[Authorize]` / `[Authorize(Policy = "AdminOnly")]` + `IGroupAuthorizationService`
+- [ ] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
+- [ ] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
+- [ ] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & share non-secret Domain/ClientId/Audience for local testing
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme
-- [ ] Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios`.
-- [ ] Delete dead files (`FinancialConfigCard.vue`, starter template files, `primitives/`, `permissions.ts`, `plugins/authentication.ts`).
-- [ ] Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, and fixed `src/router/index.ts` using `@auth0/auth0-vue` `authGuard`.
-- [ ] Simplify views to call `src/api/*` directly and connect `FinancialEditorCard.vue` to `POST /api/financials/validate`.
-- [ ] Build the `/admin` dashboard view and apply the Augusta National theme.
+- [ ] `[Agent]` Upgrade `TeeTimeTally.Web` packages, install `@auth0/auth0-vue`, drop `axios` & dead files
+- [ ] `[Agent]` Implement `src/lib/api.ts`, `src/stores/currentUser.ts`, thin `src/api/*.ts`, and clean `src/router/index.ts` (fixes BUG-1 & BUG-5)
+- [ ] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
+- [ ] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
+- [ ] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
+- [ ] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
 
-### Phase 4 — Year-End Report Upgrade, Automated Tests & Cutover
-- [ ] Add `V3__drop_unused_materialized_views.sql` migration.
-- [ ] Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)`, remove `dynamic`/`::text`) and add **Best Score of the Year + Partner(s)** to API & UI.
-- [ ] Add `TeeTimeTally.Tests` (xUnit) covering financial validation, payout math, auth rules, and year-end reports.
-- [ ] Execute [Deployment & Cutover Plan](./deployment-plan.md) on Railway `test`, then cut over production.
+### Phase 4 — Year-End Report Upgrade, Automated Tests & `test` Deployment
+- [ ] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
+- [ ] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
+- [ ] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
+- [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` stand-up & QA sign-off)
+- [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (Production promotion & post-cutover cleanup)
