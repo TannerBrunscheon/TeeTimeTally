@@ -209,6 +209,7 @@ develop
 - [x] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
 - [x] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
 - [x] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop`
+- [x] `[User]` Review - [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop` merge Phase 4 PR
+- [ ] `[User]` Review - [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop` merge `feature/modernization` -> `develop`
 - [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` update & QA sign-off)
 - [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (PR `develop` -> `main`, production promotion & post-cutover cleanup)
