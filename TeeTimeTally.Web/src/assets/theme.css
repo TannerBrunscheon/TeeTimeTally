@@ -236,3 +236,24 @@ h1, h2, h3, .clubhouse-heading, .navbar-brand {
   color: var(--masters-gold);
   text-decoration: underline;
 }
+
+/* Prominent Skins Rollover callout in PayoutSummary */
+.rollover-callout {
+  background: linear-gradient(90deg, #fff9e6 0%, #fffdf5 100%);
+  border: 1px solid var(--masters-gold);
+  border-left: 5px solid var(--masters-gold-deep);
+  border-radius: 0.65rem;
+  color: var(--clubhouse-ink);
+}
+
+.rollover-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  background-color: var(--masters-gold);
+  color: var(--clubhouse-ink);
+  flex-shrink: 0;
+}
+
+.rollover-amount {
+  color: #8a6108;
+}
