@@ -1,0 +1,186 @@
+/* Augusta National / Masters-inspired Golf Theme */
+:root {
+  --augusta-green: #006747;
+  --augusta-pine: #004b34;
+  --augusta-sage: #e8f1ec;
+  --masters-gold: #f2c75c;
+  --masters-gold-deep: #c99728;
+  --clubhouse-cream: #f7f6f0;
+  --clubhouse-border: #dce3dc;
+  --clubhouse-ink: #1b2a22;
+
+  /* Bootstrap 5 variable overrides */
+  --bs-primary: var(--augusta-green);
+  --bs-primary-rgb: 0, 103, 71;
+  --bs-success: #1b7a52;
+  --bs-success-rgb: 27, 122, 82;
+  --bs-warning: var(--masters-gold);
+  --bs-warning-rgb: 242, 199, 92;
+  --bs-body-bg: var(--clubhouse-cream);
+  --bs-body-color: var(--clubhouse-ink);
+  --bs-link-color: var(--augusta-green);
+  --bs-link-hover-color: var(--augusta-pine);
+  --bs-border-color: var(--clubhouse-border);
+  --bs-font-sans-serif: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--clubhouse-cream);
+  color: var(--clubhouse-ink);
+  min-height: 100vh;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+h1, h2, h3, .clubhouse-heading, .navbar-brand {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.01em;
+}
+
+/* Navbar */
+.navbar-augusta {
+  background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 100%);
+  border-bottom: 3px solid var(--masters-gold);
+  box-shadow: 0 2px 10px rgba(0, 55, 38, 0.18);
+}
+
+.navbar-augusta .navbar-brand {
+  color: #ffffff;
+  font-size: 1.45rem;
+  font-weight: 700;
+}
+
+.navbar-augusta .navbar-brand:hover {
+  color: var(--masters-gold);
+}
+
+.navbar-augusta .nav-link {
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 500;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.375rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.navbar-augusta .nav-link:hover,
+.navbar-augusta .nav-link:focus {
+  color: var(--masters-gold);
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.navbar-augusta .nav-link.active {
+  color: var(--masters-gold);
+  font-weight: 600;
+  background-color: rgba(0, 0, 0, 0.15);
+}
+
+/* Cards */
+.card {
+  background-color: #ffffff;
+  border: 1px solid var(--clubhouse-border);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.card-header {
+  background-color: var(--augusta-green);
+  color: #ffffff;
+  border-bottom: 2px solid var(--masters-gold);
+  font-weight: 600;
+}
+
+.card-header.bg-light,
+.card-header.card-header-subtle {
+  background-color: var(--augusta-sage) !important;
+  color: var(--augusta-pine) !important;
+  border-bottom: 1px solid var(--clubhouse-border);
+}
+
+.card-header.bg-primary,
+.card-header.bg-success {
+  background-color: var(--augusta-green) !important;
+  color: #ffffff !important;
+}
+
+/* Hero Banner */
+.hero-augusta {
+  background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 65%, #0b7d57 100%);
+  color: #ffffff;
+  border-radius: 1rem;
+  border-bottom: 4px solid var(--masters-gold);
+  box-shadow: 0 8px 24px rgba(0, 75, 52, 0.18);
+}
+
+.hero-augusta .text-gold {
+  color: var(--masters-gold);
+}
+
+/* Buttons */
+.btn-primary {
+  --bs-btn-bg: var(--augusta-green);
+  --bs-btn-border-color: var(--augusta-green);
+  --bs-btn-hover-bg: var(--augusta-pine);
+  --bs-btn-hover-border-color: var(--augusta-pine);
+  --bs-btn-active-bg: #003a28;
+  --bs-btn-active-border-color: #003a28;
+  --bs-btn-disabled-bg: #6b9a8a;
+  --bs-btn-disabled-border-color: #6b9a8a;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--augusta-green);
+  --bs-btn-border-color: var(--augusta-green);
+  --bs-btn-hover-bg: var(--augusta-green);
+  --bs-btn-hover-border-color: var(--augusta-green);
+}
+
+.btn-gold {
+  background-color: var(--masters-gold);
+  border-color: var(--masters-gold);
+  color: var(--augusta-pine);
+  font-weight: 600;
+}
+
+.btn-gold:hover,
+.btn-gold:focus {
+  background-color: #e5b742;
+  border-color: #e5b742;
+  color: var(--augusta-pine);
+}
+
+/* Badges */
+.badge-gold {
+  background-color: var(--masters-gold);
+  color: var(--augusta-pine);
+  font-weight: 600;
+}
+
+.badge-augusta {
+  background-color: var(--augusta-green);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Tables & Numerical Alignment */
+.table thead th {
+  background-color: var(--augusta-sage);
+  color: var(--augusta-pine);
+  border-bottom: 2px solid var(--augusta-green);
+  font-weight: 600;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Footer */
+.footer-augusta {
+  background-color: #ffffff;
+  border-top: 1px solid var(--clubhouse-border);
+  color: #5c6f65;
+  font-size: 0.9rem;
+}

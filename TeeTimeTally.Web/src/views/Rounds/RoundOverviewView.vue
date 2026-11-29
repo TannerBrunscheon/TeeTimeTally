@@ -1,186 +1,165 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
-import { useRoute } from 'vue-router';
-import { useRoundsStore } from '@/stores/rounds';
+import { ref, onMounted, computed, watch } from 'vue';
+import * as roundsApi from '@/api/rounds';
+import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
-import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models/round';
+import { ApiError, getErrorMessage } from '@/lib/api';
+import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models';
 import Scorecard from '@/views/Rounds/Scorecard.vue';
 import FinalizationControls from '@/views/Rounds/FinalizationControls.vue';
 import PayoutSummary from '@/views/Rounds/PayoutSummary.vue';
-import { ErrorType } from '@/primitives/error';
 
-// --- PROPS, REFS, & STORE ---
-const props = defineProps<{
-  roundId: string;
-}>();
+const props = defineProps<{ roundId: string }>();
 
-const roundsStore = useRoundsStore();
+const currentUser = useCurrentUserStore();
+const { getStatusBadgeClass, formatStatusText } = useStatusBadges();
+
+const round = ref<GetRoundByIdResponse | null>(null);
 const scorecardRef = ref<InstanceType<typeof Scorecard> | null>(null);
-  const { getStatusBadgeClass, formatStatusText } = useStatusBadges(); // Get both functions
 
-// --- STATE ---
 const isLoading = ref(true);
+const isSavingScores = ref(false);
+const isFinalizing = ref(false);
 const errorMessage = ref<string | null>(null);
 const successMessage = ref<string | null>(null);
 const tiedTeamIds = ref<Set<string>>(new Set());
 
-// --- COMPUTED ---
-const round = computed(() => roundsStore.currentRound);
-
 const isDirty = computed(() => scorecardRef.value?.isDirty || false);
+const canScoreThisRound = computed(() => currentUser.isScorerFor(round.value?.groupId));
 
-const canEditScores = computed(() => {
-    return round.value?.status === 'SetupComplete' || round.value?.status === 'InProgress' || round.value?.status === 'Completed';
-});
+const canEditScores = computed(
+  () =>
+    canScoreThisRound.value &&
+    (round.value?.status === 'SetupComplete' ||
+      round.value?.status === 'InProgress' ||
+      round.value?.status === 'Completed'),
+);
 
-const canFinalize = computed(() => {
-    return round.value?.status === 'Completed';
-});
+const canFinalize = computed(() => canScoreThisRound.value && round.value?.status === 'Completed');
+const isFinalized = computed(() => round.value?.status === 'Finalized');
 
-const isFinalized = computed(() => {
-    return round.value?.status === 'Finalized';
-});
-
-
-// --- METHODS ---
-function handleTiesUpdated(newTiedTeamIds: Set<string>) {
-    tiedTeamIds.value = newTiedTeamIds;
+async function loadRound() {
+  isLoading.value = true;
+  errorMessage.value = null;
+  try {
+    round.value = await roundsApi.getRoundById(props.roundId);
+  } catch (err) {
+    errorMessage.value = getErrorMessage(err, `Failed to load round ${props.roundId}.`);
+    round.value = null;
+  } finally {
+    isLoading.value = false;
+  }
 }
 
 async function handleBatchScoreUpdate(scoresToSubmit: TeamHoleScoreRequest[]) {
-    if (!round.value || scoresToSubmit.length === 0) return;
-
-    errorMessage.value = null;
-    successMessage.value = null;
-
-    const result = await roundsStore.submitScores(round.value.roundId, scoresToSubmit);
-
-    if (result.isFailure) {
-        errorMessage.value = result.error?.message || "Failed to save scores.";
-    } else {
-        successMessage.value = result.value?.message || "Scores saved successfully!";
-        await roundsStore.fetchRoundById(props.roundId);
-        scorecardRef.value?.markAsPristine();
-        setTimeout(() => successMessage.value = null, 3000);
-    }
-}
-
-function triggerSave() {
-    scorecardRef.value?.saveAllChanges();
+  if (!round.value || scoresToSubmit.length === 0) return;
+  isSavingScores.value = true;
+  errorMessage.value = null;
+  successMessage.value = null;
+  try {
+    const res = await roundsApi.submitScores(round.value.roundId, { scoresToSubmit });
+    successMessage.value = res.message || 'Scores saved!';
+    round.value = await roundsApi.getRoundById(props.roundId);
+    scorecardRef.value?.markAsPristine();
+    setTimeout(() => (successMessage.value = null), 3000);
+  } catch (err) {
+    errorMessage.value = getErrorMessage(err, 'Failed to save scores.');
+  } finally {
+    isSavingScores.value = false;
+  }
 }
 
 async function handleFinalize(payload: { cthWinnerGolferId: string; overallWinnerTeamIdOverride?: string }) {
-     if (!round.value) return;
-     errorMessage.value = null;
-     const result = await roundsStore.completeRound(round.value.roundId, payload);
-
-     if (result.isFailure) {
-        errorMessage.value = result.error?.message || "An unknown error occurred during finalization.";
-        if (result.error?.errorType === ErrorType.Conflict) {
-             console.error("Tie detected:", result.error.details);
-             errorMessage.value = `Tie for overall winner detected. Please select a winner to break the tie.`;
-             // The FinalizationControls component will now show the tie-breaker UI.
-        }
-     } else {
-        await roundsStore.fetchRoundById(props.roundId);
-     }
+  if (!round.value) return;
+  isFinalizing.value = true;
+  errorMessage.value = null;
+  try {
+    await roundsApi.completeRound(round.value.roundId, payload);
+    round.value = await roundsApi.getRoundById(props.roundId);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      errorMessage.value = 'Tie for overall winner detected. Please select a winning team to break the tie.';
+    } else {
+      errorMessage.value = getErrorMessage(err, 'Failed to finalize round.');
+    }
+  } finally {
+    isFinalizing.value = false;
+  }
 }
 
-// --- LIFECYCLE ---
-onMounted(async () => {
-  isLoading.value = true;
-  errorMessage.value = null;
-  const result = await roundsStore.fetchRoundById(props.roundId);
-  if (result.isFailure) {
-    errorMessage.value = result.error?.message || `Failed to load round with ID ${props.roundId}.`;
-  }
-  isLoading.value = false;
-});
+onMounted(loadRound);
+watch(() => props.roundId, loadRound);
 </script>
 
 <template>
-  <div class="container mt-4">
-    <div v-if="isLoading" class="text-center p-5">
-      <div class="spinner-border" role="status">
-        <span class="visually-hidden">Loading Round...</span>
-      </div>
-    </div>
-
-    <div v-else-if="errorMessage" class="alert alert-danger">
-      <p class="mb-0">
-        <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorMessage }}
-      </p>
+  <div class="mb-5">
+    <div v-if="isLoading" class="text-center py-5">
+      <div class="spinner-border text-primary" role="status"></div>
     </div>
 
     <div v-else-if="round">
-      <!-- Round Header -->
-      <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <h2 class="mb-0">{{ round.courseName }} - {{ new Date(round.roundDate).toLocaleDateString() }}</h2>
-            <span :class="getStatusBadgeClass(round.status)" class="fs-5">{{ formatStatusText(round.status) }}</span>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+          <h2 class="h4 mb-0">
+            {{ round.courseName }} &mdash; {{ new Date(round.roundDate).toLocaleDateString() }}
+          </h2>
+          <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
         </div>
-        <div class="card-body">
-            <h5 class="card-title">{{ round.groupName }}</h5>
-            <p class="card-text">
-                {{ round.numPlayers }} Players |
-                Total Pot: <span class="fw-bold">{{ round.totalPot.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) }}</span>
-            </p>
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="mb-1 text-primary">{{ round.groupName }}</h5>
+            <div class="small text-muted tabular-nums">
+              {{ round.numPlayers }} Players &middot;
+              Total Pot:
+              <strong class="text-dark">
+                {{ round.totalPot.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) }}
+              </strong>
+              &middot; CTH Hole {{ round.courseCthHoleNumber }}
+            </div>
+          </div>
+          <span v-if="!canScoreThisRound && !isFinalized" class="text-muted small">Read-only</span>
         </div>
       </div>
 
-       <!-- Dirty State Save Bar -->
-       <div v-if="isDirty" class="alert alert-info d-flex justify-content-between align-items-center sticky-top mb-4">
-            <span>You have unsaved changes.</span>
-            <button class="btn btn-primary" @click="triggerSave" :disabled="roundsStore.isLoadingSubmitScores">
-                <span v-if="roundsStore.isLoadingSubmitScores" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                Save Changes
-            </button>
-       </div>
-        <div v-if="successMessage" class="alert alert-success">
-            {{ successMessage }}
-        </div>
+      <div v-if="errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
+      <div v-if="successMessage" class="alert alert-success">{{ successMessage }}</div>
 
+      <div
+        v-if="isDirty && canEditScores"
+        class="alert alert-warning d-flex justify-content-between align-items-center sticky-top shadow-sm mb-4"
+        style="top: 0.75rem; z-index: 1020;"
+      >
+        <span class="fw-medium"><i class="bi bi-pencil-square me-2"></i>You have unsaved scorecard changes.</span>
+        <button
+          class="btn btn-primary btn-sm rounded-pill px-4"
+          :disabled="isSavingScores"
+          @click="scorecardRef?.saveAllChanges()"
+        >
+          <span v-if="isSavingScores" class="spinner-border spinner-border-sm me-1"></span>
+          Save Scores
+        </button>
+      </div>
 
-      <!-- Finalization Controls (Only for 'Completed' status) -->
       <FinalizationControls
         v-if="canFinalize"
         :round="round"
         :tied-team-ids="tiedTeamIds"
-        @finalize-round="handleFinalize"
+        :disabled="isFinalizing"
         class="mb-4"
+        @finalize-round="handleFinalize"
       />
 
-      <!-- Payout Summary (Only for 'Finalized' status) -->
-       <PayoutSummary
-        v-if="isFinalized"
-        :round="round"
-        class="mb-4"
-       />
+      <PayoutSummary v-if="isFinalized" :round="round" class="mb-4" />
 
-      <!-- Scorecard -->
       <Scorecard
         ref="scorecardRef"
         :round="round"
         :readonly="!canEditScores"
         @update-scores="handleBatchScoreUpdate"
-        @update-ties="handleTiesUpdated"
+        @update-ties="(ties) => (tiedTeamIds = ties)"
       />
-
     </div>
 
-    <div v-else class="alert alert-warning">
-        Round data could not be loaded.
-    </div>
+    <div v-else class="alert alert-danger">{{ errorMessage || 'Round not found.' }}</div>
   </div>
 </template>
-
-<style scoped>
-.badge {
-    text-transform: uppercase;
-    letter-spacing: .5px;
-}
-.sticky-top {
-    top: 1rem;
-    z-index: 1020;
-}
-</style>

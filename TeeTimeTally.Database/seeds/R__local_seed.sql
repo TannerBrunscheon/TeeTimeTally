@@ -1,9 +1,19 @@
+-- SAFETY GUARD: this script DELETES ALL DATA. It is a Flyway *repeatable* migration that
+-- docker-compose mounts for local development ONLY (never copied into the Railway images).
+-- It refuses to run against any database other than the local compose one.
+DO $guard$
+BEGIN
+    IF current_database() <> 'teetimetallydb' THEN
+        RAISE EXCEPTION 'Refusing to run local seed against database %', current_database();
+    END IF;
+END $guard$;
+
 -- Flyway Seed Data Script for TeeTimeTally
--- Version: 3 (User Updates)
+-- Version: 4 (3-role model: secritagentman@gmail.com = Admin, admin@teetimetally.com = Standard User)
 -- Description: Clears existing data and populates tables with initial seed data.
 -- Includes specific admin users and a new scorer with open rounds.
 -- Auth0UserIDs are set to NULL for all golfers to allow linking via EnsureGolferProfileEndpoint.
--- NOTE: This script is only run manually and is not part of the migration process.
+-- NOTE: Applied automatically by the local docker-compose Flyway service (re-runs whenever this file changes).
 
 -- Clear existing data in the correct order to respect foreign key constraints
 DELETE FROM round_payout_summary;
@@ -32,13 +42,13 @@ DECLARE
     admin_golfer_id_1 UUID := 'A0000000-0000-0000-0000-000000000001'; -- Tanner Brunscheon
     admin_golfer_id_2 UUID := 'A0000000-0000-0000-0000-000000000002'; -- Jeff Brunscheon
     admin_golfer_id_3 UUID := 'A0000000-0000-0000-0000-000000000003'; -- Todd Kuethe
-    admin_golfer_id_new UUID := 'A0000000-0000-0000-0000-000000000004'; -- New Admin User
+    admin_golfer_id_new UUID := 'A0000000-0000-0000-0000-000000000004'; -- Standard user (admin@teetimetally.com)
     scorer_golfer_s1 UUID := 'B0000000-0000-0000-0000-000000000001';
     scorer_golfer_s2 UUID := 'B0000000-0000-0000-0000-000000000002';
     scorer_golfer_s3 UUID := 'B0000000-0000-0000-0000-000000000003';
     scorer_golfer_s4 UUID := 'B0000000-0000-0000-0000-000000000004';
     scorer_golfer_s5 UUID := 'B0000000-0000-0000-0000-000000000005'; -- This one is marked deleted later
-    scorer_golfer_s6 UUID := 'B0000000-0000-0000-0000-000000000006'; -- Secret Agent Man
+    scorer_golfer_s6 UUID := 'B0000000-0000-0000-0000-000000000006'; -- System Admin (secritagentman@gmail.com)
     regular_golfer_r1 UUID := 'C0000000-0000-0000-0000-000000000001';
     regular_golfer_r2 UUID := 'C0000000-0000-0000-0000-000000000002';
     regular_golfer_r3 UUID := 'C0000000-0000-0000-0000-000000000003';
@@ -90,10 +100,8 @@ DECLARE
     round_2_completed_g2_c2 UUID := '20000000-0000-0000-0000-000000000002';
     round_3_inprogress_g1_c3 UUID := '30000000-0000-0000-0000-000000000003';
     round_4_setupcomplete_g5_c1 UUID := '40000000-0000-0000-0000-000000000004';
-    round_5_pending_g2_c2 UUID := '50000000-0000-0000-0000-000000000005';
     round_6_finalized_rollover_g1_c1 UUID := '60000000-0000-0000-0000-000000000006';
     round_7_completed_tie_g2_c3 UUID := '70000000-0000-0000-0000-000000000007';
-    round_8_pending_g6_c1 UUID := '80000000-0000-0000-0000-000000000008';
     round_9_setupcomplete_g6_c2 UUID := '90000000-0000-0000-0000-000000000009';
     round_10_inprogress_g6_c3 UUID := 'A1000000-0000-0000-0000-000000000010'; -- Using A for 10 to keep it hex
 
@@ -118,13 +126,13 @@ INSERT INTO golfers (id, auth0_user_id, full_name, email, is_system_admin, creat
 (admin_golfer_id_1, NULL, 'Tanner Brunscheon', 'tannerbrunscheon@gmail.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (admin_golfer_id_2, NULL, 'Jeff Brunscheon', 'jeffb@rtc279.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (admin_golfer_id_3, NULL, 'Todd Kuethe', 'tkuethe@rtc279.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
-(admin_golfer_id_new, NULL, 'New Admin User', 'admin@teetimetally.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
+(admin_golfer_id_new, NULL, 'Test Standard User', 'admin@teetimetally.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s1, NULL, 'Scorer Alice', 'scorer.alice@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s2, NULL, 'Scorer Bob', 'scorer.bob@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s3, NULL, 'Scorer Carol', 'scorer.carol@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s4, NULL, 'Scorer Dave', 'scorer.dave@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s5, NULL, 'Scorer Eve (Deleted)', 'scorer.eve.deleted@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', TRUE, '2024-03-01 14:00:00+00'),
-(scorer_golfer_s6, NULL, 'Tanner Brunscheon', 'secritagentman@gmail.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
+(scorer_golfer_s6, NULL, 'Secret Agent Admin', 'secritagentman@gmail.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r1, NULL, 'Regular Fred', 'fred@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r2, NULL, 'Regular Grace', 'grace@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r3, NULL, 'Regular Hank', 'hank@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
@@ -194,6 +202,7 @@ INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at) VALUES
 (group_g1, regular_golfer_r14, FALSE, '2024-01-01 10:00:00+00'), (group_g1, regular_golfer_r15, FALSE, '2024-01-01 10:00:00+00'),
 (group_g1, regular_golfer_r16, FALSE, '2024-01-01 10:00:00+00'), (group_g1, regular_golfer_r17, FALSE, '2024-01-01 10:00:00+00'),
 (group_g1, regular_golfer_r18, FALSE, '2024-01-01 10:00:00+00'),
+(group_g1, admin_golfer_id_new, FALSE, '2024-01-01 10:00:00+00'), (group_g2, admin_golfer_id_new, FALSE, '2024-01-01 10:00:00+00'),
 (group_g2, scorer_golfer_s2, TRUE, '2024-01-01 10:00:00+00'), (group_g2, scorer_golfer_s3, TRUE, '2024-01-01 10:00:00+00'),
 (group_g2, regular_golfer_r7, FALSE, '2024-01-01 10:00:00+00'), (group_g2, regular_golfer_r8, FALSE, '2024-01-01 10:00:00+00'),
 (group_g2, regular_golfer_r9, FALSE, '2024-01-01 10:00:00+00'), (group_g2, regular_golfer_r10, FALSE, '2024-01-01 10:00:00+00'),
@@ -223,11 +232,9 @@ INSERT INTO rounds (id, group_id, course_id, financial_configuration_id, round_d
 (round_2_completed_g2_c2, group_g2, course_c2, gfc_g2_active, '2024-05-15', 'Completed', 8, 80.00, 1.50, 7.00, regular_golfer_r8, 0.00, 27.00, 46.00, '2024-05-15 17:00:00+00', scorer_golfer_s2, '2024-05-15 09:00:00+00', '2024-05-15 17:00:00+00'),
 (round_3_inprogress_g1_c3, group_g1, course_c3, gfc_g1_active, '2024-05-20', 'InProgress', 10, 200.00, 4.00, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s1, '2024-05-20 07:00:00+00', '2024-05-20 14:00:00+00'),
 (round_4_setupcomplete_g5_c1, group_g5_complex_fin, course_c1, gfc_g5_active, '2024-05-25', 'SetupComplete', 7, 350.00, 5.00, 20.00, NULL, NULL, NULL, NULL, NULL, admin_golfer_id_2, '2024-05-25 10:00:00+00', '2024-05-25 10:05:00+00'),
-(round_5_pending_g2_c2, group_g2, course_c2, gfc_g2_active, '2024-06-01', 'PendingSetup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s2, '2024-05-28 11:00:00+00', '2024-05-28 11:00:00+00'),
 (round_6_finalized_rollover_g1_c1, group_g1, course_c1, gfc_g1_active, '2024-04-20', 'Finalized', 12, 240.00, 5.00, 12.00, regular_golfer_r14, 10.00, 80.00, 138.00, '2024-04-20 19:00:00+00', scorer_golfer_s1, '2024-04-20 08:30:00+00', '2024-04-20 19:05:00+00'),
 (round_7_completed_tie_g2_c3, group_g2, course_c3, gfc_g2_active, '2024-04-25', 'Completed', 6, 60.00, 1.00, 5.50, regular_golfer_r9, 0.00, 18.00, 36.50, '2024-04-25 17:30:00+00', scorer_golfer_s3, '2024-04-25 09:00:00+00', '2024-04-25 17:30:00+00'),
--- New rounds for Secret Agent Man
-(round_8_pending_g6_c1, group_g6_secret_agents, course_c1, gfc_g6_active, '2024-06-05', 'PendingSetup', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-01 10:00:00+00', '2024-06-01 10:00:00+00'),
+-- Rounds for the Secret Agent group
 (round_9_setupcomplete_g6_c2, group_g6_secret_agents, course_c2, gfc_g6_active, '2024-06-10', 'SetupComplete', 6, 90.00, 1.50, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-02 10:00:00+00', '2024-06-02 10:05:00+00'),
 (round_10_inprogress_g6_c3, group_g6_secret_agents, course_c3, gfc_g6_active, '2024-06-15', 'InProgress', 6, 90.00, 1.50, 10.00, NULL, NULL, NULL, NULL, NULL, scorer_golfer_s6, '2024-06-03 10:00:00+00', '2024-06-03 11:00:00+00');
 

@@ -59,7 +59,7 @@ public class GetGroupRoundHistoryEndpoint(
 		const string sql = @"
             SELECT
                 r.id AS RoundId,
-                r.round_date AS RoundDate,
+                r.round_date::timestamp AS RoundDate,
                 c.name AS CourseName,
                 r.num_players AS NumPlayers,
                 r.total_pot AS TotalPot,

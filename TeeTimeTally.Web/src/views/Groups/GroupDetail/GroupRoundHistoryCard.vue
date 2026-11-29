@@ -1,91 +1,77 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { storeToRefs } from 'pinia';
-import { useRoundsStore } from '@/stores/rounds';
+import * as roundsApi from '@/api/rounds';
 import { useStatusBadges } from '@/composables/useStatusBadges';
+import { getErrorMessage } from '@/lib/api';
+import type { RoundHistoryItem } from '@/models';
 
-const props = defineProps({
-  groupId: {
-    type: String,
-    required: true,
-  },
-});
-
+const props = defineProps<{ groupId: string }>();
 const router = useRouter();
-const roundsStore = useRoundsStore();
-const { groupRoundHistory, isLoadingGroupRoundHistory, groupRoundHistoryError } = storeToRefs(roundsStore);
-const { getStatusBadgeClass, formatStatusText } = useStatusBadges(); // Get both functions
+const { getStatusBadgeClass, formatStatusText } = useStatusBadges();
 
-onMounted(() => {
-  roundsStore.fetchGroupRoundHistory(props.groupId);
-});
+const rounds = ref<RoundHistoryItem[]>([]);
+const isLoading = ref(false);
+const error = ref<string | null>(null);
 
-const navigateToRound = (roundId: string) => {
-  router.push({ name: 'round-overview', params: { roundId } });
-};
-
-const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(value);
-};
-
-const statusBadgeClass = (status: string) => {
-  switch (status) {
-    case 'Finalized':
-      return 'badge bg-success';
-    case 'Completed':
-      return 'badge bg-info';
-    case 'InProgress':
-      return 'badge bg-primary';
-    case 'SetupComplete':
-      return 'badge bg-secondary';
-    case 'PendingSetup':
-      return 'badge bg-warning text-dark';
-    default:
-      return 'badge bg-light text-dark';
+async function loadHistory() {
+  isLoading.value = true;
+  error.value = null;
+  try {
+    const res = await roundsApi.getGroupRoundHistory(props.groupId);
+    rounds.value = res.rounds;
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to load round history.');
+  } finally {
+    isLoading.value = false;
   }
-};
+}
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+
+onMounted(loadHistory);
+watch(() => props.groupId, loadHistory);
 </script>
 
 <template>
-  <div class="card mt-4">
+  <div class="card shadow-sm mb-4">
     <div class="card-header">
-      <h3>Round History</h3>
+      <i class="bi bi-clock-history me-2"></i>Round History
     </div>
     <div class="card-body">
-      <div v-if="isLoadingGroupRoundHistory" class="text-center">
-        <div class="spinner-border" role="status">
-          <span class="visually-hidden">Loading...</span>
-        </div>
+      <div v-if="isLoading" class="text-center py-3">
+        <div class="spinner-border text-primary" role="status"></div>
       </div>
-      <div v-else-if="groupRoundHistoryError" class="alert alert-danger">
-        {{ groupRoundHistoryError.message }}
-      </div>
-      <div v-else-if="groupRoundHistory.length === 0" class="text-center text-muted">
-        No round history found for this group.
+      <div v-else-if="error" class="alert alert-danger mb-0">{{ error }}</div>
+      <div v-else-if="rounds.length === 0" class="text-muted text-center py-2">
+        No rounds played in this group yet.
       </div>
       <div v-else class="table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover align-middle tabular-nums mb-0">
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Course</th>
-              <th scope="col">Players</th>
-              <th scope="col">Pot</th>
-              <th scope="col">Status</th>
+              <th>Date</th>
+              <th>Course</th>
+              <th>Players</th>
+              <th>Pot</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="round in groupRoundHistory" :key="round.roundId" @click="navigateToRound(round.roundId)"
-              style="cursor: pointer;">
+            <tr
+              v-for="round in rounds"
+              :key="round.roundId"
+              role="button"
+              @click="router.push({ name: 'round-overview', params: { roundId: round.roundId } })"
+            >
               <td>{{ new Date(round.roundDate).toLocaleDateString() }}</td>
-              <td>{{ round.courseName }}</td>
+              <td class="fw-medium">{{ round.courseName }}</td>
               <td>{{ round.numPlayers }}</td>
               <td>{{ formatCurrency(round.totalPot) }}</td>
-              <td><span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span></td>
+              <td>
+                <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
+              </td>
             </tr>
           </tbody>
         </table>
@@ -93,9 +79,3 @@ const statusBadgeClass = (status: string) => {
     </div>
   </div>
 </template>
-
-<style scoped>
-.table-hover tbody tr:hover {
-  background-color: #f5f5f5;
-}
-</style>

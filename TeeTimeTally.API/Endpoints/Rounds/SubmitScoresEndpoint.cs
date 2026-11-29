@@ -47,7 +47,7 @@ public class SubmitScoresRequestValidator : Validator<SubmitScoresRequest>
 		RuleFor(x => x.RoundId)
 			.NotEmpty().WithMessage("RoundId is required.")
 			.MustAsync(async (roundId, cancellationToken) => await RoundExistsAndIsOpenForScoringAsync(roundId, cancellationToken))
-			.WithMessage(req => $"Round with ID '{req.RoundId}' not found, not in a state for score entry (must be PendingSetup, SetupComplete, or InProgress), or is deleted.");
+			.WithMessage(req => $"Round with ID '{req.RoundId}' not found, not in a state for score entry (must be SetupComplete, InProgress, or Completed), or is deleted.");
 
 		RuleFor(x => x.ScoresToSubmit)
 			.NotEmpty().WithMessage("At least one score entry must be provided.")
@@ -178,7 +178,7 @@ public class SubmitScoresEndpoint(
 				if (rowsAffected > 0) scoresProcessedCount++;
 			}
 
-			if (roundValidationInfo.Status == "SetupComplete" || roundValidationInfo.Status == "PendingSetup")
+			if (roundValidationInfo.Status == "SetupComplete")
 			{
 				await connection.ExecuteAsync(
 					"UPDATE rounds SET status = 'InProgress' WHERE id = @RoundId;",

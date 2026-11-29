@@ -1,137 +1,124 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
-import { useCoursesStore } from '@/stores/courses';
-import { useAuthenticationStore } from '@/stores/authentication';
-import type { Course, SearchCoursesRequest } from '@/models/course';
-import { Permissions } from '@/models/auth/permissions';
+import { ref, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
+import { useCurrentUserStore } from '@/stores/currentUser';
+import * as coursesApi from '@/api/courses';
+import { getErrorMessage } from '@/lib/api';
+import type { Course } from '@/models';
 
-const courseStore = useCoursesStore();
-const authStore = useAuthenticationStore();
+const currentUser = useCurrentUserStore();
 
 const courses = ref<Course[]>([]);
 const searchTerm = ref('');
-const currentPage = ref(1);
-const itemsPerPage = ref(10); // Or your preferred default
-const totalCourses = ref(0); // To store the total count for pagination if API supports it
+const isLoading = ref(false);
+const error = ref<string | null>(null);
+const deletingId = ref<string | null>(null);
 
-const isLoading = computed(() => courseStore.isLoadingCourses);
-const error = computed(() => courseStore.coursesError);
-
-const canCreateCourses = computed(() => authStore.hasPermission(Permissions.CreateCourses));
-// Assuming Admins inherently have ManageCourses or CreateCourses, or this can be more specific
-const canManageCourses = computed(() => authStore.hasPermission(Permissions.ManageCourses) || authStore.user?.isSystemAdmin);
-
-
-async function fetchCourses(page: number = 1) {
-  currentPage.value = page;
-  const params: SearchCoursesRequest = {
-    search: searchTerm.value || undefined,
-    limit: itemsPerPage.value,
-    offset: (page - 1) * itemsPerPage.value,
-  };
-
-  const result = await courseStore.searchCourses(params);
-  if (result.isSuccess && result.value) {
-    courses.value = result.value;
-    // Assuming your API might return a total count for pagination
-    // If not, you might need a separate endpoint or adjust pagination logic
-    // For now, we'll just use the length of the current batch for simplicity if no total count.
-    // totalCourses.value = result.totalCount || result.value.length; // Example if totalCount was available
-  } else {
+async function fetchCourses() {
+  isLoading.value = true;
+  error.value = null;
+  try {
+    courses.value = await coursesApi.searchCourses({
+      search: searchTerm.value.trim() || undefined,
+      limit: 100,
+    });
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Could not fetch courses.');
     courses.value = [];
+  } finally {
+    isLoading.value = false;
   }
 }
 
-function handleSearch() {
-  fetchCourses(1); // Reset to first page on new search
-}
-
-onMounted(() => {
-  // Check if user has permission to read courses before fetching
-  if (authStore.hasPermission(Permissions.ReadCourses)) {
-    fetchCourses();
-  } else {
-    // Handle unauthorized access to this view, though route guards should ideally prevent this
-    console.warn("User does not have permission to read courses.");
-    // Optionally redirect or show an error message specific to permissions
+async function handleDeleteCourse(course: Course) {
+  if (!window.confirm(`Delete "${course.name}"? This cannot be undone.`)) return;
+  deletingId.value = course.id;
+  error.value = null;
+  try {
+    await coursesApi.deleteCourse(course.id);
+    courses.value = courses.value.filter((c) => c.id !== course.id);
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to delete course.');
+  } finally {
+    deletingId.value = null;
   }
-});
-
-
-function formatDate(dateString: string | null | undefined) {
-  if (!dateString) return 'N/A';
-  return new Date(dateString).toLocaleDateString();
 }
+
+function formatDate(dateString?: string | null) {
+  return dateString ? new Date(dateString).toLocaleDateString() : 'N/A';
+}
+
+onMounted(fetchCourses);
 </script>
 
 <template>
-  <div class="container mt-4 mb-5"> <!-- Added mb-5 for bottom margin -->
+  <div class="mb-5">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h1>Golf Courses</h1>
-      <RouterLink v-if="canCreateCourses" :to="{ name: 'create-course' }" class="btn btn-primary rounded-pill">
-        <i class="bi bi-plus-circle"></i> Create New Course
+      <h1 class="mb-0">Golf Courses</h1>
+      <RouterLink v-if="currentUser.isAdmin" :to="{ name: 'create-course' }" class="btn btn-primary rounded-pill">
+        <i class="bi bi-plus-circle me-1"></i>New Course
       </RouterLink>
     </div>
 
     <div class="card shadow-sm">
       <div class="card-body">
-        <form @submit.prevent="handleSearch" class="mb-3">
+        <form @submit.prevent="fetchCourses" class="mb-3">
           <div class="input-group">
             <input
+              v-model="searchTerm"
               type="text"
               class="form-control"
               placeholder="Search courses by name..."
-              v-model="searchTerm"
             />
-            <button class="btn btn-outline-secondary" type="submit">
-              <i class="bi bi-search"></i> Search
+            <button class="btn btn-outline-primary" type="submit">
+              <i class="bi bi-search me-1"></i>Search
             </button>
           </div>
         </form>
 
         <div v-if="isLoading" class="text-center my-5">
-          <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Loading courses...</span>
-          </div>
-          <p class="mt-2">Loading courses...</p>
+          <div class="spinner-border text-primary" role="status"></div>
         </div>
 
-        <div v-else-if="error" class="alert alert-danger" role="alert">
-          <strong>Error:</strong> {{ error.message || 'Could not fetch courses.' }}
-        </div>
+        <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
 
-        <div v-else-if="courses.length === 0" class="alert alert-info" role="alert">
+        <div v-else-if="courses.length === 0" class="alert alert-light border text-center">
           No courses found.
-          <span v-if="searchTerm">Try adjusting your search term.</span>
-          <span v-else-if="canCreateCourses">
-            <RouterLink to="/courses/create">Create the first one!</RouterLink>
-          </span>
+          <RouterLink v-if="currentUser.isAdmin && !searchTerm" :to="{ name: 'create-course' }" class="ms-1">
+            Create the first one
+          </RouterLink>
         </div>
 
         <div v-else class="table-responsive">
-          <table class="table table-hover align-middle">
-            <thead class="table-light">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col" class="text-center">CTH Hole #</th>
-                <th scope="col">Created At</th>
-                <th scope="col">Last Updated</th>
-                <th scope="col" class="text-center" v-if="canManageCourses">Actions</th>
+                <th>Name</th>
+                <th class="text-center">CTH Hole</th>
+                <th>Created</th>
+                <th>Updated</th>
+                <th v-if="currentUser.isAdmin" class="text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="course in courses" :key="course.id">
-                <td>
-                  <RouterLink :to="`/courses/${course.id}`"> <!-- Assuming a detail view might exist -->
+                <td class="fw-medium">
+                  <RouterLink :to="{ name: 'course-overview', params: { courseId: course.id } }">
                     {{ course.name }}
                   </RouterLink>
                 </td>
-                <td class="text-center">{{ course.cthHoleNumber }}</td>
+                <td class="text-center tabular-nums">
+                  Hole {{ course.cthHoleNumber }}
+                </td>
                 <td>{{ formatDate(course.createdAt) }}</td>
                 <td>{{ formatDate(course.updatedAt) }}</td>
-                <td class="text-center" v-if="canManageCourses">
-                  <button class="btn btn-sm btn-outline-danger rounded-pill" title="Delete Course">
+                <td v-if="currentUser.isAdmin" class="text-end">
+                  <button
+                    class="btn btn-sm btn-outline-danger rounded-pill"
+                    :disabled="deletingId === course.id"
+                    title="Delete Course"
+                    @click="handleDeleteCourse(course)"
+                  >
                     <i class="bi bi-trash"></i>
                   </button>
                 </td>
@@ -143,24 +130,3 @@ function formatDate(dateString: string | null | undefined) {
     </div>
   </div>
 </template>
-
-<style scoped>
-.container {
-  max-width: 960px;
-}
-.table th {
-  font-weight: 600;
-}
-.table td, .table th {
-  vertical-align: middle;
-}
-.btn-primary, .btn-outline-primary, .btn-outline-danger {
-  /* Ensure icons are vertically aligned */
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.rounded-pill {
-  border-radius: 50rem !important;
-}
-</style>
