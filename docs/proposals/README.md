@@ -9,4 +9,4 @@ Architectural and UX proposals for upcoming enhancements following the .NET 10 /
 3. **[Proposal 03 — Course Par (`course_par`) & Relative-to-Par (`+/-`) Scoring](./03-course-par-and-to-par-scoring.md)**
    * Adds `course_par SMALLINT NOT NULL DEFAULT 72` to `courses` so scorecards and year-end reports display both raw strokes and relative-to-par (`62 (-10)`, `E`, `+2`).
 4. **[Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements](./04-misc-ux-and-db-improvements.md)**
-   * Pre-selects the group when launching `/rounds/new?groupId=<id>`, adds `Select All` / `Clear` player buttons, enables 1-tap `Randomize Teams` (auto-prepare + Fisher–Yates shuffle), and adds missing foreign-key B-tree indexes in PostgreSQL.
+   * Pre-selects the group when launching `/rounds/new?groupId=<id>`, adds `Select All` / `Clear` player buttons, enables 1-tap `Randomize Teams` (auto-prepare + Fisher–Yates shuffle), paginates the `Group Members` and `Round History` cards (10 per page), and adds missing foreign-key B-tree indexes in PostgreSQL.

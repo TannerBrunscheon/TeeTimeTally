@@ -1,8 +1,8 @@
 # Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements
 
 > **Status:** Proposed  
-> **Scope:** `TeeTimeTally.Web` (`CreateRoundView.vue`, `GroupDetailView.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
-> **Goal:** Eliminate repetitive clicks when starting a round from a group page and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
+> **Scope:** `TeeTimeTally.Web` (`CreateRoundView.vue`, `GroupDetailView.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
+> **Goal:** Eliminate repetitive clicks when starting a round, paginate long Group Members and Round History lists on the Group Detail page, and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
 
 ---
 
@@ -109,7 +109,47 @@ function randomizeTeams() {
 
 ---
 
-## 4. Database Foreign-Key Indexes (Flyway Migration)
+## 4. Paginating Group Members & Round History Cards
+
+### Current Friction
+On [GroupDetailView.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetailView.vue):
+* **[GroupMembersCard.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupMembersCard.vue)** renders all `props.groupMembers` in a single unpaginated list. For a group with 20–30 golfers, this pushes **Year-End Reports** and **Round History** way below the fold.
+* **[GroupRoundHistoryCard.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupRoundHistoryCard.vue)** renders every round ever played by the group in one table. After a season or two (30–80+ rounds), the table becomes very tall.
+
+### Proposed Fix
+Add lightweight pagination (`pageSize = 10` by default) to both `GroupMembersCard.vue` and `GroupRoundHistoryCard.vue` via a reusable `usePagination<T>(items, pageSize = 10)` composable (or small `<PaginationFooter>` component):
+
+```ts
+export function usePagination<T>(items: Ref<T[]> | ComputedRef<T[]>, pageSize = 10) {
+  const currentPage = ref(1);
+  const totalItems = computed(() => items.value.length);
+  const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / pageSize)));
+
+  watch(totalPages, (maxPage) => {
+    if (currentPage.value > maxPage) currentPage.value = maxPage;
+  });
+
+  const pagedItems = computed(() => {
+    const start = (currentPage.value - 1) * pageSize;
+    return items.value.slice(start, start + pageSize);
+  });
+
+  const rangeStart = computed(() => (totalItems.value === 0 ? 0 : (currentPage.value - 1) * pageSize + 1));
+  const rangeEnd = computed(() => Math.min(totalItems.value, currentPage.value * pageSize));
+
+  return { currentPage, totalItems, totalPages, pagedItems, rangeStart, rangeEnd };
+}
+```
+
+* **Group Members Card (`GroupMembersCard.vue`):**
+  * Sort members with **Scorers first**, then alphabetically by `fullName`.
+  * Show 10 members per page; when `groupMembers.length > 10`, render a compact pagination bar at the bottom of the card (`Showing 1–10 of 26 · [ ◀ Prev ] Page 1 of 3 [ Next ▶ ]`).
+* **Round History Card (`GroupRoundHistoryCard.vue`):**
+  * Show the 10 most recent rounds on Page 1 (`Showing 1–10 of 42`); when `rounds.length > 10`, render the same compact `◀ Prev` / `Next ▶` pagination footer so the card height stays predictable and compact.
+
+---
+
+## 5. Database Foreign-Key Indexes (Flyway Migration)
 
 ### Current Gap
 PostgreSQL automatically creates B-tree indexes on `PRIMARY KEY` and `UNIQUE` constraints, but **does not** automatically index foreign-key columns. In [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql):
@@ -146,9 +186,10 @@ CREATE INDEX IF NOT EXISTS idx_round_scores_round_id
 
 ---
 
-## 5. Acceptance Criteria
+## 6. Acceptance Criteria
 - [ ] Clicking **Start New Round** from a group page opens `/rounds/new?groupId=<id>` with the group and its default course pre-selected.
 - [ ] If a user is only a scorer for 1 group, `/rounds/new` auto-selects that group even without `?groupId`.
 - [ ] Step 3 provides **Select All** and **Clear** buttons for group members.
 - [ ] Clicking **Randomize Teams** works in a single tap without clicking **Prepare Team Slots** first, using a Fisher–Yates shuffle.
+- [ ] **Group Members** and **Round History** cards on `GroupDetailView.vue` paginate at 10 items per page with `Showing X–Y of N` and `◀ Prev` / `Next ▶` controls whenever the list exceeds 10 items.
 - [ ] Flyway migration applies all 6 foreign-key B-tree indexes cleanly with `IF NOT EXISTS`.
