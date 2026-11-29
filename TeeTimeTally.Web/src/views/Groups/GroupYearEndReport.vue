@@ -94,7 +94,11 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
             <i class="bi bi-trophy-fill me-1"></i>Best Score of {{ year }}
           </div>
           <div v-if="report.bestScores.length" class="d-flex flex-column gap-3">
-            <div v-for="b in report.bestScores" :key="b.roundId" class="d-flex flex-wrap align-items-center gap-3">
+            <div
+              v-for="b in report.bestScores"
+              :key="`${b.roundId}-${b.players.map((p) => p.golferId).join('-')}`"
+              class="d-flex flex-wrap align-items-center gap-3"
+            >
               <div class="display-5 fw-bold tabular-nums lh-1">{{ b.score }}</div>
               <div>
                 <div class="fs-5 fw-semibold">{{ b.players.map((p) => p.fullName).join(' & ') }}</div>
