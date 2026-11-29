@@ -11,6 +11,10 @@ const props = defineProps({
     tiedTeamIds: {
         type: Set as PropType<Set<string>>,
         required: true
+    },
+    disabled: {
+        type: Boolean,
+        default: false
     }
 });
 
@@ -30,6 +34,7 @@ const tiedTeams = computed(() => {
 const isTieDetected = computed(() => props.tiedTeamIds.size > 1);
 
 const canFinalize = computed(() => {
+    if (props.disabled) return false;
     if (!cthWinnerGolferId.value) return false;
     if (isTieDetected.value && !overallWinnerTeamIdOverride.value) return false;
     return true;
@@ -83,7 +88,7 @@ watch(() => props.tiedTeamIds, () => {
                 </div>
 
                 <div class="col-md-2 mb-3 d-grid">
-                    <button class="btn btn-success" @click="finalize" :disabled="!canFinalize">
+                    <button class="btn btn-primary rounded-pill" @click="finalize" :disabled="!canFinalize">
                         <i class="bi bi-check-circle-fill me-2"></i>Finalize
                     </button>
                 </div>

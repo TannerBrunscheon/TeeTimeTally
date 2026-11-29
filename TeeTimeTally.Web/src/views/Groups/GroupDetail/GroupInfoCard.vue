@@ -1,145 +1,123 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
-import type { Group, Course, UpdateGroupRequest } from '@/models';
-import { useGroupsStore } from '@/stores/groups';
-import { useCoursesStore } from '@/stores/courses';
-import { useAuthenticationStore } from '@/stores/authentication';
-import { Permissions } from '@/models/auth/permissions';
+import * as groupsApi from '@/api/groups';
+import * as coursesApi from '@/api/courses';
+import { useCurrentUserStore } from '@/stores/currentUser';
+import { getErrorMessage } from '@/lib/api';
+import type { Group, Course } from '@/models';
 
 const props = defineProps<{
   group: Group;
   defaultCourseName: string;
 }>();
 
-const emit = defineEmits(['groupUpdated']);
+const emit = defineEmits<{ (e: 'groupUpdated'): void }>();
 
-const groupsStore = useGroupsStore();
-const courseStore = useCoursesStore();
-const authStore = useAuthenticationStore();
+const currentUser = useCurrentUserStore();
 
 const isEditing = ref(false);
+const isSaving = ref(false);
+const saveError = ref<string | null>(null);
 const newGroupName = ref('');
 const newDefaultCourseId = ref<string | null>(null);
-const availableCourses = ref<Course[]>([]); // Courses for the dropdown
+const availableCourses = ref<Course[]>([]);
 
-const canEditGroup = computed(() => authStore.hasPermission(Permissions.ManageGroupSettings));
+const canEditGroup = computed(() => currentUser.isScorerFor(props.group.id));
 
-// Initialize local state when editing starts or group prop changes
-watch(() => props.group, (newGroup) => {
-  if (newGroup && !isEditing.value) { // Only update if not in edit mode
-    newGroupName.value = newGroup.name;
-    newDefaultCourseId.value = newGroup.defaultCourseId;
-  }
-}, { immediate: true });
-
-function startEditing() {
-  if (props.group) {
-    newGroupName.value = props.group.name;
-    newDefaultCourseId.value = props.group.defaultCourseId;
-    isEditing.value = true;
-    loadCoursesForDropdown(); // Load courses when starting edit
-  }
-}
+watch(
+  () => props.group,
+  (g) => {
+    if (!isEditing.value) {
+      newGroupName.value = g.name;
+      newDefaultCourseId.value = g.defaultCourseId;
+    }
+  },
+  { immediate: true },
+);
 
 async function loadCoursesForDropdown() {
-  // Load initial 10 courses for the dropdown.
-  // If the current default course is not in the first 10, ensure it's added.
-  const coursesResult = await courseStore.searchCourses({ limit: 10 });
-  if (coursesResult.isSuccess && coursesResult.value !== undefined) {
-    let loadedCourses = coursesResult.value;
-
-    // Ensure the current default course is in the list if it's not already
-    if (props.group.defaultCourseId && !loadedCourses.some(c => c.id === props.group.defaultCourseId)) {
-      const defaultCourseResult = await courseStore.getCourseById(props.group.defaultCourseId);
-      if (defaultCourseResult.isSuccess && defaultCourseResult.value !== undefined) {
-        loadedCourses.unshift(defaultCourseResult.value); // Add to the beginning
-      }
-    }
-    availableCourses.value = loadedCourses;
-  } else {
-    console.error('Failed to load courses for dropdown:', coursesResult.error?.message);
+  try {
+    availableCourses.value = await coursesApi.searchCourses({ limit: 100 });
+  } catch {
     availableCourses.value = [];
   }
 }
 
+function startEditing() {
+  newGroupName.value = props.group.name;
+  newDefaultCourseId.value = props.group.defaultCourseId;
+  saveError.value = null;
+  isEditing.value = true;
+  loadCoursesForDropdown();
+}
+
 async function saveChanges() {
-  if (!props.group) return;
-
-  const updatePayload: UpdateGroupRequest = {
-    name: newGroupName.value,
-    defaultCourseId: newDefaultCourseId.value === '' ? null : newDefaultCourseId.value,
-  };
-
-  const result = await groupsStore.updateGroup(props.group.id, updatePayload);
-  if (result.isSuccess) {
+  isSaving.value = true;
+  saveError.value = null;
+  try {
+    await groupsApi.updateGroup(props.group.id, {
+      name: newGroupName.value.trim(),
+      defaultCourseId: newDefaultCourseId.value || null,
+    });
     isEditing.value = false;
-    emit('groupUpdated'); // Notify parent to refresh group data
-  } else {
-    alert(`Error updating group: ${result.error?.message || 'Unknown error'}`);
+    emit('groupUpdated');
+  } catch (err) {
+    saveError.value = getErrorMessage(err, 'Failed to update group.');
+  } finally {
+    isSaving.value = false;
   }
 }
 
 function cancelEditing() {
   isEditing.value = false;
-  // Reset to original values
-  if (props.group) {
-    newGroupName.value = props.group.name;
-    newDefaultCourseId.value = props.group.defaultCourseId;
-  }
+  saveError.value = null;
+  newGroupName.value = props.group.name;
+  newDefaultCourseId.value = props.group.defaultCourseId;
 }
 </script>
 
 <template>
   <div class="card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center bg-primary text-white">
-      Group Information
-      <button v-if="!isEditing && canEditGroup" class="btn btn-sm btn-light rounded-pill" @click="startEditing">
-        <i class="bi bi-pencil"></i> Edit
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="bi bi-info-circle me-2"></i>Group Information</span>
+      <button v-if="!isEditing && canEditGroup" class="btn btn-sm btn-light rounded-pill px-3" @click="startEditing">
+        <i class="bi bi-pencil me-1"></i>Edit
       </button>
     </div>
     <div class="card-body">
-      <div v-if="!isEditing">
-        <p><strong>Name:</strong> {{ props.group.name }}</p>
-        <p><strong>Default Course:</strong> {{ props.defaultCourseName }}</p>
-        <p><strong>Created:</strong> {{ new Date(props.group.createdAt).toLocaleDateString() }}</p>
-        <p><strong>Last Updated:</strong> {{ new Date(props.group.updatedAt).toLocaleString() }}</p>
+      <div v-if="!isEditing" class="row g-2">
+        <div class="col-md-6">
+          <p class="mb-2"><strong>Name:</strong> {{ props.group.name }}</p>
+          <p class="mb-0"><strong>Default Course:</strong> {{ props.defaultCourseName }}</p>
+        </div>
+        <div class="col-md-6">
+          <p class="mb-2"><strong>Created:</strong> {{ new Date(props.group.createdAt).toLocaleDateString() }}</p>
+          <p class="mb-0"><strong>Updated:</strong> {{ new Date(props.group.updatedAt).toLocaleString() }}</p>
+        </div>
       </div>
+
       <form v-else @submit.prevent="saveChanges">
         <div class="mb-3">
-          <label for="groupName" class="form-label">Group Name</label>
-          <input type="text" class="form-control" id="groupName" v-model="newGroupName" required>
+          <label for="editGroupName" class="form-label fw-semibold">Group Name</label>
+          <input id="editGroupName" v-model="newGroupName" type="text" class="form-control" required />
         </div>
         <div class="mb-3">
-          <label for="defaultCourse" class="form-label">Default Course</label>
-          <select class="form-select" id="defaultCourse" v-model="newDefaultCourseId" @focus="loadCoursesForDropdown">
+          <label for="editDefaultCourse" class="form-label fw-semibold">Default Course</label>
+          <select id="editDefaultCourse" v-model="newDefaultCourseId" class="form-select">
             <option :value="null">None</option>
-            <option v-for="course in availableCourses" :key="course.id" :value="course.id">{{ course.name }}</option>
+            <option v-for="course in availableCourses" :key="course.id" :value="course.id">
+              {{ course.name }}
+            </option>
           </select>
         </div>
-        <div class="d-flex justify-content-end">
-          <button type="button" class="btn btn-secondary me-2 rounded-pill" @click="cancelEditing">Cancel</button>
-          <button type="submit" class="btn btn-primary rounded-pill" :disabled="groupsStore.isUpdatingGroup">
-            <span v-if="groupsStore.isUpdatingGroup" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-            Save Changes
+        <div v-if="saveError" class="alert alert-danger">{{ saveError }}</div>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-3" @click="cancelEditing">Cancel</button>
+          <button type="submit" class="btn btn-primary rounded-pill px-3" :disabled="isSaving">
+            <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>Save Changes
           </button>
         </div>
       </form>
     </div>
   </div>
 </template>
-
-<style scoped>
-.card-header {
-  font-weight: bold;
-}
-.rounded-pill {
-  border-radius: 50rem !important;
-}
-.btn-light {
-  color: #000;
-}
-.btn-light:hover {
-  color: #000;
-  background-color: #e2e6ea;
-}
-</style>

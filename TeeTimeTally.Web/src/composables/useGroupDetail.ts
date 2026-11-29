@@ -1,54 +1,62 @@
-import { ref, computed, nextTick } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { useGroupsStore } from '@/stores/groups';
-import { useCoursesStore } from '@/stores/courses';
-import type { GroupMember } from '@/models';
+import { ref, nextTick } from 'vue';
+import { useRouter } from 'vue-router';
+import * as groupsApi from '@/api/groups';
+import * as coursesApi from '@/api/courses';
+import { getErrorMessage } from '@/lib/api';
+import type { Group, GroupMember } from '@/models';
 
-export function useGroupDetail(initialGroupId?: string) {
-  const groupsStore = useGroupsStore();
-  const courseStore = useCoursesStore();
-  const route = useRoute();
+export function useGroupDetail(initialGroupId: string) {
   const router = useRouter();
 
-  const groupIdRef = ref<string | string[] | undefined>(initialGroupId ?? route.params.groupId as string | string[]);
-  const group = computed(() => groupsStore.currentGroup);
+  const groupIdRef = ref<string>(initialGroupId);
+  const group = ref<Group | null>(null);
   const groupMembers = ref<GroupMember[]>([]);
   const defaultCourseName = ref<string>('N/A');
+  const isLoading = ref(false);
+  const error = ref<string | null>(null);
   const financialCardMode = ref<'view' | 'editForm'>('view');
-  const showReportModal = ref(false);
 
   async function loadGroupData() {
-    const gid = Array.isArray(groupIdRef.value) ? groupIdRef.value[0] : groupIdRef.value;
+    const gid = groupIdRef.value;
     if (!gid) {
       router.push({ name: 'groups-index' });
       return;
     }
 
-    const groupResult = await groupsStore.fetchGroupById(gid);
-    if (groupResult.isFailure) return;
+    isLoading.value = true;
+    error.value = null;
+    try {
+      const [loadedGroup, members] = await Promise.all([
+        groupsApi.getGroupById(gid),
+        groupsApi.getGroupMembers(gid),
+      ]);
+      group.value = loadedGroup;
+      groupMembers.value = members;
 
-    if (groupsStore.currentGroup?.defaultCourseId) {
-      const courseResult = await courseStore.getCourseById(groupsStore.currentGroup.defaultCourseId);
-      if (courseResult.isSuccess && courseResult.value) defaultCourseName.value = courseResult.value.name;
-      else defaultCourseName.value = 'N/A (Error)';
-    } else {
-      defaultCourseName.value = 'N/A';
+      if (loadedGroup.defaultCourseId) {
+        try {
+          const course = await coursesApi.getCourseById(loadedGroup.defaultCourseId);
+          defaultCourseName.value = course.name;
+        } catch {
+          defaultCourseName.value = 'N/A';
+        }
+      } else {
+        defaultCourseName.value = 'N/A';
+      }
+    } catch (err) {
+      error.value = getErrorMessage(err, 'Failed to load group details.');
+      group.value = null;
+      groupMembers.value = [];
+    } finally {
+      isLoading.value = false;
     }
-
-    const membersResult = await groupsStore.fetchGroupMembers(gid);
-    if (membersResult.isSuccess && membersResult.value) groupMembers.value = [...membersResult.value];
-    else groupMembers.value = [];
   }
 
-  async function refreshAndRestoreScroll(action?: () => Promise<void>) {
+  async function refreshAndRestoreScroll() {
     const scrollY = window.scrollY;
-    if (action) await action();
+    await loadGroupData();
     await nextTick();
     window.scrollTo(0, scrollY);
-  }
-
-  async function handleGroupUpdated() {
-    await refreshAndRestoreScroll(loadGroupData);
   }
 
   function handleEditFinancialsClicked() {
@@ -56,7 +64,7 @@ export function useGroupDetail(initialGroupId?: string) {
   }
 
   async function handleFinancialsSuccessfullyUpdated() {
-    await refreshAndRestoreScroll(loadGroupData);
+    await refreshAndRestoreScroll();
     financialCardMode.value = 'view';
   }
 
@@ -64,22 +72,19 @@ export function useGroupDetail(initialGroupId?: string) {
     financialCardMode.value = 'view';
   }
 
-  async function handleMembersUpdated() {
-    await refreshAndRestoreScroll(loadGroupData);
-  }
-
   return {
     groupIdRef,
     group,
     groupMembers,
     defaultCourseName,
+    isLoading,
+    error,
     financialCardMode,
-    showReportModal,
     loadGroupData,
-    handleGroupUpdated,
+    handleGroupUpdated: refreshAndRestoreScroll,
     handleEditFinancialsClicked,
     handleFinancialsSuccessfullyUpdated,
     handleCancelFinancialEdit,
-    handleMembersUpdated,
+    handleMembersUpdated: refreshAndRestoreScroll,
   };
 }

@@ -1,73 +1,55 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import * as groupsApi from '@/services/groupsApi';
-import { AppError } from '@/primitives/error';
+import * as groupsApi from '@/api/groups';
+import { getErrorMessage } from '@/lib/api';
 
-const props = defineProps({ groupId: { type: String, required: true } });
+const props = defineProps<{ groupId: string }>();
 const router = useRouter();
 
 const years = ref<number[]>([]);
 const isLoading = ref(false);
-const error = ref<AppError | null>(null);
+const error = ref<string | null>(null);
 
 async function loadYears() {
   isLoading.value = true;
   error.value = null;
   try {
-    const data = await groupsApi.getGroupReportYears(props.groupId);
-    years.value = data;
-  } catch (e: any) {
-    error.value = AppError.failure(e?.message || 'Failed to load report years');
+    years.value = await groupsApi.getGroupReportYears(props.groupId);
+  } catch (err) {
+    error.value = getErrorMessage(err, 'Failed to load report years.');
   } finally {
     isLoading.value = false;
   }
 }
 
-function viewYear(year: number) {
-  router.push({ name: 'group-year-report', params: { groupId: props.groupId, year } });
-}
-
 onMounted(loadYears);
+watch(() => props.groupId, loadYears);
 </script>
 
 <template>
-  <div class="card mt-4">
-    <div class="card-header bg-light">
-      <h3 class="h5 mb-0">Year End Reports</h3>
+  <div class="card shadow-sm mb-4">
+    <div class="card-header">
+      <i class="bi bi-trophy me-2"></i>Year-End Reports
     </div>
     <div class="card-body">
       <div v-if="isLoading" class="text-center py-3">
-        <div class="spinner-border" role="status"></div>
+        <div class="spinner-border text-primary" role="status"></div>
       </div>
-
-      <div v-else-if="error" class="alert alert-danger">{{ error.message }}</div>
-
-      <div v-else>
-        <div v-if="years.length === 0" class="text-muted">No year-end reports available.</div>
-        <div v-else class="table-responsive">
-          <table class="table table-sm">
-            <thead>
-              <tr>
-                <th>Year</th>
-                <th class="text-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="y in years" :key="y">
-                <td>{{ y }}</td>
-                <td class="text-end">
-                  <button class="btn btn-sm btn-primary" @click="viewYear(y)">View Report</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div v-else-if="error" class="alert alert-danger mb-0">{{ error }}</div>
+      <div v-else-if="years.length === 0" class="text-muted text-center py-2">
+        No finalized rounds yet for year-end reports.
+      </div>
+      <div v-else class="d-flex flex-wrap gap-2">
+        <button
+          v-for="y in years"
+          :key="y"
+          class="btn btn-outline-primary rounded-pill px-4"
+          @click="router.push({ name: 'group-year-report', params: { groupId: props.groupId, year: y } })"
+        >
+          <i class="bi bi-bar-chart-line me-1"></i>{{ y }} Season Report
+        </button>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.card-header h3 { font-weight: 500; }
-</style>

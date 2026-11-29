@@ -47,5 +47,5 @@ export function useReportTable(report: Ref<GroupYearEndReportResponse | null>, g
     return arr;
   });
 
-  return { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers };
+  return { sortBy, sortDir, toggleSort, displayedNet, displayedNetPerRound, sortedPlayers };
 }
