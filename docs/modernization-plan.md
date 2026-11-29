@@ -28,10 +28,10 @@ Track answers here as they are decided:
 
 | # | Question | Default Proposal | Decision |
 | :---: | :--- | :--- | :--- |
-| D1 | Who can **create new groups**? | Any authenticated user (auto-added to `group_members` with `is_scorer = TRUE`) | *(Pending)* |
-| D2 | Who can **create/delete courses**? | System Admins only (all authenticated users can read/search courses) | *(Pending)* |
-| D3 | Fold `TeeTimeTally.Shared` into `TeeTimeTally.API`? | Yes — after deleting `Auth0Scopes.cs` and `TeeTimeTally.UI`, only 1 DTO file remains (`GroupYearReportDtos.cs`) | *(Pending)* |
-| D4 | Add optional `Auth__BootstrapAdminEmail` env var for fresh dev/test DBs? | Yes — promotes matching verified user on login if not already Admin (zero manual SQL needed) | *(Pending)* |
+| D1 | Who can **create new groups**? | Any authenticated user (auto-added to `group_members` with `is_scorer = TRUE`) | **Yes** (Confirmed) |
+| D2 | Who can **create/delete courses**? | System Admins only (all authenticated users can read/search courses) | **Yes** (Confirmed) |
+| D3 | Fold `TeeTimeTally.Shared` into `TeeTimeTally.API`? | Yes — after deleting `Auth0Scopes.cs` and `TeeTimeTally.UI`, only 1 DTO file remains (`GroupYearReportDtos.cs`) | **Yes** (Confirmed) |
+| D4 | Add optional `Auth__BootstrapAdminEmail` env var for fresh dev/test DBs? | Yes — promotes matching verified user on login if not already Admin (zero manual SQL needed) | **Yes** (Confirmed) |
 
 ---
 
