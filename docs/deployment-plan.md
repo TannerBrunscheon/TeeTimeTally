@@ -30,8 +30,9 @@ flowchart LR
 | `Auth0 Domain` | `TBD` | *(same tenant)* | *(same tenant)* | `[User]` |
 | `Auth0 SPA Client ID` *(new app)* | `TBD` | *(same or test app)* | *(same or prod app)* | `[User]` |
 | `Auth0 API Audience` | `TBD` | *(same audience)* | *(same audience)* | `[User]` |
-| `Web Public URL` | `http://localhost:5173` / `:8080` | `TBD` | `TBD` | `[User]` |
-| `API Public URL` | `http://localhost:5200` | `TBD` | `TBD` | `[User]` |
+| `Web Public URL` | `http://localhost:5173` / `:8080` | `https://teetimetallytest.up.railway.app` *(move from `UI` -> `Web`)* | `TBD` | Verified |
+| `API Public URL` | `http://localhost:5200` | `TBD` *(generate public domain on `API`)* | `TBD` | `[User]` |
+| `Railway Services (test)` | — | `API`, `Vue` (repoint -> `Web`), `UI` (pause/retire), `Flyway`, `Database` | *(Off-limits to agent)* | Verified |
 
 ---
 
@@ -110,7 +111,7 @@ Do **not** modify or delete the existing `TeeTimeTally UI (BFF)` Regular Web App
    - [ ] Redeploy `web` once `VITE_API_URL` is set, and confirm `api`'s `Cors__AllowedOrigins__0` matches `https://<test-web-domain>`.
 4. **Update Auth0 SPA App for `test`:**
    - [ ] Add `https://<test-web-domain>` to **Allowed Callback URLs**, **Allowed Logout URLs**, and **Allowed Web Origins** on `TeeTimeTally Web (SPA)`.
-- [ ] **Hand back to `[Agent]`:** Share any build/runtime logs if anything fails in `test` so `[Agent]` can fix immediately via a follow-up PR.
+- [ ] **Agent Monitoring (`test` only):** `[Agent]` monitors `test` build/runtime logs via `railway logs --environment test --service API` (and `Web`/`Flyway`) and pushes fixes via follow-up PR if anything fails.
 
 ---
 
