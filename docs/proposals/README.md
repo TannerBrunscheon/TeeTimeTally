@@ -10,3 +10,5 @@ Architectural and UX proposals for upcoming enhancements following the .NET 10 /
    * Adds `course_par SMALLINT NOT NULL DEFAULT 72` to `courses` so scorecards and year-end reports display both raw strokes and relative-to-par (`62 (-10)`, `E`, `+2`).
 4. **[Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements](./04-misc-ux-and-db-improvements.md)**
    * Pre-selects the group when launching `/rounds/new?groupId=<id>`, adds `Select All` / `Clear` player buttons, enables 1-tap `Randomize Teams` (auto-prepare + Fisher–Yates shuffle), paginates the `Group Members` and `Round History` cards (10 per page), and adds missing foreign-key B-tree indexes in PostgreSQL.
+5. **[Proposal 05 — Personal Lifetime & Yearly Stats in Golfer Profile](./05-profile-lifetime-and-yearly-stats.md)**
+   * Adds `GET /api/golfers/me/stats` and a Career & Season Statistics dashboard to `ProfileView.vue` with `Lifetime` vs. year-by-year breakdowns, group filtering, a Personal Best Round trophy card, and Partner Chemistry stats.
