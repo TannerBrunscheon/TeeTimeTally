@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="ball" cx="38%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="68%" stop-color="#f2f4f0" />
+      <stop offset="100%" stop-color="#cfd6cc" />
+    </radialGradient>
+  </defs>
+  <!-- Augusta green backdrop circle with Masters gold ring -->
+  <circle cx="32" cy="32" r="30" fill="#006747" stroke="#f2c75c" stroke-width="3" />
+  <!-- Golf ball -->
+  <circle cx="32" cy="28" r="18" fill="url(#ball)" stroke="#1b2a22" stroke-width="1.5" />
+  <!-- Dimples -->
+  <g fill="#aeb8aa">
+    <circle cx="26" cy="18" r="1.6" />
+    <circle cx="32" cy="17" r="1.6" />
+    <circle cx="38" cy="19" r="1.6" />
+    <circle cx="22" cy="23" r="1.6" />
+    <circle cx="28" cy="23" r="1.7" />
+    <circle cx="35" cy="23" r="1.7" />
+    <circle cx="41" cy="24" r="1.6" />
+    <circle cx="20" cy="29" r="1.6" />
+    <circle cx="26" cy="29" r="1.8" />
+    <circle cx="32" cy="29" r="1.8" />
+    <circle cx="38" cy="29" r="1.8" />
+    <circle cx="44" cy="29" r="1.5" />
+    <circle cx="23" cy="35" r="1.6" />
+    <circle cx="29" cy="35" r="1.7" />
+    <circle cx="35" cy="35" r="1.7" />
+    <circle cx="41" cy="35" r="1.6" />
+    <circle cx="28" cy="40" r="1.5" />
+    <circle cx="35" cy="40" r="1.5" />
+  </g>
+  <!-- Masters gold tee underneath -->
+  <path d="M25 46 H39 L35 51 L34 58 H30 L29 51 Z" fill="#f2c75c" stroke="#1b2a22" stroke-width="1.2" stroke-linejoin="round" />
+</svg>
