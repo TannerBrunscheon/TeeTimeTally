@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 using Microsoft.AspNetCore.Http; // For StatusCodes and TypedResults
 using Microsoft.Extensions.Logging; // For ILogger
 using System;
@@ -62,7 +61,7 @@ public class SearchCoursesRequestValidator : Validator<SearchCoursesRequest>
 	}
 }
 
-[HttpGet("/courses"), Authorize(Policy = Auth0Scopes.ReadCourses)]
+[HttpGet("/courses"), Authorize]
 public class SearchCoursesEndpoint(NpgsqlDataSource dataSource, ILogger<SearchCoursesEndpoint> logger) : Endpoint<SearchCoursesRequest, IEnumerable<SearchCoursesResponse>>
 {
 	public override async Task HandleAsync(SearchCoursesRequest req, CancellationToken ct)

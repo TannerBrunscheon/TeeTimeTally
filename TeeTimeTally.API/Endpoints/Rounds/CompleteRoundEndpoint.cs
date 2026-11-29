@@ -4,12 +4,10 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
 using System.Text.Json;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth;
+using TeeTimeTally.API.Auth;
 
-namespace TeeTimeTally.API.Features.Rounds.Endpoints.CompleteRound;
+namespace TeeTimeTally.API.Endpoints.Rounds;
 
 // --- DTOs for this endpoint ---
 
@@ -112,30 +110,23 @@ public class CompleteRoundRequestValidator : Validator<CompleteRoundRequest>
 }
 
 
-[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/complete"), Authorize(Policy = Auth0Scopes.FinalizeRounds)]
-public class CompleteRoundEndpoint(NpgsqlDataSource dataSource, ILogger<CompleteRoundEndpoint> logger)
+[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/complete"), Authorize]
+public class CompleteRoundEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<CompleteRoundEndpoint> logger)
 	: Endpoint<CompleteRoundRequest, CompleteRoundResponse>
 {
 	public override async Task HandleAsync(CompleteRoundRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
-			return;
-		}
-
-		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
 			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
+
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
 
 		var roundDetails = await connection.QuerySingleOrDefaultAsync<RoundDetailsForCompletion>(@"
             SELECT r.id AS Id, r.group_id AS GroupId, r.course_id AS CourseId, r.financial_configuration_id AS FinancialConfigurationId,
@@ -158,16 +149,10 @@ public class CompleteRoundEndpoint(NpgsqlDataSource dataSource, ILogger<Complete
 			return;
 		}
 
-		if (!currentUserInfo.IsSystemAdmin)
+		if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
 		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { roundDetails.GroupId, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
-				return;
-			}
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
+			return;
 		}
 
 		var teamsInRoundData = (await connection.QueryAsync<TeamInfoForRound>(
@@ -322,23 +307,6 @@ public class CompleteRoundEndpoint(NpgsqlDataSource dataSource, ILogger<Complete
 			await connection.ExecuteAsync(updateRoundToFinalizedSql, new { req.CthWinnerGolferId, FinalSkinRolloverAmount = finalSkinRolloverAmount, FinalTotalSkinsPayout = totalSkinsPaidOut, FinalOverallWinnerPayoutAmount = totalOverallWinnerPayoutPaid, req.RoundId }, finalizationTransaction);
 
 			await finalizationTransaction.CommitAsync(ct);
-
-			// Refresh materialized views asynchronously so the year-end reports pick up this finalized round.
-			// Fire-and-forget so we don't delay the response; errors are logged.
-			_ = Task.Run(async () =>
-			{
-				try
-				{
-					await using var refreshConn = await dataSource.OpenConnectionAsync();
-					await refreshConn.ExecuteAsync("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_round_player_diffs;");
-					await refreshConn.ExecuteAsync("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_round_team_diffs;");
-					logger.LogInformation("Refreshed materialized views after finalizing round {RoundId}", req.RoundId);
-				}
-				catch (Exception ex)
-				{
-					logger.LogError(ex, "Failed to refresh materialized views after finalizing round {RoundId}", req.RoundId);
-				}
-			});
 
 			const string selectPayoutsSql = "SELECT golfer_id as GolferId, total_winnings as TotalWinnings, breakdown FROM round_payout_summary WHERE round_id = @RoundId;";
 			var payoutSummariesFromDb = await connection.QueryAsync<(Guid GolferId, decimal TotalWinnings, string Breakdown)>(selectPayoutsSql, new { req.RoundId });

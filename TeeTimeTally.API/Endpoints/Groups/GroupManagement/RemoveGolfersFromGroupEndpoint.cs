@@ -2,11 +2,9 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc; 
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth;
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Features.Groups.Endpoints.RemoveGolfersFromGroup;
 
@@ -59,55 +57,27 @@ public class RemoveGolfersFromGroupRequestValidator : Validator<RemoveGolfersFro
 }
 
 
-[FastEndpoints.HttpDelete("/groups/{GroupId:guid}/members"), Authorize(Policy = Auth0Scopes.ManageGroupMembers)]
-public class RemoveGolfersFromGroupEndpoint(NpgsqlDataSource dataSource, ILogger<RemoveGolfersFromGroupEndpoint> logger)
+[FastEndpoints.HttpDelete("/groups/{GroupId:guid}/members"), Authorize]
+public class RemoveGolfersFromGroupEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<RemoveGolfersFromGroupEndpoint> logger)
 	: Endpoint<RemoveGolfersFromGroupRequest, RemoveGolfersFromGroupResponse>
 {
 	public override async Task HandleAsync(RemoveGolfersFromGroupRequest req, CancellationToken ct)
 	{
-		// Request DTO validation (GroupId exists, GolferIds list not empty) is handled by validator.
-
 		var distinctGolferIdsToRemove = req.GolferIds.Distinct().ToList();
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 
-		if (string.IsNullOrEmpty(auth0UserId))
+		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to remove members from this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		// --- Authorization Check (Resource-based) ---
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			logger.LogWarning("No active golfer profile found for Auth0 User ID {Auth0UserId} attempting to remove members from group {GroupId}.", auth0UserId, req.GroupId);
-			var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden);
-			await SendResultAsync(forbiddenProblem);
-			return;
-		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { req.GroupId, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				logger.LogWarning("User {Auth0UserId} (GolferId: {GolferId}) is not an admin and not a scorer for group {GroupId}. Attempt to remove members denied.",
-					auth0UserId, currentUserInfo.Id, req.GroupId);
-				var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to remove members from this group.", statusCode: StatusCodes.Status403Forbidden);
-				await SendResultAsync(forbiddenProblem);
-				return;
-			}
-		}
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to remove members from group {GroupId}.",
-			auth0UserId, currentUserInfo.Id, req.GroupId);
+			currentUserInfo.Auth0UserId, currentUserInfo.Id, req.GroupId);
 
 		// Note: Group existence was already checked by the validator.
 

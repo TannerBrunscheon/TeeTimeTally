@@ -2,8 +2,7 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Rounds;
 
@@ -19,41 +18,30 @@ public record GetAllOpenRoundsResponse(
 	short? NumPlayers // Changed from int to short? (nullable short)
 );
 
-// Helper for fetching current user's golfer ID and admin status (file-scoped)
-file record CurrentUserGolferInfo(Guid Id, bool IsSystemAdmin);
-
-[HttpGet("/rounds/open"), Authorize(Policy = Auth0Scopes.ReadGroupRounds)]
-public class GetAllOpenRoundsEndpoint(NpgsqlDataSource dataSource, ILogger<GetAllOpenRoundsEndpoint> logger)
+[HttpGet("/rounds/open"), Authorize]
+public class GetAllOpenRoundsEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<GetAllOpenRoundsEndpoint> logger)
 	: EndpointWithoutRequest<IEnumerable<GetAllOpenRoundsResponse>>
 {
 	public override async Task HandleAsync(CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendOkAsync(Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
 			return;
 		}
 
+		var auth0UserId = currentUserInfo.Auth0UserId;
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			logger.LogWarning("No active golfer profile found for Auth0 User ID {Auth0UserId} attempting to fetch open rounds.", auth0UserId);
-			await SendOkAsync(Enumerable.Empty<GetAllOpenRoundsResponse>(), ct); // Return empty if profile lookup fails
-			return;
-		}
 
 		string sql;
 		object? queryParams;
 		// Statuses considered "open" for viewing in this list.
 		// "Completed" means scores are in, but it's not yet "Finalized" with payouts.
-		var openStatuses = new[] { "PendingSetup", "SetupComplete", "InProgress", "Completed" };
+		var openStatuses = new[] { "SetupComplete", "InProgress", "Completed" };
 
 		if (currentUserInfo.IsSystemAdmin)
 		{
@@ -61,7 +49,7 @@ public class GetAllOpenRoundsEndpoint(NpgsqlDataSource dataSource, ILogger<GetAl
 			sql = @"
                 SELECT
                     r.id AS RoundId,
-                    r.round_date AS RoundDate,
+                    r.round_date::timestamp AS RoundDate,
                     r.status::TEXT AS Status,
                     r.group_id AS GroupId,
                     g.name AS GroupName,
@@ -78,13 +66,13 @@ public class GetAllOpenRoundsEndpoint(NpgsqlDataSource dataSource, ILogger<GetAl
                 ORDER BY r.round_date DESC, g.name;";
 			queryParams = new { OpenStatuses = openStatuses };
 		}
-		else // Non-admin scorer - fetch for groups they are a scorer for
+		else // Non-admin user - fetch open rounds for groups they belong to
 		{
-			logger.LogInformation("User {GolferId} fetching open rounds for groups they manage.", currentUserInfo.Id);
+			logger.LogInformation("User {GolferId} fetching open rounds for their groups.", currentUserInfo.Id);
 			sql = @"
                 SELECT
                     r.id AS RoundId,
-                    r.round_date AS RoundDate,
+                    r.round_date::timestamp AS RoundDate,
                     r.status::TEXT AS Status,
                     r.group_id AS GroupId,
                     g.name AS GroupName,
@@ -99,7 +87,7 @@ public class GetAllOpenRoundsEndpoint(NpgsqlDataSource dataSource, ILogger<GetAl
                   AND g.is_deleted = FALSE 
                   AND c.is_deleted = FALSE
                   AND r.status::TEXT = ANY(@OpenStatuses)
-                  AND gm.golfer_id = @CurrentGolferId AND gm.is_scorer = TRUE
+                  AND gm.golfer_id = @CurrentGolferId
                 ORDER BY r.round_date DESC, g.name;";
 			queryParams = new { CurrentGolferId = currentUserInfo.Id, OpenStatuses = openStatuses };
 		}

@@ -1,46 +1,30 @@
-﻿// TeeTimeTally.API/Features/Courses/Endpoints/CreateCourseEndpoint.cs
-using Dapper;
+﻿using Dapper;
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
-
-// Define this if not already globally available
-// public record SimpleErrorResponse(string Message);
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Courses;
 
-// 1. Request DTO
 public record CreateCourseRequest(string Name, int CthHoleNumber);
-// 1. Response DTO
 public record CreateCourseResponse(Guid Id, string Name, short CthHoleNumber, DateTime CreatedAt, DateTime UpdatedAt);
 
-
-[HttpPost("/courses"), Authorize(Policy = Auth0Scopes.CreateCourses)]
-public class CreateCourseEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteCourseEndpoint> logger) : Endpoint<CreateCourseRequest, CreateCourseResponse>
+[HttpPost("/courses"), Authorize(Policy = AuthPolicies.AdminOnly)]
+public class CreateCourseEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<CreateCourseEndpoint> logger) : Endpoint<CreateCourseRequest, CreateCourseResponse>
 {
 	public override async Task HandleAsync(CreateCourseRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null || !currentUserInfo.IsSystemAdmin)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "Only System Admins can create courses.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null || !currentUserInfo.IsSystemAdmin)
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
 
 		const string sql = @"
             INSERT INTO courses (name, cth_hole_number, created_by_golfer_id)
