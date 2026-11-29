@@ -6,7 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using System.Globalization;
 using System.Security.Claims;
-using TeeTimeTally.API.Identity;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +25,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddOpenApi();
 builder.Services.AddFastEndpoints();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("Auth0UserInfo", client =>
+{
+	client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 	.AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
@@ -35,7 +40,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 		{
 			ValidIssuer = builder.Configuration["Auth0:Domain"],
 			NameClaimType = ClaimTypes.NameIdentifier,
-			RoleClaimType = "permissions",
 			ValidateLifetime = true
 		};
 		options.Events = new JwtBearerEvents
@@ -61,17 +65,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 		};
 	});
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder()
+	.AddPolicy(AuthPolicies.AdminOnly, policy =>
+		policy.RequireAuthenticatedUser().AddRequirements(new AdminRequirement()));
 
 var dbConnectionString = builder.Configuration["DBConnectionString"]
 	?? throw new InvalidOperationException("Configuration value 'DBConnectionString' is required.");
 
 builder.Services.AddNpgsqlDataSource(dbConnectionString);
+builder.Services.AddScoped<ICurrentGolferService, CurrentGolferService>();
+builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 builder.Services.AddScoped<ReportService>();
-
-// Temporary until Phase 2 replaces 22-scope RBAC with DB-backed Admin / Per-Group Scorer / Standard User roles
-builder.Services.AddSingleton<IAuthorizationPolicyProvider, ApplicationAuthorizationPolicyProvider>();
-builder.Services.AddSingleton<IAuthorizationHandler, ScopeAuthorizationHandler>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())

@@ -93,7 +93,7 @@ Keep track of every verified defect found during the initial codebase audit:
 - [x] **SEC-3:** Hardcoded DB password in `TeeTimeTally.API/appsettings.json:11` -> *moved out of `appsettings.json`*.
 - [x] **SEC-4:** Hardcoded `localhost` CORS & duplicate `app.UseCors()` (`TeeTimeTally.API/Program.cs:128,146,158`) -> *replaced with single config-driven `Cors:AllowedOrigins`*.
 - [ ] **BUG-1 (Refresh 404 + Redirect):** `Vue.Dockerfile` `http-server` lacks SPA fallback + `plugins/authentication.ts` `async install()` race + non-existent `'authentication-login'` route (`router/index.ts:126`) -> *resolved by Caddy `try_files` + `@auth0/auth0-vue` `authGuard`*.
-- [ ] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
+- [x] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
 - [ ] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
 - [ ] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
 - [ ] **BUG-5 (Router/Nav Permission Typos):** Duplicate `/courses` route block (`router/index.ts:14-25` & `90-113`), `courses-index` checks `ManageRoundCth`, `course-index` typo `requiredPermission`, `App.vue:53` Groups link checks `ReadCourses` -> *all eliminated by new 3-role model*.
@@ -179,17 +179,17 @@ develop
 - [x] `[Agent]` Add `build/Dockerfiles/Web.Dockerfile` (`node:22-alpine` -> `caddy:2-alpine` + `Caddyfile` SPA fallback) and `build/Railway/web.railway.json`; remove `UI.Dockerfile`, `Vue.Dockerfile`, `ui.railway.json`, `vue.railway.json`
 - [x] `[Agent]` Update `build/docker-compose.yaml` (Postgres 17, Flyway, API, Web), configure env-driven CORS & `/health` in `Program.cs`, remove DB password from `appsettings.json`
 - [x] `[Agent]` Verify `dotnet build` (`Release` publish), `npm run build`, and `docker compose config` pass locally; push & open Phase 1 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 1 PR
+- [x] `[User]` Review & merge Phase 1 PR
 
 ### Phase 2 — Auth Simplification, Bug Fixes & Admin API
 *Branch: `feature/modernization-phase-2-auth` -> PR into `feature/modernization`*
-- [ ] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & share non-secret Domain/ClientId/Audience for local testing
-- [ ] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`
-- [ ] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync) and `IGroupAuthorizationService`
-- [ ] `[Agent]` Refactor all ~25 API endpoints to `[Authorize]` / `[Authorize(Policy = "AdminOnly")]` + `IGroupAuthorizationService`
-- [ ] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
-- [ ] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
-- [ ] `[Agent]` Verify `dotnet build`, push & open Phase 2 PR -> `feature/modernization`
+- [x] `[User]` **Handoff Gate 1** in [deployment-plan.md](./deployment-plan.md): create parallel Auth0 SPA app & fill local configs
+- [x] `[Agent]` Delete `Auth0Scopes`, `ApplicationAuthorizationPolicyProvider`, `ScopeAuthorizationHandler`, `ScopeAuthorizationRequirement`, and legacy `EnsureGolferProfileEndpoint`
+- [x] `[Agent]` Implement `ICurrentGolferService` (with lazy Auth0 `/userinfo` sync + `Auth:BootstrapAdminEmail`) and `AdminOnly` authorization policy
+- [x] `[Agent]` Refactor all API endpoints to `[Authorize]` / `[Authorize(Policy = AuthPolicies.AdminOnly)]` + `CurrentGolferContext` (`CanScoreGroup` / `CanViewGroup` / `IsAnyScorerOrAdmin`)
+- [x] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
+- [x] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
+- [x] `[Agent]` Verify `dotnet build` & `docker compose build api`, push & open Phase 2 PR -> `feature/modernization`
 - [ ] `[User]` Review & merge Phase 2 PR
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme

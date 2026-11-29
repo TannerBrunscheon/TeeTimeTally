@@ -2,11 +2,9 @@
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc; // For FromRoute
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups.GroupManagement;
 
@@ -85,51 +83,24 @@ public class SetGroupMemberScorerStatusRequestValidator : Validator<SetGroupMemb
 }
 
 
-[FastEndpoints.HttpPut("/groups/{GroupId:guid}/members/{MemberGolferId:guid}/scorer-status"), Authorize(Policy = Auth0Scopes.ManageGroupScorers)]
-public class SetGroupMemberScorerStatusEndpoint(NpgsqlDataSource dataSource, ILogger<SetGroupMemberScorerStatusEndpoint> logger)
+[FastEndpoints.HttpPut("/groups/{GroupId:guid}/members/{MemberGolferId:guid}/scorer-status"), Authorize]
+public class SetGroupMemberScorerStatusEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<SetGroupMemberScorerStatusEndpoint> logger)
 	: Endpoint<SetGroupMemberScorerStatusRequest, SetGroupMemberScorerStatusResponse>
 {
 	public override async Task HandleAsync(SetGroupMemberScorerStatusRequest req, CancellationToken ct)
 	{
-		// Request DTO validation (GroupId, MemberGolferId exist, member is in group) is handled by validator.
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to manage scorer status for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
+		var auth0UserId = currentUserInfo.Auth0UserId;
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		// --- Authorization Check (Resource-based: is user Admin or Scorer for *this* group?) ---
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			logger.LogWarning("No active golfer profile found for Auth0 User ID {Auth0UserId} attempting to manage scorer status for group {GroupId}.", auth0UserId, req.GroupId);
-			var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden);
-			await SendResultAsync(forbiddenProblem);
-			return;
-		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var isCurrentUserScorerForGroup = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @CurrentUserId AND is_scorer = TRUE;",
-				new { req.GroupId, CurrentUserId = currentUserInfo.Id });
-
-			if (!isCurrentUserScorerForGroup)
-			{
-				logger.LogWarning("User {Auth0UserId} (GolferId: {GolferId}) is not an admin and not a scorer for group {GroupId}. Attempt to manage scorer status denied.",
-					auth0UserId, currentUserInfo.Id, req.GroupId);
-				var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to manage scorer status for this group.", statusCode: StatusCodes.Status403Forbidden);
-				await SendResultAsync(forbiddenProblem);
-				return;
-			}
-		}
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to manage scorer status for group {GroupId}, member {MemberGolferId}.",
 			auth0UserId, currentUserInfo.Id, req.GroupId, req.MemberGolferId);
 

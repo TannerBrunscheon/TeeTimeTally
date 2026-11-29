@@ -1,27 +1,29 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
-using TeeTimeTally.Shared.Auth;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Models.Reports;
 using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Endpoints.Reports;
 
-[HttpGet("/groups/{GroupId:guid}/reports/year/{Year:int}"), Authorize(Policy = Auth0Scopes.ReadGroupRounds)]
-public class GetGroupYearEndReportEndpoint : EndpointWithoutRequest<GroupYearEndReportDto>
+[HttpGet("/groups/{GroupId:guid}/reports/year/{Year:int}"), Authorize]
+public class GetGroupYearEndReportEndpoint(
+	ReportService reportService,
+	ICurrentGolferService currentGolferService) : EndpointWithoutRequest<GroupYearEndReportDto>
 {
-    private readonly ReportService _reportService;
+	public override async Task HandleAsync(CancellationToken ct)
+	{
+		var groupId = Guid.Parse(Route<string>("GroupId")!);
+		var year = int.Parse(Route<string>("Year")!);
 
-    public GetGroupYearEndReportEndpoint(ReportService reportService)
-    {
-        _reportService = reportService;
-    }
+		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentGolfer is null || !currentGolfer.CanViewGroup(groupId))
+		{
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "You do not have access to reports for this group.", statusCode: StatusCodes.Status403Forbidden));
+			return;
+		}
 
-    public override async Task HandleAsync(CancellationToken ct)
-    {
-        var groupId = Guid.Parse(Route<string>("GroupId")!);
-        var year = int.Parse(Route<string>("Year")!);
-
-        var report = await _reportService.GetGroupYearEndReportAsync(groupId, year, ct);
-        await SendOkAsync(report, ct);
-    }
+		var report = await reportService.GetGroupYearEndReportAsync(groupId, year, ct);
+		await SendOkAsync(report, ct);
+	}
 }

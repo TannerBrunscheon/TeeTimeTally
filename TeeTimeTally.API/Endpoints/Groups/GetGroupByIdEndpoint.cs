@@ -2,7 +2,7 @@
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
@@ -36,11 +36,20 @@ public record GetGroupByIdResponse(
 	DateTime? DeletedAt
 );
 
-[HttpGet("/groups/{Id}"), Authorize(Policy = Auth0Scopes.ReadGroups)]
-public class GetGroupByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetGroupByIdEndpoint> logger) : Endpoint<GetGroupByIdRequest, GetGroupByIdResponse>
+[HttpGet("/groups/{Id}"), Authorize]
+public class GetGroupByIdEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<GetGroupByIdEndpoint> logger) : Endpoint<GetGroupByIdRequest, GetGroupByIdResponse>
 {
 	public override async Task HandleAsync(GetGroupByIdRequest req, CancellationToken ct)
 	{
+		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentGolfer is null || !currentGolfer.CanViewGroup(req.Id))
+		{
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "You do not have access to this group.", statusCode: StatusCodes.Status403Forbidden));
+			return;
+		}
 		const string sql = @"
             SELECT 
                 g.id AS Id, 

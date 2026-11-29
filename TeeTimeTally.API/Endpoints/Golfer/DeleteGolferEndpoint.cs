@@ -2,8 +2,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
 using Microsoft.AspNetCore.Mvc;
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Golfer;
 
@@ -19,14 +19,24 @@ public class DeleteGolferRequest
 
 // No specific Response DTO for a successful 204 No Content.
 
-// Assuming 'ManageGolfers' is a scope defined in Auth0Scopes and assigned to Admins.
-// Alternatively, an in-handler check for is_system_admin could be used if no specific scope.
-[FastEndpoints.HttpDelete("/golfers/{Id:guid}"), Authorize(Policy = Auth0Scopes.CreateGolfers)]
-public class DeleteGolferEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteGolferEndpoint> logger) : Endpoint<DeleteGolferRequest>
+[FastEndpoints.HttpDelete("/golfers/{Id:guid}"), Authorize(Policy = AuthPolicies.AdminOnly)]
+public class DeleteGolferEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<DeleteGolferEndpoint> logger) : Endpoint<DeleteGolferRequest>
 {
 	public override async Task HandleAsync(DeleteGolferRequest req, CancellationToken ct)
 	{
 		var golferIdToDelete = req.Id;
+		var currentGolfer = await currentGolferService.GetCurrentGolferAsync(ct);
+		if (currentGolfer is not null && currentGolfer.Id == golferIdToDelete)
+		{
+			await SendResultAsync(TypedResults.Problem(
+				title: "Conflict",
+				detail: "You cannot deactivate your own admin account.",
+				statusCode: StatusCodes.Status409Conflict));
+			return;
+		}
 
 		// SQL for soft deleting an active golfer
 		const string softDeleteSql = @"

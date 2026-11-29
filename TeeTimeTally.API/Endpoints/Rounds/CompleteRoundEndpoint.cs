@@ -4,10 +4,8 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
 using System.Text.Json;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth;
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Features.Rounds.Endpoints.CompleteRound;
 
@@ -112,30 +110,23 @@ public class CompleteRoundRequestValidator : Validator<CompleteRoundRequest>
 }
 
 
-[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/complete"), Authorize(Policy = Auth0Scopes.FinalizeRounds)]
-public class CompleteRoundEndpoint(NpgsqlDataSource dataSource, ILogger<CompleteRoundEndpoint> logger)
+[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/complete"), Authorize]
+public class CompleteRoundEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<CompleteRoundEndpoint> logger)
 	: Endpoint<CompleteRoundRequest, CompleteRoundResponse>
 {
 	public override async Task HandleAsync(CompleteRoundRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
-			return;
-		}
-
-		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
 			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
+
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
 
 		var roundDetails = await connection.QuerySingleOrDefaultAsync<RoundDetailsForCompletion>(@"
             SELECT r.id AS Id, r.group_id AS GroupId, r.course_id AS CourseId, r.financial_configuration_id AS FinancialConfigurationId,
@@ -158,16 +149,10 @@ public class CompleteRoundEndpoint(NpgsqlDataSource dataSource, ILogger<Complete
 			return;
 		}
 
-		if (!currentUserInfo.IsSystemAdmin)
+		if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
 		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { roundDetails.GroupId, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
-				return;
-			}
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
+			return;
 		}
 
 		var teamsInRoundData = (await connection.QueryAsync<TeamInfoForRound>(

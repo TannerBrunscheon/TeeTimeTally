@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using Dapper;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Groups;
 
@@ -19,7 +19,7 @@ public class DeleteGroupRequest
 
 // REQ-GR-001 covers Scorer creating groups. SRS does not explicitly state who deletes groups.
 // Assuming deletion is an administrative task or requires higher privilege.
-[HttpDelete("/groups/{Id:guid}"), Authorize(Policy = Auth0Scopes.ManageAllGroups)]
+[HttpDelete("/groups/{Id:guid}"), Authorize(Policy = AuthPolicies.AdminOnly)]
 public class DeleteGroupEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteGroupEndpoint> logger) : Endpoint<DeleteGroupRequest>
 {
 	public override async Task HandleAsync(DeleteGroupRequest req, CancellationToken ct)

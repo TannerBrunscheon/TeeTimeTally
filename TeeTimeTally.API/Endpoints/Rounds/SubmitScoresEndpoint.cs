@@ -4,9 +4,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
-using TeeTimeTally.API.Models;
-using TeeTimeTally.Shared.Auth; // For Auth0Scopes
+using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.API.Features.Rounds.Endpoints.SubmitScores;
 
@@ -114,16 +112,18 @@ public class SubmitScoresRequestValidator : Validator<SubmitScoresRequest>
 }
 
 
-[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/scores"), Authorize(Policy = Auth0Scopes.ManageRoundScores)]
-public class SubmitScoresEndpoint(NpgsqlDataSource dataSource, ILogger<SubmitScoresEndpoint> logger) : Endpoint<SubmitScoresRequest, SubmitScoresResponse>
+[FastEndpoints.HttpPost("/rounds/{RoundId:guid}/scores"), Authorize]
+public class SubmitScoresEndpoint(
+	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
+	ILogger<SubmitScoresEndpoint> logger) : Endpoint<SubmitScoresRequest, SubmitScoresResponse>
 {
 	public override async Task HandleAsync(SubmitScoresRequest req, CancellationToken ct)
 	{
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null)
 		{
-			var unauthorizedProblem = TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized);
-			await SendResultAsync(unauthorizedProblem);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -132,7 +132,7 @@ public class SubmitScoresEndpoint(NpgsqlDataSource dataSource, ILogger<SubmitSco
 		var roundValidationInfo = await connection.QuerySingleOrDefaultAsync<RoundValidationInfo>(
 			 "SELECT id AS Id, status::TEXT AS Status, group_id AS GroupId FROM rounds WHERE id = @RoundId AND is_deleted = FALSE;", new { req.RoundId });
 
-		if (roundValidationInfo == null) // Should be caught by validator
+		if (roundValidationInfo == null)
 		{
 			await SendNotFoundAsync(ct);
 			return;
@@ -143,31 +143,12 @@ public class SubmitScoresEndpoint(NpgsqlDataSource dataSource, ILogger<SubmitSco
 			return;
 		}
 
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
+		if (!currentUserInfo.CanScoreGroup(roundValidationInfo.GroupId))
 		{
-			var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden);
-			await SendResultAsync(forbiddenProblem);
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to submit scores for this round.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { roundValidationInfo.GroupId, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				var forbiddenProblem = TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to submit scores for this round.", statusCode: StatusCodes.Status403Forbidden);
-				await SendResultAsync(forbiddenProblem);
-				return;
-			}
-		}
-		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to submit scores for round {RoundId}.", auth0UserId, currentUserInfo.Id, req.RoundId);
+		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to submit scores for round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
 
 		int scoresProcessedCount = 0;
 		string newRoundStatus = roundValidationInfo.Status; // Start with current status

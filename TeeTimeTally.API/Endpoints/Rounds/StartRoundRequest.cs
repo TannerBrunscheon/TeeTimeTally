@@ -4,10 +4,9 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
-using System.Security.Claims;
+using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Models;
 using TeeTimeTally.API.Services;
-using TeeTimeTally.Shared.Auth;
 
 namespace TeeTimeTally.API.Endpoints.Rounds;
 
@@ -68,49 +67,23 @@ file record GroupDataForRoundStart(Guid ActiveFinancialConfigurationId); // Adde
 file record GolferDetail(Guid Id, string FullName); // For fetching golfer names
 
 
-[FastEndpoints.HttpPost("/groups/{GroupId:guid}/rounds"), Authorize(Policy = Auth0Scopes.CreateRounds)]
+[FastEndpoints.HttpPost("/groups/{GroupId:guid}/rounds"), Authorize]
 public class StartRoundEndpoint(
 	NpgsqlDataSource dataSource,
+	ICurrentGolferService currentGolferService,
 	ILogger<StartRoundEndpoint> logger) : Endpoint<StartRoundRequest, StartRoundResponse>
 {
 	public override async Task HandleAsync(StartRoundRequest req, CancellationToken ct)
 	{
-		// Most request DTO validations are now handled by StartRoundRequestValidator.
-		// If validation fails, this HandleAsync method won't be reached.
-
-		var auth0UserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-		// Note: currentUserIdString null/empty check might be less critical if [Authorize] guarantees it,
-		// but good for defense. The validator doesn't usually handle auth context.
-		if (string.IsNullOrEmpty(auth0UserId))
+		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Unauthorized", detail: "User identifier not found.", statusCode: StatusCodes.Status401Unauthorized));
+			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to start rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var currentUserInfo = await connection.QuerySingleOrDefaultAsync<CurrentUserGolferInfo>(
-			"SELECT id AS Id, is_system_admin AS IsSystemAdmin FROM golfers WHERE auth0_user_id = @Auth0UserId AND is_deleted = FALSE;",
-			new { Auth0UserId = auth0UserId });
-
-		if (currentUserInfo == null)
-		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
-
-		if (!currentUserInfo.IsSystemAdmin)
-		{
-			var isScorer = await connection.QuerySingleOrDefaultAsync<bool>(
-				"SELECT TRUE FROM group_members WHERE group_id = @GroupId AND golfer_id = @GolferId AND is_scorer = TRUE;",
-				new { req.GroupId, GolferId = currentUserInfo.Id });
-			if (!isScorer)
-			{
-				await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to start rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
-				return;
-			}
-		}
-		logger.LogInformation("User {UserId} (GolferId: {GolferId}) authorized for starting round in group {GroupId}.", auth0UserId, currentUserInfo.Id, req.GroupId);
+		logger.LogInformation("User {UserId} (GolferId: {GolferId}) authorized for starting round in group {GroupId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.GroupId);
 
 		// Fetch Group's Active Financial Config (Validator already checked Course existence)
 		var groupData = await connection.QuerySingleOrDefaultAsync<GroupDataForRoundStart>( // Assuming GroupDataForRoundStart DTO is defined
