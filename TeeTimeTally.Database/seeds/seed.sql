@@ -1,5 +1,5 @@
 -- Flyway Seed Data Script for TeeTimeTally
--- Version: 3 (User Updates)
+-- Version: 4 (3-role model: secritagentman@gmail.com = Admin, admin@teetimetally.com = Standard User)
 -- Description: Clears existing data and populates tables with initial seed data.
 -- Includes specific admin users and a new scorer with open rounds.
 -- Auth0UserIDs are set to NULL for all golfers to allow linking via EnsureGolferProfileEndpoint.
@@ -32,13 +32,13 @@ DECLARE
     admin_golfer_id_1 UUID := 'A0000000-0000-0000-0000-000000000001'; -- Tanner Brunscheon
     admin_golfer_id_2 UUID := 'A0000000-0000-0000-0000-000000000002'; -- Jeff Brunscheon
     admin_golfer_id_3 UUID := 'A0000000-0000-0000-0000-000000000003'; -- Todd Kuethe
-    admin_golfer_id_new UUID := 'A0000000-0000-0000-0000-000000000004'; -- New Admin User
+    admin_golfer_id_new UUID := 'A0000000-0000-0000-0000-000000000004'; -- Standard user (admin@teetimetally.com)
     scorer_golfer_s1 UUID := 'B0000000-0000-0000-0000-000000000001';
     scorer_golfer_s2 UUID := 'B0000000-0000-0000-0000-000000000002';
     scorer_golfer_s3 UUID := 'B0000000-0000-0000-0000-000000000003';
     scorer_golfer_s4 UUID := 'B0000000-0000-0000-0000-000000000004';
     scorer_golfer_s5 UUID := 'B0000000-0000-0000-0000-000000000005'; -- This one is marked deleted later
-    scorer_golfer_s6 UUID := 'B0000000-0000-0000-0000-000000000006'; -- Secret Agent Man
+    scorer_golfer_s6 UUID := 'B0000000-0000-0000-0000-000000000006'; -- System Admin (secritagentman@gmail.com)
     regular_golfer_r1 UUID := 'C0000000-0000-0000-0000-000000000001';
     regular_golfer_r2 UUID := 'C0000000-0000-0000-0000-000000000002';
     regular_golfer_r3 UUID := 'C0000000-0000-0000-0000-000000000003';
@@ -118,13 +118,13 @@ INSERT INTO golfers (id, auth0_user_id, full_name, email, is_system_admin, creat
 (admin_golfer_id_1, NULL, 'Tanner Brunscheon', 'tannerbrunscheon@gmail.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (admin_golfer_id_2, NULL, 'Jeff Brunscheon', 'jeffb@rtc279.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (admin_golfer_id_3, NULL, 'Todd Kuethe', 'tkuethe@rtc279.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
-(admin_golfer_id_new, NULL, 'New Admin User', 'admin@teetimetally.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
+(admin_golfer_id_new, NULL, 'Test Standard User', 'admin@teetimetally.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s1, NULL, 'Scorer Alice', 'scorer.alice@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s2, NULL, 'Scorer Bob', 'scorer.bob@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s3, NULL, 'Scorer Carol', 'scorer.carol@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s4, NULL, 'Scorer Dave', 'scorer.dave@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (scorer_golfer_s5, NULL, 'Scorer Eve (Deleted)', 'scorer.eve.deleted@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', TRUE, '2024-03-01 14:00:00+00'),
-(scorer_golfer_s6, NULL, 'Tanner Brunscheon', 'secritagentman@gmail.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
+(scorer_golfer_s6, NULL, 'Secret Agent Admin', 'secritagentman@gmail.com', TRUE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r1, NULL, 'Regular Fred', 'fred@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r2, NULL, 'Regular Grace', 'grace@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
 (regular_golfer_r3, NULL, 'Regular Hank', 'hank@example.com', FALSE, '2024-01-01 10:00:00+00', '2024-01-01 10:05:00+00', FALSE, NULL),
@@ -194,6 +194,7 @@ INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at) VALUES
 (group_g1, regular_golfer_r14, FALSE, '2024-01-01 10:00:00+00'), (group_g1, regular_golfer_r15, FALSE, '2024-01-01 10:00:00+00'),
 (group_g1, regular_golfer_r16, FALSE, '2024-01-01 10:00:00+00'), (group_g1, regular_golfer_r17, FALSE, '2024-01-01 10:00:00+00'),
 (group_g1, regular_golfer_r18, FALSE, '2024-01-01 10:00:00+00'),
+(group_g1, admin_golfer_id_new, FALSE, '2024-01-01 10:00:00+00'), (group_g2, admin_golfer_id_new, FALSE, '2024-01-01 10:00:00+00'),
 (group_g2, scorer_golfer_s2, TRUE, '2024-01-01 10:00:00+00'), (group_g2, scorer_golfer_s3, TRUE, '2024-01-01 10:00:00+00'),
 (group_g2, regular_golfer_r7, FALSE, '2024-01-01 10:00:00+00'), (group_g2, regular_golfer_r8, FALSE, '2024-01-01 10:00:00+00'),
 (group_g2, regular_golfer_r9, FALSE, '2024-01-01 10:00:00+00'), (group_g2, regular_golfer_r10, FALSE, '2024-01-01 10:00:00+00'),
