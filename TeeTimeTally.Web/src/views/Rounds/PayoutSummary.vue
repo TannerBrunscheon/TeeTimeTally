@@ -80,27 +80,7 @@ const isBalanced = computed(
         </div>
       </div>
 
-      <div
-        v-if="hasRollover"
-        class="rollover-callout d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mb-4"
-      >
-        <div class="d-flex align-items-center gap-3">
-          <div class="rollover-icon d-flex align-items-center justify-content-center rounded-circle">
-            <i class="bi bi-arrow-repeat fs-4"></i>
-          </div>
-          <div>
-            <div class="fw-bold">Unclaimed Skins Rollover</div>
-            <div class="small text-muted">
-              Tied skins on the closing hole(s) were not won and remain in the pot.
-            </div>
-          </div>
-        </div>
-        <div class="fs-3 fw-bold tabular-nums rollover-amount">
-          {{ formatCurrency(rolloverAmount) }}
-        </div>
-      </div>
-
-      <hr v-else />
+      <hr />
 
       <h5 class="mb-3">Player Winnings</h5>
       <div class="table-responsive">
@@ -135,6 +115,26 @@ const isBalanced = computed(
             </tr>
           </tfoot>
         </table>
+      </div>
+
+      <div
+        v-if="hasRollover"
+        class="rollover-callout d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mt-3"
+      >
+        <div class="d-flex align-items-center gap-3">
+          <div class="rollover-icon d-flex align-items-center justify-content-center rounded-circle">
+            <i class="bi bi-arrow-repeat fs-4"></i>
+          </div>
+          <div>
+            <div class="fw-bold">Unclaimed Skins Rollover</div>
+            <div class="small text-muted">
+              Tied skins on the closing hole(s) were not won and remain in the pot.
+            </div>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold tabular-nums rollover-amount">
+          {{ formatCurrency(rolloverAmount) }}
+        </div>
       </div>
     </div>
   </div>
