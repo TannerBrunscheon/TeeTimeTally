@@ -24,7 +24,6 @@ export interface TeamYearStats {
   teamId: string;
   teamName: string;
   avgScorePerRound?: number | null;
-  bestRoundScore?: number | null;
   members?: TeamMember[];
   roundsPlayedTogether?: number;
 }
@@ -32,6 +31,14 @@ export interface TeamYearStats {
 export interface TeamMember {
   golferId: string;
   fullName: string;
+}
+
+export interface BestSingleRound {
+  roundId: string;
+  roundDate: string;
+  courseName: string;
+  score: number;
+  players: TeamMember[];
 }
 
 export interface MostPlayedTeam {
@@ -47,9 +54,8 @@ export interface GroupYearEndReportResponse {
   bestPlayerByMedian?: PlayerYearStats;
   bestPlayerByCth?: PlayerYearStats;
   bestTeamByAvg?: TeamYearStats;
-  bestTeamBestRound?: TeamYearStats;
   bestTeamsByAvg?: TeamYearStats[];
-  bestTeamsByBestRound?: TeamYearStats[];
+  bestScores: BestSingleRound[];
   mostPlayedTeams?: MostPlayedTeam[];
   groupSummary: GroupYearSummary;
 }

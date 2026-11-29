@@ -94,8 +94,8 @@ Keep track of every verified defect found during the initial codebase audit:
 - [x] **SEC-4:** Hardcoded `localhost` CORS & duplicate `app.UseCors()` (`TeeTimeTally.API/Program.cs:128,146,158`) -> *replaced with single config-driven `Cors:AllowedOrigins`*.
 - [x] **BUG-1 (Refresh 404 + Redirect):** `Vue.Dockerfile` `http-server` lacks SPA fallback + `plugins/authentication.ts` `async install()` race + non-existent `'authentication-login'` route (`router/index.ts:126`) -> *resolved by Caddy `try_files` + `@auth0/auth0-vue` `authGuard`*.
 - [x] **BUG-2 (`CreateGroupEndpoint.cs:157-191`):** SQL aliases `GfcId`/`GfcGroupId` mismatch C# reads `resultRow.activeconfig_id`, so `ActiveFinancialConfiguration` is always null on create; also auto-add creator to `group_members` with `is_scorer = TRUE`.
-- [ ] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
-- [ ] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
+- [x] **BUG-3 (`ReportService.cs:389`):** `string_agg(rp.golfer_id::text, ',' ORDER BY rp.golfer_id)` is missing `DISTINCT`, repeating each golfer UUID 18 times in the team composition key over the hole-scores join.
+- [x] **BUG-4 (Dead Materialized Views):** `V2__year_end_report_views.sql` + `MaterializedViewRefresher.cs` refresh two MVs that `ReportService.cs` never reads -> *remove refresher, drop MVs in Flyway `V3`*.
 - [x] **BUG-5 (Router/Nav Permission Typos):** Duplicate `/courses` route block (`router/index.ts:14-25` & `90-113`), `courses-index` checks `ManageRoundCth`, `course-index` typo `requiredPermission`, `App.vue:53` Groups link checks `ReadCourses` -> *all eliminated by new 3-role model*.
 - [x] **BUG-6 (Client-Side `new Function` Eval):** `FinancialEditorCard.vue` duplicates backend `FinancialValidationService.cs` with `new Function(...)` -> *replace with `POST /api/financials/validate`*.
 - [x] **DEBT-1 (Framework/Package Drift):** Mixed `net8.0` / `net10.0`, `JwtBearer 10.0.0-preview.3`, `FastEndpoints.Security 6.2.0-beta.3`, mismatched `Swashbuckle 6.4.0`/`8.1.2` -> *unified on stable `.NET 10 LTS` + `Directory.Packages.props` + `Microsoft.AspNetCore.OpenApi` + `Scalar.AspNetCore` + `NCalcAsync 7.6.0` (fixed GHSA-3w5p-95mh-gq75)*.
@@ -190,7 +190,7 @@ develop
 - [x] `[Agent]` Add `/api/admin/golfers*` endpoints and `POST /api/financials/validate`
 - [x] `[Agent]` Fix `CreateGroupEndpoint.cs` SQL alias bug (BUG-2) and auto-add group creator as Scorer
 - [x] `[Agent]` Verify `dotnet build` & `docker compose build api`, push & open Phase 2 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 2 PR
+- [x] `[User]` Review & merge Phase 2 PR
 
 ### Phase 3 — Simplified Vue 3 SPA, `@auth0/auth0-vue` & Augusta Theme
 *Branch: `feature/modernization-phase-3-web` -> PR into `feature/modernization`*
@@ -199,16 +199,16 @@ develop
 - [x] `[Agent]` Simplify views to drop `Result<T>` & server-state Pinia stores; wire `FinancialEditorCard.vue` to `POST /api/financials/validate` (fixes BUG-6)
 - [x] `[Agent]` Build `/admin` dashboard view (golfers list, Admin toggle, soft-delete/restore)
 - [x] `[Agent]` Apply Augusta National UI theme across navbar, cards, tables, buttons, and mobile Scorecard
-- [ ] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
+- [x] `[Both]` **Handoff Gate 2:** Local end-to-end verification via Docker Compose + Auth0 SPA login
 - [x] `[Agent]` Push & open Phase 3 PR -> `feature/modernization`
-- [ ] `[User]` Review & merge Phase 3 PR
+- [x] `[User]` Review & merge Phase 3 PR
 
 ### Phase 4 — Year-End Report Upgrade, Automated Tests & `test` Deployment
 *Branch: `feature/modernization-phase-4-reports` -> PR into `feature/modernization`, then PR `feature/modernization` -> `develop`*
-- [ ] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
-- [ ] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
-- [ ] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
-- [ ] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
+- [x] `[Agent]` Add Flyway `V3__drop_unused_materialized_views.sql` (fixes BUG-4)
+- [x] `[Agent]` Refactor `ReportService.cs` (fix `string_agg(DISTINCT ...)` BUG-3, remove `dynamic`/`::text` hacks) & add **Best Score of the Year + Partner(s)** to API + `GroupYearEndReport.vue`
+- [x] `[Agent]` Add `TeeTimeTally.Tests` (xUnit) covering financial validation, skins/CTH payouts, authorization rules, and `ReportService`
+- [x] `[Agent]` Verify `dotnet test` + full Docker Compose build, push & open Phase 4 PR -> `feature/modernization`
 - [ ] `[User]` Review & merge Phase 4 PR, then review & merge `feature/modernization` -> `develop`
 - [ ] `[Both]` Execute **Handoff Gates 3 & 4** in [deployment-plan.md](./deployment-plan.md) (Railway `test` update & QA sign-off)
 - [ ] `[User]` Execute **Handoff Gate 5** in [deployment-plan.md](./deployment-plan.md) (PR `develop` -> `main`, production promotion & post-cutover cleanup)

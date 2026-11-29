@@ -41,6 +41,10 @@ function formatCurrency(value?: number | null) {
   return `$${value.toFixed(2)}`;
 }
 
+function formatRoundDate(value: string) {
+  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 function formatNullableNumber(value?: number | null) {
   if (value === null || value === undefined) return '—';
   return value.toFixed(2);
@@ -91,6 +95,30 @@ function formatNullableNumber(value?: number | null) {
               <div class="fs-4 fw-bold">{{ formatCurrency(report.groupSummary.maxPot) }}</div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div class="card trophy-card shadow-sm mb-4" data-testid="best-score-card">
+        <div class="card-body">
+          <div class="small text-uppercase fw-semibold opacity-75 mb-2">
+            <i class="bi bi-trophy-fill me-1"></i>Best Score of {{ year }}
+          </div>
+          <div v-if="report.bestScores.length" class="d-flex flex-column gap-3">
+            <div v-for="b in report.bestScores" :key="b.roundId" class="d-flex flex-wrap align-items-center gap-3">
+              <div class="display-5 fw-bold tabular-nums lh-1">{{ b.score }}</div>
+              <div>
+                <div class="fs-5 fw-semibold">{{ b.players.map((p) => p.fullName).join(' & ') }}</div>
+                <div class="small opacity-75">
+                  {{ b.courseName }} &middot; {{ formatRoundDate(b.roundDate) }} &middot;
+                  <router-link
+                    :to="{ name: 'round-overview', params: { roundId: b.roundId } }"
+                    class="trophy-link"
+                  >View scorecard</router-link>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="opacity-75">No finalized rounds yet.</div>
         </div>
       </div>
 
@@ -166,13 +194,6 @@ function formatNullableNumber(value?: number | null) {
                   {{ report.bestTeamsByAvg.map((t) => `${t.teamName} (${formatNullableNumber(t.avgScorePerRound)})`).join(' · ') }}
                 </span>
                 <span v-else class="text-muted ms-1">N/A (min 3 rounds)</span>
-              </p>
-              <p class="mb-2">
-                <strong>Best Single Round:</strong>
-                <span v-if="report.bestTeamsByBestRound?.length" class="ms-1">
-                  {{ report.bestTeamsByBestRound.map((t) => `${t.teamName} (${formatNullableNumber(t.bestRoundScore)})`).join(' · ') }}
-                </span>
-                <span v-else class="text-muted ms-1">N/A</span>
               </p>
               <p class="mb-0">
                 <strong>Most Played Together:</strong>

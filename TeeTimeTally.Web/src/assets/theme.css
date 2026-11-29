@@ -184,3 +184,18 @@ h1, h2, h3, .clubhouse-heading, .navbar-brand {
   color: #5c6f65;
   font-size: 0.9rem;
 }
+
+/* Year-end "Best Score" featured card */
+.trophy-card {
+  background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 100%);
+  color: #fff;
+  border: 0;
+  border-bottom: 4px solid var(--masters-gold);
+}
+.trophy-card .display-5 {
+  color: var(--masters-gold);
+}
+.trophy-link {
+  color: var(--masters-gold);
+  text-decoration: underline;
+}
