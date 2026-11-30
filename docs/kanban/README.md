@@ -23,6 +23,7 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | :--- | :--- | :--- |
 | `001` | [Platform Modernization & Deployment](done/001-platform-modernization-and-deployment/README.md) | .NET 10, Vue 3 SPA, Auth0 PKCE, Flyway/Postgres, and Railway `test`/`prod` cutover |
 | `002` | [Rounds UX & Leaderboard Fixes](done/002-rounds-ux-and-leaderboard-fixes/README.md) | Pagination styling, alphabetical member sorting, skins & total-wins fixes (PRs #11–#18) |
+| `009` | [Misc UX & DB Improvements](done/009-misc-ux-and-db-improvements/README.md) | `?groupId` shortcut, Select All/Clear, 1-tap randomize, pagination, and FK indexes (`V4`) |
 
 ### In Progress (`develop` / Dev)
 | # | Card | Summary |
@@ -37,6 +38,5 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | `006` | [Hole-by-Hole Scoring & Mobile Scorecard](todo/006-hole-by-hole-scoring/README.md) | Responsive mobile/tablet hole-by-hole entry + "Only You / Everyone" toggle |
 | `007` | [Live Skins Preview on Open Rounds](todo/007-live-skins-preview/README.md) | Live skins winner & carryover calculation as holes are entered |
 | `008` | [Course Par & To-Par Scoring](todo/008-course-par-and-to-par-scoring/README.md) | Store hole pars on courses and show `+3` / `E` / `-1` badges |
-| `009` | [Misc UX & DB Improvements](todo/009-misc-ux-and-db-improvements/README.md) | Round summary polish, validation/index/constraint cleanups |
 | `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
 | `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |

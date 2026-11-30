@@ -1,6 +1,6 @@
 # Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements
 
-> **Status:** Proposed  
+> **Status:** Done (`main` / Prod)  
 > **Scope:** `TeeTimeTally.Web` (`App.vue`, `CreateRoundView.vue`, `GroupDetailView.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
 > **Goal:** Eliminate repetitive clicks when starting a round, paginate long Group Members and Round History lists on the Group Detail page, unify the navbar brand icon with the golf-ball favicon, and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
 
