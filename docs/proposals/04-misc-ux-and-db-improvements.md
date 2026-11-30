@@ -1,8 +1,8 @@
 # Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements
 
 > **Status:** Proposed  
-> **Scope:** `TeeTimeTally.Web` (`CreateRoundView.vue`, `GroupDetailView.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
-> **Goal:** Eliminate repetitive clicks when starting a round, paginate long Group Members and Round History lists on the Group Detail page, and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
+> **Scope:** `TeeTimeTally.Web` (`App.vue`, `CreateRoundView.vue`, `GroupDetailView.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
+> **Goal:** Eliminate repetitive clicks when starting a round, paginate long Group Members and Round History lists on the Group Detail page, unify the navbar brand icon with the golf-ball favicon, and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
 
 ---
 
@@ -149,7 +149,24 @@ export function usePagination<T>(items: Ref<T[]> | ComputedRef<T[]>, pageSize = 
 
 ---
 
-## 5. Database Foreign-Key Indexes (Flyway Migration)
+## 5. Use the Golf-Ball Favicon as the Navbar Brand Icon
+
+### Current Friction
+In [App.vue](../../TeeTimeTally.Web/src/App.vue#L27-L30), the navbar brand still renders a generic Bootstrap flag icon (`<i class="bi bi-flag-fill">`), while the browser tab uses our custom Augusta green & Masters gold golf-ball SVG ([favicon.svg](../../TeeTimeTally.Web/public/favicon.svg)).
+
+### Proposed Fix
+Replace the `<i class="bi bi-flag-fill">` in `App.vue` with `<img src="/favicon.svg" ...>` so the brand mark in the navbar matches the browser tab favicon:
+
+```html
+<RouterLink class="navbar-brand d-flex align-items-center gap-2" :to="{ name: 'home' }">
+  <img src="/favicon.svg" alt="" width="28" height="28" class="flex-shrink-0" />
+  <span>TeeTimeTally</span>
+</RouterLink>
+```
+
+---
+
+## 6. Database Foreign-Key Indexes (Flyway Migration)
 
 ### Current Gap
 PostgreSQL automatically creates B-tree indexes on `PRIMARY KEY` and `UNIQUE` constraints, but **does not** automatically index foreign-key columns. In [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql):
@@ -186,10 +203,11 @@ CREATE INDEX IF NOT EXISTS idx_round_scores_round_id
 
 ---
 
-## 6. Acceptance Criteria
+## 7. Acceptance Criteria
 - [ ] Clicking **Start New Round** from a group page opens `/rounds/new?groupId=<id>` with the group and its default course pre-selected.
 - [ ] If a user is only a scorer for 1 group, `/rounds/new` auto-selects that group even without `?groupId`.
 - [ ] Step 3 provides **Select All** and **Clear** buttons for group members.
 - [ ] Clicking **Randomize Teams** works in a single tap without clicking **Prepare Team Slots** first, using a Fisher–Yates shuffle.
 - [ ] **Group Members** and **Round History** cards on `GroupDetailView.vue` paginate at 10 items per page with `Showing X–Y of N` and `◀ Prev` / `Next ▶` controls whenever the list exceeds 10 items.
+- [ ] The navbar brand in `App.vue` displays `/favicon.svg` (the golf-ball SVG) instead of `bi-flag-fill`.
 - [ ] Flyway migration applies all 6 foreign-key B-tree indexes cleanly with `IF NOT EXISTS`.
