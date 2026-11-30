@@ -4,6 +4,7 @@ import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import type { Group, Course } from '@/models';
 
 const props = defineProps<{
@@ -91,7 +92,7 @@ function cancelEditing() {
           <p class="mb-0"><strong>Default Course:</strong> {{ props.defaultCourseName }}</p>
         </div>
         <div class="col-md-6">
-          <p class="mb-2"><strong>Created:</strong> {{ new Date(props.group.createdAt).toLocaleDateString() }}</p>
+          <p class="mb-2"><strong>Created:</strong> {{ formatDate(props.group.createdAt) }}</p>
           <p class="mb-0"><strong>Updated:</strong> {{ new Date(props.group.updatedAt).toLocaleString() }}</p>
         </div>
       </div>

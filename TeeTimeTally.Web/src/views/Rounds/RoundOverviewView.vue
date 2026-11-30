@@ -4,6 +4,7 @@ import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
 import { ApiError, getErrorMessage } from '@/lib/api';
+import { formatCurrency, formatDate } from '@/lib/format';
 import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models';
 import Scorecard from '@/views/Rounds/Scorecard.vue';
 import FinalizationControls from '@/views/Rounds/FinalizationControls.vue';
@@ -58,7 +59,11 @@ async function handleBatchScoreUpdate(scoresToSubmit: TeamHoleScoreRequest[]) {
   successMessage.value = null;
   try {
     const res = await roundsApi.submitScores(round.value.roundId, { scoresToSubmit });
-    successMessage.value = res.message || 'Scores saved!';
+    const count = res.scoresProcessedSuccessfully ?? scoresToSubmit.length;
+    successMessage.value =
+      res.roundStatusAfterSubmit === 'Completed'
+        ? 'All 18 holes scored — ready to finalize.'
+        : `Saved ${count} ${count === 1 ? 'score' : 'scores'}.`;
     round.value = await roundsApi.getRoundById(props.roundId);
     scorecardRef.value?.markAsPristine();
     setTimeout(() => (successMessage.value = null), 3000);
@@ -101,7 +106,7 @@ watch(() => props.roundId, loadRound);
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
           <h2 class="h4 mb-0">
-            {{ round.courseName }} &mdash; {{ new Date(round.roundDate).toLocaleDateString() }}
+            {{ round.courseName }} &mdash; {{ formatDate(round.roundDate) }}
           </h2>
           <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
         </div>
@@ -112,7 +117,7 @@ watch(() => props.roundId, loadRound);
               {{ round.numPlayers }} Players &middot;
               Total Pot:
               <strong class="text-dark">
-                {{ round.totalPot.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) }}
+                {{ formatCurrency(round.totalPot) }}
               </strong>
               &middot; CTH Hole {{ round.courseCthHoleNumber }}
             </div>
@@ -121,23 +126,9 @@ watch(() => props.roundId, loadRound);
         </div>
       </div>
 
-      <div v-if="errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
-      <div v-if="successMessage" class="alert alert-success">{{ successMessage }}</div>
-
-      <div
-        v-if="isDirty && canEditScores"
-        class="alert alert-warning d-flex justify-content-between align-items-center sticky-top shadow-sm mb-4"
-        style="top: 0.75rem; z-index: 1020;"
-      >
-        <span class="fw-medium"><i class="bi bi-pencil-square me-2"></i>You have unsaved scorecard changes.</span>
-        <button
-          class="btn btn-primary btn-sm rounded-pill px-4"
-          :disabled="isSavingScores"
-          @click="scorecardRef?.saveAllChanges()"
-        >
-          <span v-if="isSavingScores" class="spinner-border spinner-border-sm me-1"></span>
-          Save Scores
-        </button>
+      <div v-if="errorMessage" class="alert alert-danger py-2 d-flex align-items-center gap-2 mb-3">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span>{{ errorMessage }}</span>
       </div>
 
       <FinalizationControls
@@ -155,6 +146,8 @@ watch(() => props.roundId, loadRound);
         ref="scorecardRef"
         :round="round"
         :readonly="!canEditScores"
+        :is-saving="isSavingScores"
+        :save-status="successMessage"
         @update-scores="handleBatchScoreUpdate"
         @update-ties="(ties) => (tiedTeamIds = ties)"
       />

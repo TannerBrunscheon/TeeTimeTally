@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
+import { formatCurrency, formatDate } from '@/lib/format';
 import type { Group } from '@/models';
 
 const currentUser = useCurrentUserStore();
@@ -78,10 +79,10 @@ onMounted(loadGroups);
               </div>
               <p class="small text-muted mb-2">
                 <span v-if="group.activeFinancialConfiguration" class="tabular-nums">
-                  Buy-in: ${{ group.activeFinancialConfiguration.buyInAmount.toFixed(2) }}
+                  Buy-in: {{ formatCurrency(group.activeFinancialConfiguration.buyInAmount) }}
                 </span>
                 <span v-else>Financials not configured</span>
-                &middot; Created {{ new Date(group.createdAt).toLocaleDateString() }}
+                &middot; Created {{ formatDate(group.createdAt) }}
               </p>
             </div>
 

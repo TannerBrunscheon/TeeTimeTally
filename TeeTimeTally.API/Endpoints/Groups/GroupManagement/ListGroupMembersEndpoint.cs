@@ -5,7 +5,7 @@ using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using TeeTimeTally.API.Auth;
 
-namespace TeeTimeTally.API.Features.Groups.Endpoints.ListGroupMembers;
+namespace TeeTimeTally.API.Endpoints.Groups.GroupManagement;
 
 // --- DTOs for this endpoint ---
 public class ListGroupMembersRequest
