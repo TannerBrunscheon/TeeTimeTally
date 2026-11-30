@@ -1,6 +1,6 @@
 # 005 — Kanban Docs Reorganization
 
-> **Status:** In Progress (`develop` / Dev)
+> **Status:** Done (`main` / Prod — PR #45)
 
 ## Summary
 Reorganized `docs/` into a numbered folder-based Kanban board under `docs/kanban/{todo,in-progress,done}/` and codified card-movement rules across `AGENTS.md`, `.agents/skills/`, `.agents/agents/pr-reviewer.md`, and `README.md`:

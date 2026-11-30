@@ -1,6 +1,6 @@
 # 004 — Dependency & Runtime Upgrades
 
-> **Status:** In Progress (`develop` / Dev — PRs #21–#44)
+> **Status:** Done (`main` / Prod — PRs #21–#44)
 
 ## Summary
 Upgraded core backend, frontend, database migration, and CI dependencies on `develop`:

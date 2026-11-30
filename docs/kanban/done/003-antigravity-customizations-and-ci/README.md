@@ -1,6 +1,6 @@
 # 003 — Antigravity Customizations & GitHub CI
 
-> **Status:** In Progress (`develop` / Dev — PR #20)
+> **Status:** Done (`main` / Prod — PR #20)
 
 ## Summary
 Added Antigravity-native workspace rules, skills, subagent prompt templates, safety hooks, and GitHub CI/Dependabot automation:

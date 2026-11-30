@@ -23,14 +23,13 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | :--- | :--- | :--- |
 | `001` | [Platform Modernization & Deployment](done/001-platform-modernization-and-deployment/README.md) | .NET 10, Vue 3 SPA, Auth0 PKCE, Flyway/Postgres, and Railway `test`/`prod` cutover |
 | `002` | [Rounds UX & Leaderboard Fixes](done/002-rounds-ux-and-leaderboard-fixes/README.md) | Pagination styling, alphabetical member sorting, skins & total-wins fixes (PRs #11–#18) |
+| `003` | [Antigravity Customizations & CI](done/003-antigravity-customizations-and-ci/README.md) | `AGENTS.md`, `.agents/` skills/subagents/hooks, GitHub Actions CI & Dependabot (PR #20) |
+| `004` | [Dependency & Runtime Upgrades](done/004-dependency-and-runtime-upgrades/README.md) | FastEndpoints 9, Pinia 4, Flyway 13, Node 26, `vue-tsc` 3.3, `oxlint` 1.95 (PRs #21–#44) |
+| `005` | [Kanban Docs Reorganization](done/005-kanban-docs-reorganization/README.md) | Reorganized `docs/` into `docs/kanban/` and enforced PR card-movement rules (PR #45) |
 | `009` | [Misc UX & DB Improvements](done/009-misc-ux-and-db-improvements/README.md) | `?groupId` shortcut, Select All/Clear, 1-tap randomize, pagination, and FK indexes (`V4`) |
 
 ### In Progress (`develop` / Dev)
-| # | Card | Summary |
-| :--- | :--- | :--- |
-| `003` | [Antigravity Customizations & CI](in-progress/003-antigravity-customizations-and-ci/README.md) | `AGENTS.md`, `.agents/` skills/subagents/hooks, GitHub Actions CI & Dependabot (PR #20) |
-| `004` | [Dependency & Runtime Upgrades](in-progress/004-dependency-and-runtime-upgrades/README.md) | FastEndpoints 9, Pinia 4, Flyway 13, Node 26, `vue-tsc` 3.3, `oxlint` 1.95 (PRs #21–#44) |
-| `005` | [Kanban Docs Reorganization](in-progress/005-kanban-docs-reorganization/README.md) | Reorganize `docs/` into `docs/kanban/` and enforce PR card-movement rules |
+_None currently in progress._
 
 ### Todo (Proposed)
 | # | Card | Summary |
