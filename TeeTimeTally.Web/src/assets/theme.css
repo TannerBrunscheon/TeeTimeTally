@@ -136,6 +136,14 @@ h1, h2, h3, .clubhouse-heading, .navbar-brand {
   --bs-btn-border-color: var(--augusta-green);
   --bs-btn-hover-bg: var(--augusta-green);
   --bs-btn-hover-border-color: var(--augusta-green);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-bg: var(--augusta-pine);
+  --bs-btn-active-border-color: var(--augusta-pine);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-disabled-color: #6b9a8a;
+  --bs-btn-disabled-border-color: #b7cdc4;
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-focus-shadow-rgb: 0, 103, 71;
 }
 
 .btn-gold {

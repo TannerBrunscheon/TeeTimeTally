@@ -27,8 +27,8 @@ const memberToToggleScorer = ref<GroupMember | null>(null);
 const canManageMembers = computed(() => currentUser.isScorerFor(props.group.id));
 
 const sortedMembers = computed(() =>
-  [...props.groupMembers].sort(
-    (a, b) => Number(b.isScorer) - Number(a.isScorer) || a.fullName.localeCompare(b.fullName),
+  [...props.groupMembers].sort((a, b) =>
+    a.fullName.localeCompare(b.fullName, undefined, { sensitivity: 'base' }),
   ),
 );
 
