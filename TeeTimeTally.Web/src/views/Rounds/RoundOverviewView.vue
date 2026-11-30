@@ -4,6 +4,7 @@ import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
 import { ApiError, getErrorMessage } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models';
 import Scorecard from '@/views/Rounds/Scorecard.vue';
 import FinalizationControls from '@/views/Rounds/FinalizationControls.vue';
@@ -101,7 +102,7 @@ watch(() => props.roundId, loadRound);
       <div class="card shadow-sm mb-4">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
           <h2 class="h4 mb-0">
-            {{ round.courseName }} &mdash; {{ new Date(round.roundDate).toLocaleDateString() }}
+            {{ round.courseName }} &mdash; {{ formatDate(round.roundDate) }}
           </h2>
           <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
         </div>
