@@ -28,14 +28,14 @@ public class GetMyProfileEndpoint(ICurrentGolferService currentGolferService)
 
 		if (golfer is null)
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
 				detail: "Your golfer profile could not be resolved or is currently inactive.",
 				statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
-		await SendOkAsync(new GetMyGolferProfileResponse(
+		await Send.OkAsync(new GetMyGolferProfileResponse(
 			Id: golfer.Id,
 			Auth0UserId: golfer.Auth0UserId,
 			FullName: golfer.FullName,

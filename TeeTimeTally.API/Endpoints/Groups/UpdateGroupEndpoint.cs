@@ -123,7 +123,7 @@ public class UpdateGroupEndpoint(
 
 		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(groupIdFromRoute))
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
 				detail: "User is not authorized to update this group.",
 				statusCode: StatusCodes.Status403Forbidden));
@@ -138,7 +138,7 @@ public class UpdateGroupEndpoint(
 
 		if (currentGroupData == null)
 		{
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
@@ -153,7 +153,7 @@ public class UpdateGroupEndpoint(
 			if (!isValid)
 			{
 				logger.LogWarning("New financial configuration validation failed for group {GroupId}: {Errors}", groupIdFromRoute, string.Join("; ", validationErrors));
-				await SendResultAsync(TypedResults.ValidationProblem(
+				await Send.ResultAsync(TypedResults.ValidationProblem(
 					title: "New Financial Configuration Validation Failed",
 					errors: new Dictionary<string, string[]> { ["NewFinancials"] = validationErrors.ToArray() },
 					detail: "The provided new financial configuration is invalid."));
@@ -225,14 +225,14 @@ public class UpdateGroupEndpoint(
 				"23503" => ("Bad Request", "Invalid DefaultCourseId or ActiveFinancialConfigurationId. Referenced entity does not exist or is invalid.", StatusCodes.Status400BadRequest),
 				_ => ("Database Error", "An unexpected database error occurred while updating the group.", StatusCodes.Status500InternalServerError),
 			};
-			await SendResultAsync(TypedResults.Problem(title: title, detail: detail, statusCode: status));
+			await Send.ResultAsync(TypedResults.Problem(title: title, detail: detail, statusCode: status));
 			return;
 		}
 		catch (Exception ex)
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Unexpected error updating group {GroupId}.", groupIdFromRoute);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Internal Server Error",
 				detail: "An unexpected error occurred.",
 				statusCode: StatusCodes.Status500InternalServerError));
@@ -242,10 +242,10 @@ public class UpdateGroupEndpoint(
 		var updatedGroup = await GroupQueries.FetchByIdAsync(connection, groupIdFromRoute, ct);
 		if (updatedGroup is null)
 		{
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
-		await SendOkAsync(updatedGroup, ct);
+		await Send.OkAsync(updatedGroup, ct);
 	}
 }

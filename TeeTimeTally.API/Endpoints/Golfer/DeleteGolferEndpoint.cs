@@ -31,7 +31,7 @@ public class DeleteGolferEndpoint(
 		var currentGolfer = await currentGolferService.GetCurrentGolferAsync(ct);
 		if (currentGolfer is not null && currentGolfer.Id == golferIdToDelete)
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Conflict",
 				detail: "You cannot deactivate your own admin account.",
 				statusCode: StatusCodes.Status409Conflict));
@@ -61,7 +61,7 @@ public class DeleteGolferEndpoint(
 				detail: "An unexpected error occurred while attempting to delete the golfer.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -70,12 +70,12 @@ public class DeleteGolferEndpoint(
 			// This means no *active* golfer with the given ID was found.
 			// It could be that the golfer doesn't exist, or it was already soft-deleted.
 			// Returning 404 is appropriate.
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
 		// Successful soft delete
 		logger.LogInformation("Successfully soft-deleted golfer with ID {GolferId}", golferIdToDelete);
-		await SendNoContentAsync(ct); // 204 No Content
+		await Send.NoContentAsync(ct); // 204 No Content
 	}
 }

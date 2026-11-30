@@ -35,7 +35,7 @@ public class SetGolferAdminStatusEndpoint(
 		var currentGolfer = await currentGolferService.GetCurrentGolferAsync(ct);
 		if (currentGolfer is not null && currentGolfer.Id == req.Id && !req.IsSystemAdmin)
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Conflict",
 				detail: "You cannot remove your own System Admin role.",
 				statusCode: StatusCodes.Status409Conflict));
@@ -56,19 +56,19 @@ public class SetGolferAdminStatusEndpoint(
 
 			if (updated is null)
 			{
-				await SendNotFoundAsync(ct);
+				await Send.NotFoundAsync(ct);
 				return;
 			}
 
 			logger.LogInformation("Admin {AdminId} set IsSystemAdmin={IsAdmin} for golfer {TargetGolferId}.",
 				currentGolfer?.Id, req.IsSystemAdmin, req.Id);
 
-			await SendOkAsync(updated, ct);
+			await Send.OkAsync(updated, ct);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error updating admin status for golfer {GolferId}.", req.Id);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while updating admin status.",
 				statusCode: StatusCodes.Status500InternalServerError));

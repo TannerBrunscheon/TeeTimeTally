@@ -63,17 +63,17 @@ public class GetGolferByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetGolfe
 				title: "Database Error",
 				detail: "An error occurred while fetching the golfer's data.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
 		if (golfer == null)
 		{
 			// No active golfer found with this ID
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
-		await SendOkAsync(golfer, ct);
+		await Send.OkAsync(golfer, ct);
 	}
 }

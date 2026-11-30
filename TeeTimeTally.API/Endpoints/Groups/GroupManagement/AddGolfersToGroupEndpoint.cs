@@ -85,7 +85,7 @@ public class AddGolfersToGroupEndpoint(
 
 		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to add members to this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to add members to this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -128,7 +128,7 @@ public class AddGolfersToGroupEndpoint(
 				await transaction.RollbackAsync(ct);
 				logger.LogError(ex, "Error during transaction while adding golfers to group {GroupId}.", req.GroupId);
 				var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while adding golfers to the group.", statusCode: StatusCodes.Status500InternalServerError);
-				await SendResultAsync(errorProblem);
+				await Send.ResultAsync(errorProblem);
 				return;
 			}
 		}
@@ -152,6 +152,6 @@ public class AddGolfersToGroupEndpoint(
 		);
 
 
-		await SendOkAsync(finalResponse, ct);
+		await Send.OkAsync(finalResponse, ct);
 	}
 }

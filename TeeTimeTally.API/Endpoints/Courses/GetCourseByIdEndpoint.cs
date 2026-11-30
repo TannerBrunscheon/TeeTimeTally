@@ -53,16 +53,16 @@ public class GetCourseByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetCours
 				detail: "An error occurred while fetching the course data.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
 		if (course == null)
 		{
-			await SendNotFoundAsync(ct); // FastEndpoints method for 404
+			await Send.NotFoundAsync(ct); // FastEndpoints method for 404
 			return;
 		}
 
-		await SendOkAsync(course, ct); // FastEndpoints method for 200 OK with response
+		await Send.OkAsync(course, ct); // FastEndpoints method for 200 OK with response
 	}
 }
