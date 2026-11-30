@@ -30,7 +30,7 @@ public class CreateGroupEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
 				detail: "User profile not found or inactive.",
 				statusCode: StatusCodes.Status403Forbidden));
@@ -84,7 +84,7 @@ public class CreateGroupEndpoint(
 						errorsDict["OptionalInitialFinancials"] = validationResult.Errors.ToArray();
 					}
 
-					await SendResultAsync(TypedResults.ValidationProblem(
+					await Send.ResultAsync(TypedResults.ValidationProblem(
 						title: "Financial Configuration Validation Failed",
 						errors: errorsDict,
 						detail: "The provided initial financial configuration is invalid."));
@@ -117,14 +117,14 @@ public class CreateGroupEndpoint(
 			var createdGroup = await GroupQueries.FetchByIdAsync(connection, newGroupId, ct);
 			if (createdGroup is null)
 			{
-				await SendResultAsync(TypedResults.Problem(
+				await Send.ResultAsync(TypedResults.Problem(
 					title: "Fetch Error",
 					detail: "Could not retrieve the newly created group.",
 					statusCode: StatusCodes.Status500InternalServerError));
 				return;
 			}
 
-			await SendCreatedAtAsync<GetGroupByIdEndpoint>(
+			await Send.CreatedAtAsync<GetGroupByIdEndpoint>(
 				routeValues: new { createdGroup.Id },
 				responseBody: createdGroup,
 				cancellation: ct);
@@ -133,7 +133,7 @@ public class CreateGroupEndpoint(
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Database error during group creation transaction. SQLState: {SqlState}", ex.SqlState);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: ex.SqlState == "23505" ? "Conflict" : "Database Error",
 				detail: ex.SqlState == "23505"
 					? $"A group with the name '{req.Name}' already exists or another unique constraint was violated."
@@ -144,7 +144,7 @@ public class CreateGroupEndpoint(
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Unexpected error during group creation transaction.");
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Internal Server Error",
 				detail: "An unexpected error occurred.",
 				statusCode: StatusCodes.Status500InternalServerError));

@@ -30,7 +30,7 @@ public class GetAllOpenRoundsEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendOkAsync(Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
+			await Send.OkAsync(Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
 			return;
 		}
 
@@ -106,10 +106,10 @@ public class GetAllOpenRoundsEndpoint(
 				title: "Database Error",
 				detail: "An error occurred while fetching open rounds data.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
-		await SendOkAsync(openRounds ?? Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
+		await Send.OkAsync(openRounds ?? Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
 	}
 }

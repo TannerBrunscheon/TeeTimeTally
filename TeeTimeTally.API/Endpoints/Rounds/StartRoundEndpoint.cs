@@ -77,7 +77,7 @@ public class StartRoundEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to start rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to start rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -92,12 +92,12 @@ public class StartRoundEndpoint(
 		// Validator should make group existence less of an issue here, but a direct check after auth is still good.
 		if (groupData == null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Not Found", detail: "Group not found or is inactive.", statusCode: StatusCodes.Status404NotFound));
+			await Send.ResultAsync(TypedResults.Problem(title: "Not Found", detail: "Group not found or is inactive.", statusCode: StatusCodes.Status404NotFound));
 			return;
 		}
 		if (groupData.ActiveFinancialConfigurationId == Guid.Empty)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Bad Request", detail: "The selected group does not have an active financial configuration set up.", statusCode: StatusCodes.Status400BadRequest));
+			await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: "The selected group does not have an active financial configuration set up.", statusCode: StatusCodes.Status400BadRequest));
 			return;
 		}
 
@@ -108,7 +108,7 @@ public class StartRoundEndpoint(
 
 		if (financialConfig == null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Configuration Error", detail: "Active financial configuration for the group is missing, not validated, or inactive.", statusCode: StatusCodes.Status500InternalServerError));
+			await Send.ResultAsync(TypedResults.Problem(title: "Configuration Error", detail: "Active financial configuration for the group is missing, not validated, or inactive.", statusCode: StatusCodes.Status500InternalServerError));
 			return;
 		}
 
@@ -126,7 +126,7 @@ public class StartRoundEndpoint(
 
 		if (!skinEvalSuccess || !cthEvalSuccess)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Configuration Error", detail: "Failed to evaluate financial formulas for the round.", statusCode: StatusCodes.Status500InternalServerError));
+			await Send.ResultAsync(TypedResults.Problem(title: "Configuration Error", detail: "Failed to evaluate financial formulas for the round.", statusCode: StatusCodes.Status500InternalServerError));
 			return;
 		}
 
@@ -196,7 +196,7 @@ public class StartRoundEndpoint(
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Error during database transaction for starting round in group {GroupId}.", req.GroupId);
 			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while saving round details.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -216,7 +216,7 @@ public class StartRoundEndpoint(
 			CreatedAt: DateTime.UtcNow // Ideally from DB RETURNING if round.created_at is returned
 		);
 
-		await SendAsync(response, StatusCodes.Status201Created, ct);
+		await Send.ResponseAsync(response, StatusCodes.Status201Created, ct);
 	}
 }
 

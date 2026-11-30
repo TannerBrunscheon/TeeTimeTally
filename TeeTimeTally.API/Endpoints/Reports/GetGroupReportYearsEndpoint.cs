@@ -17,11 +17,11 @@ public class GetGroupReportYearsEndpoint(
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null || !currentGolfer.CanViewGroup(groupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "You do not have access to reports for this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "You do not have access to reports for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
 		var years = await reportService.GetGroupReportYearsAsync(groupId, ct);
-		await SendOkAsync(years, ct);
+		await Send.OkAsync(years, ct);
 	}
 }

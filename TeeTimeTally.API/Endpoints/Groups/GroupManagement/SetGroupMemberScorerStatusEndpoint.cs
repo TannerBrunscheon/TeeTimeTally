@@ -95,7 +95,7 @@ public class SetGroupMemberScorerStatusEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to manage scorer status for this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to manage scorer status for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -134,7 +134,7 @@ public class SetGroupMemberScorerStatusEndpoint(
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Error updating scorer status for member {MemberGolferId} in group {GroupId}.", req.MemberGolferId, req.GroupId);
 			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while updating scorer status.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -144,7 +144,7 @@ public class SetGroupMemberScorerStatusEndpoint(
 			// If reached, it means the record was deleted between validation and update, or validator logic issue.
 			logger.LogWarning("No group member record found for Golfer {MemberGolferId} in Group {GroupId} during update, though validator passed.", req.MemberGolferId, req.GroupId);
 			var notFoundProblem = TypedResults.Problem(title: "Not Found", detail: "Group member not found for update. The member might have been removed.", statusCode: StatusCodes.Status404NotFound);
-			await SendResultAsync(notFoundProblem);
+			await Send.ResultAsync(notFoundProblem);
 			return;
 		}
 
@@ -167,12 +167,12 @@ public class SetGroupMemberScorerStatusEndpoint(
 		{
 			logger.LogError("Failed to retrieve updated member details for Golfer {MemberGolferId} in Group {GroupId} after update.", req.MemberGolferId, req.GroupId);
 			var fetchErrorProblem = TypedResults.Problem(title: "Server Error", detail: "Successfully updated scorer status but failed to retrieve confirmation details.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(fetchErrorProblem);
+			await Send.ResultAsync(fetchErrorProblem);
 			return;
 		}
 
 		logger.LogInformation("Scorer status for member {MemberGolferId} in group {GroupId} updated to {IsScorer} by user {Auth0UserId}.",
 			req.MemberGolferId, req.GroupId, req.IsScorer, auth0UserId);
-		await SendOkAsync(updatedMemberResponse, ct);
+		await Send.OkAsync(updatedMemberResponse, ct);
 	}
 }

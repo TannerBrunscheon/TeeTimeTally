@@ -93,12 +93,12 @@ public class ListAdminGolfersEndpoint(NpgsqlDataSource dataSource, ILogger<ListA
 		{
 			await using var connection = await dataSource.OpenConnectionAsync(ct);
 			var golfers = await connection.QueryAsync<AdminGolferItemResponse>(sql.ToString(), parameters);
-			await SendOkAsync(golfers, ct);
+			await Send.OkAsync(golfers, ct);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error listing golfers for Admin dashboard.");
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while loading golfers.",
 				statusCode: StatusCodes.Status500InternalServerError));

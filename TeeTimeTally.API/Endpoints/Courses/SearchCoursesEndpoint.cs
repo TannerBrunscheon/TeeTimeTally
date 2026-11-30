@@ -110,10 +110,10 @@ public class SearchCoursesEndpoint(NpgsqlDataSource dataSource, ILogger<SearchCo
 				title: "Database Error",
 				detail: "An error occurred while searching for courses.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
-		await SendOkAsync(courses ?? Enumerable.Empty<SearchCoursesResponse>(), ct);
+		await Send.OkAsync(courses ?? Enumerable.Empty<SearchCoursesResponse>(), ct);
 	}
 }

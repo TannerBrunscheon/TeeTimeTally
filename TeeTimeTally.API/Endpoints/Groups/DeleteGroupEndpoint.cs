@@ -49,7 +49,7 @@ public class DeleteGroupEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteGrou
 				detail: "An unexpected error occurred while attempting to delete the group.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -58,11 +58,11 @@ public class DeleteGroupEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteGrou
 			// This means no *active* group with the given ID was found.
 			// It could be that the group doesn't exist, or it was already soft-deleted.
 			// Returning 404 is appropriate.
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
 		// Successful soft delete
-		await SendNoContentAsync(ct); // 204 No Content
+		await Send.NoContentAsync(ct); // 204 No Content
 	}
 }

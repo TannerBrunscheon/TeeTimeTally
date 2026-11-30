@@ -122,7 +122,7 @@ public class CompleteRoundEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -138,20 +138,20 @@ public class CompleteRoundEndpoint(
 
 		if (roundDetails == null)
 		{
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
 		if (roundDetails.Status != "Completed")
 		{
 			logger.LogWarning("Attempt to finalize round {RoundId} which is not in 'Completed' status. Current status: {Status}", req.RoundId, roundDetails.Status);
-			await SendResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Round must be in 'Completed' status to be finalized. Current status: {roundDetails.Status}.", statusCode: StatusCodes.Status409Conflict));
+			await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Round must be in 'Completed' status to be finalized. Current status: {roundDetails.Status}.", statusCode: StatusCodes.Status409Conflict));
 			return;
 		}
 
 		if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -187,13 +187,13 @@ public class CompleteRoundEndpoint(
 			var overrideTeamId = req.OverallWinnerTeamIdOverride.Value;
 			if (!teamsInRound.ContainsKey(overrideTeamId))
 			{
-				await SendResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Provided OverallWinnerTeamIdOverride '{overrideTeamId}' is not a valid team in this round.", statusCode: StatusCodes.Status400BadRequest));
+				await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Provided OverallWinnerTeamIdOverride '{overrideTeamId}' is not a valid team in this round.", statusCode: StatusCodes.Status400BadRequest));
 				return;
 			}
 			var lowestScore = teamTotalScores.FirstOrDefault()?.TotalScore;
 			if (lowestScore == null || !teamTotalScores.Any(t => t.TeamId == overrideTeamId && t.TotalScore == lowestScore))
 			{
-				await SendResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Override winner did not have the lowest score.", statusCode: StatusCodes.Status400BadRequest));
+				await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Override winner did not have the lowest score.", statusCode: StatusCodes.Status400BadRequest));
 				return;
 			}
 			actualOverallWinnerTeamIds.Add(overrideTeamId);
@@ -213,7 +213,7 @@ public class CompleteRoundEndpoint(
 					Status = StatusCodes.Status409Conflict,
 					Extensions = { { "tiedTeams", tiedTeamInfos } }
 				};
-				await SendResultAsync(TypedResults.Problem(problemDetails));
+				await Send.ResultAsync(TypedResults.Problem(problemDetails));
 				return;
 			}
 			actualOverallWinnerTeamIds.Add(tiedTeams.First().TeamId);
@@ -323,14 +323,14 @@ public class CompleteRoundEndpoint(
 			string verificationMessage = $"Verification: Total Pot ({roundDetails.TotalPot:C2}). Distributed: Skins ({totalSkinsPaidOut:C2}) + CTH ({actualCthPaidOut:C2}) + Overall Winners ({totalOverallWinnerPayoutPaid:C2}) + Rollover ({finalSkinRolloverAmount:C2}) = {totalDistributed:C2}.";
 
 			var finalResponse = new CompleteRoundResponse(req.RoundId, "Finalized", roundDetails.TotalPot, skinPayoutsResponse, totalSkinsPaidOut, finalSkinRolloverAmount, cthPayoutResponse, overallWinnerPayoutsResponse, totalOverallWinnerPayoutPaid, playerPayouts, verificationMessage);
-			await SendOkAsync(finalResponse, ct);
+			await Send.OkAsync(finalResponse, ct);
 		}
 		catch (Exception ex)
 		{
 			await finalizationTransaction.RollbackAsync(ct);
 			logger.LogError(ex, "Error during finalization phase of completing round {RoundId}", req.RoundId);
 			var errorProblem = TypedResults.Problem(title: "Internal Server Error", detail: "An unexpected error occurred while finalizing the round and calculating payouts.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 		}
 	}
 }

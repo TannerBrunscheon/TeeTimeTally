@@ -63,7 +63,7 @@ public class CreateGolferEndpoint(
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null || !currentGolfer.IsAnyScorerOrAdmin)
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
 				detail: "Only System Admins or Group Scorers can create golfer profiles.",
 				statusCode: StatusCodes.Status403Forbidden));
@@ -128,7 +128,7 @@ public class CreateGolferEndpoint(
 				statusCode: StatusCodes.Status409Conflict,
 				extensions: new Dictionary<string, object?> { { "conflictingField", conflictingField } }
 			);
-			await SendResultAsync(conflictProblem);
+			await Send.ResultAsync(conflictProblem);
 			return;
 		}
 		catch (Exception ex)
@@ -138,7 +138,7 @@ public class CreateGolferEndpoint(
 				title: "Internal Server Error",
 				detail: "An unexpected error occurred while creating the golfer profile.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -146,7 +146,7 @@ public class CreateGolferEndpoint(
 		{
 			_logger.LogError("Golfer creation did not return a profile despite no DB exception. Request: {@Request}", req);
 			var creationErrorProblem = TypedResults.Problem(title: "Server Error", detail: "Failed to retrieve golfer profile after creation.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(creationErrorProblem);
+			await Send.ResultAsync(creationErrorProblem);
 			return;
 		}
 
@@ -155,7 +155,7 @@ public class CreateGolferEndpoint(
 		// Assuming a GetGolferByIdEndpoint exists to point to the location of the new resource.
 		// If its DTOs are co-located, we'd need its specific namespace.
 		// E.g., TeeTimeTally.API.Features.Golfers.Endpoints.GetGolferById.GetGolferByIdEndpoint
-		await SendCreatedAtAsync<GetGolferByIdEndpoint>( // Adjust namespace if GetGolferByIdEndpoint is different
+		await Send.CreatedAtAsync<GetGolferByIdEndpoint>( // Adjust namespace if GetGolferByIdEndpoint is different
 			routeValues: new { newGolferProfile.Id },
 			responseBody: newGolferProfile,
 			cancellation: ct);

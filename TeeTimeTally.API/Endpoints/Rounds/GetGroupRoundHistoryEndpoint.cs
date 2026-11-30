@@ -49,7 +49,7 @@ public class GetGroupRoundHistoryEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null || !currentUserInfo.CanViewGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -81,6 +81,6 @@ public class GetGroupRoundHistoryEndpoint(
 			Rounds = rounds.ToList()
 		};
 
-		await SendOkAsync(response, ct);
+		await Send.OkAsync(response, ct);
 	}
 }

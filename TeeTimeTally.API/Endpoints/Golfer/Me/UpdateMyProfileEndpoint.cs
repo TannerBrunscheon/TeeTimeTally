@@ -52,7 +52,7 @@ public class UpdateMyProfileEndpoint(
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -91,7 +91,7 @@ public class UpdateMyProfileEndpoint(
 				title: "Database Error",
 				detail: "An error occurred while updating your profile.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -100,11 +100,11 @@ public class UpdateMyProfileEndpoint(
 			// This means no active golfer profile was found for the authenticated user.
 			// This could happen if the EnsureGolferProfileEndpoint hasn't run or failed.
 			logger.LogWarning("No active golfer profile found to update for Auth0 User ID {Auth0UserId}.", auth0UserIdFromClaims);
-			await SendNotFoundAsync(ct); // Or Forbidden if the expectation is profile must exist
+			await Send.NotFoundAsync(ct); // Or Forbidden if the expectation is profile must exist
 			return;
 		}
 
 		logger.LogInformation("Golfer profile updated successfully for Auth0 User ID {Auth0UserId}. New FullName: {FullName}", auth0UserIdFromClaims, updatedProfile.FullName);
-		await SendOkAsync(updatedProfile, ct);
+		await Send.OkAsync(updatedProfile, ct);
 	}
 }
