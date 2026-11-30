@@ -25,7 +25,7 @@ watch(
     <nav class="navbar navbar-expand-lg navbar-dark navbar-augusta" aria-label="Main navigation">
       <div class="container">
         <RouterLink class="navbar-brand d-flex align-items-center gap-2" :to="{ name: 'home' }">
-          <i class="bi bi-flag-fill" style="color: var(--masters-gold);"></i>
+          <img src="/favicon.svg" alt="" width="28" height="28" class="flex-shrink-0" />
           <span>TeeTimeTally</span>
         </RouterLink>
         <button

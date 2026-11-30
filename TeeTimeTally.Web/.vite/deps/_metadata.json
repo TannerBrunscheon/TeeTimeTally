@@ -1,0 +1,46 @@
+{
+  "hash": "b5fd1284",
+  "configHash": "6c253c23",
+  "lockfileHash": "e5d00eef",
+  "browserHash": "bf09a3fe",
+  "optimized": {
+    "bootstrap/dist/js/bootstrap.bundle.min.js": {
+      "src": "../../node_modules/bootstrap/dist/js/bootstrap.bundle.min.js",
+      "file": "bootstrap_dist_js_bootstrap__bundle__min__js.js",
+      "fileHash": "7fdd906b",
+      "needsInterop": true
+    },
+    "vue": {
+      "src": "../../node_modules/vue/dist/vue.runtime.esm-bundler.js",
+      "file": "vue.js",
+      "fileHash": "2210be51",
+      "needsInterop": false
+    },
+    "pinia": {
+      "src": "../../node_modules/pinia/dist/pinia.mjs",
+      "file": "pinia.js",
+      "fileHash": "f037b5ce",
+      "needsInterop": false
+    },
+    "@auth0/auth0-vue": {
+      "src": "../../node_modules/@auth0/auth0-vue/dist/auth0-vue.production.esm.js",
+      "file": "@auth0_auth0-vue.js",
+      "fileHash": "6666482d",
+      "needsInterop": false
+    },
+    "vue-router": {
+      "src": "../../node_modules/vue-router/dist/vue-router.mjs",
+      "file": "vue-router.js",
+      "fileHash": "4d122a3a",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "chunk-RBGM2J2T": {
+      "file": "chunk-RBGM2J2T.js"
+    },
+    "chunk-BUSYA2B4": {
+      "file": "chunk-BUSYA2B4.js"
+    }
+  }
+}
