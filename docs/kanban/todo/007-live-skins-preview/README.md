@@ -8,7 +8,7 @@
 
 ## 1. Problem & Goal
 
-Today, skins are only calculated on the backend when a round is transitioned from `Completed` $\rightarrow$ `Finalized` in [CompleteRoundEndpoint.cs](../../TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs#L194-L270).
+Today, skins are only calculated on the backend when a round is transitioned from `Completed` $\rightarrow$ `Finalized` in [CompleteRoundEndpoint.cs](../../../../TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs#L194-L270).
 * While a round is **`InProgress`** or **`Completed`**, the scorecard already has `round.scores` and `round.financials.perRoundCalculatedSkinValuePerHole`, yet it gives zero visual feedback on:
   * Which holes have been won outright (and by which team).
   * Which holes tied and pushed skins into a carryover pot.
@@ -21,7 +21,7 @@ By running the exact same 18-hole carry-over calculation client-side against `lo
 
 ## 2. Skins Rules Reference (Matching `CompleteRoundEndpoint.cs`)
 
-From [CompleteRoundEndpoint.cs](../../TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs#L194-L270):
+From [CompleteRoundEndpoint.cs](../../../../TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs#L194-L270):
 1. Each hole `1..18` adds `skinValuePerHole` (`round.financials.perRoundCalculatedSkinValuePerHole`) to `currentSkinPot`.
 2. A hole is **evaluated** only when **every team in the round** has a score (`> 0`) entered for that hole.
 3. On an evaluated hole:
