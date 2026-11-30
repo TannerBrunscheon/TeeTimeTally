@@ -1,3 +1,3 @@
-FROM flyway/flyway:11-alpine
+FROM flyway/flyway:13-alpine
 
 COPY TeeTimeTally.Database/migrations /flyway/sql/
