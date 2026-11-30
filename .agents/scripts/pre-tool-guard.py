@@ -21,11 +21,15 @@ def main() -> int:
 
     blocked_patterns = [
         (
-            r"git\s+push\b.*(--force|-f)\b.*\b(main|master|develop)\b",
+            r"\bgit\s+push\b(?=.*\s(?:--force\b|-[a-zA-Z]*f[a-zA-Z]*\b))",
+            "Blocked force-push via agent hook.",
+        ),
+        (
+            r"\bgit\s+push\b(?=.*\s--force-with-lease\b)(?=.*\b(main|master|develop)\b)",
             "Blocked force-push to protected branch (main/master/develop).",
         ),
         (
-            r"railway\b(?=.*(--environment|-e)\s+prod\b)(?=.*\b(delete|down|psql|set)\b)",
+            r"\brailway\b(?=.*(?:--environment(?:=|\s+)|-e(?:=|\s+))prod\b)(?=.*\b(delete|down|psql|set|up|redeploy|restart|run|connect|ssh)\b)",
             "Blocked mutating Railway prod command via agent hook.",
         ),
     ]

@@ -14,7 +14,7 @@ TeeTimeTally is a golf scramble & skins tracking web application built on a 2-se
 | :--- | :--- |
 | Architecture & modernization history | [docs/modernization-plan.md](docs/modernization-plan.md) |
 | Deployment runbook & Railway `test`/`prod` setup | [docs/deployment-plan.md](docs/deployment-plan.md) |
-| Upcoming feature proposals (`01`–`06`) | [docs/proposals/README.md](docs/proposals/README.md) |
+| Upcoming feature proposals (`01`–`05`) | [docs/proposals/README.md](docs/proposals/README.md) |
 | Database migrations & local repeatable seed | [TeeTimeTally.Database/README.md](TeeTimeTally.Database/README.md) |
 | Backend `.NET 10` rules | [TeeTimeTally.API/AGENTS.md](TeeTimeTally.API/AGENTS.md) |
 | Frontend `Vue 3` rules | [TeeTimeTally.Web/AGENTS.md](TeeTimeTally.Web/AGENTS.md) |
