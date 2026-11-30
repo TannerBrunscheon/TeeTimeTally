@@ -34,7 +34,7 @@ public class GetAllGroupsEndpoint(
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null)
 		{
-			await SendOkAsync([], ct);
+			await Send.OkAsync([], ct);
 			return;
 		}
 
@@ -46,12 +46,12 @@ public class GetAllGroupsEndpoint(
 			await using var connection = await dataSource.OpenConnectionAsync(ct);
 			var rows = await connection.QueryAsync<GroupFlatRow>(
 				new CommandDefinition(sql, parameters, cancellationToken: ct));
-			await SendOkAsync(rows.Select(r => r.ToResponse()).ToList(), ct);
+			await Send.OkAsync(rows.Select(r => r.ToResponse()).ToList(), ct);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error fetching groups. Admin query: {IsAdmin}", currentGolfer.IsSystemAdmin);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while fetching groups data.",
 				statusCode: StatusCodes.Status500InternalServerError));

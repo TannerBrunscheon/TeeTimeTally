@@ -20,7 +20,7 @@ public class CreateCourseEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null || !currentUserInfo.IsSystemAdmin)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "Only System Admins can create courses.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "Only System Admins can create courses.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -57,7 +57,7 @@ public class CreateCourseEndpoint(
 					statusCode: StatusCodes.Status409Conflict,
 					extensions: new Dictionary<string, object?> { { "conflictingField", nameof(req.Name) } }
 				);
-				await SendResultAsync(conflictProblem);
+				await Send.ResultAsync(conflictProblem);
 				return; // Explicit return after SendResultAsync
 			}
 
@@ -66,7 +66,7 @@ public class CreateCourseEndpoint(
 				detail: "An unexpected database error occurred while creating the course.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(dbErrorProblem);
+			await Send.ResultAsync(dbErrorProblem);
 			return; // Explicit return
 		}
 		catch (Exception ex)
@@ -77,7 +77,7 @@ public class CreateCourseEndpoint(
 				detail: "An unexpected error occurred.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(generalErrorProblem);
+			await Send.ResultAsync(generalErrorProblem);
 			return; // Explicit return
 		}
 
@@ -89,12 +89,12 @@ public class CreateCourseEndpoint(
 				detail: "Failed to create the course or retrieve creation details.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(creationErrorProblem);
+			await Send.ResultAsync(creationErrorProblem);
 			return; // Explicit return
 		}
 
 		// Send 201 Created for success
-		await SendCreatedAtAsync<GetCourseByIdEndpoint>(
+		await Send.CreatedAtAsync<GetCourseByIdEndpoint>(
 			routeValues: new { createdCourseResponse.Id },
 			responseBody: createdCourseResponse,
 			cancellation: ct);

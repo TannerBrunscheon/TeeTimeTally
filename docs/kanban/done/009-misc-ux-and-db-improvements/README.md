@@ -1,6 +1,6 @@
 # Proposal 04 — Miscellaneous Quick-Win UX & Database Improvements
 
-> **Status:** Proposed  
+> **Status:** Done (`main` / Prod)  
 > **Scope:** `TeeTimeTally.Web` (`App.vue`, `CreateRoundView.vue`, `GroupDetailView.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`), `TeeTimeTally.Database` (Foreign Key B-Tree Indexes)  
 > **Goal:** Eliminate repetitive clicks when starting a round, paginate long Group Members and Round History lists on the Group Detail page, unify the navbar brand icon with the golf-ball favicon, and add standard foreign-key indexes to keep Postgres queries fast as season history grows.
 
@@ -9,7 +9,7 @@
 ## 1. "Start Round for This Group" Shortcut (`?groupId=<id>`)
 
 ### Current Friction
-When a scorer is looking at a group page ([GroupDetailView.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetailView.vue)) and clicks **Start New Round**, the app navigates to `/rounds/new` ([CreateRoundView.vue](../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue)) with an empty group dropdown—forcing them to re-select the group they were just viewing. Even worse, if a scorer only scores for **one** group, they still have to open the dropdown and pick that single group every time.
+When a scorer is looking at a group page ([GroupDetailView.vue](../../../../TeeTimeTally.Web/src/views/Groups/GroupDetailView.vue)) and clicks **Start New Round**, the app navigates to `/rounds/new` ([CreateRoundView.vue](../../../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue)) with an empty group dropdown—forcing them to re-select the group they were just viewing. Even worse, if a scorer only scores for **one** group, they still have to open the dropdown and pick that single group every time.
 
 ### Proposed Fix
 1. **Pass `query: { groupId: group.id }` from `GroupDetailView.vue`:**
@@ -32,7 +32,7 @@ When a scorer is looking at a group page ([GroupDetailView.vue](../../TeeTimeTal
 ## 2. Player Selection Ergonomics ("Select All" / "Clear All")
 
 ### Current Friction
-In Step 3 of [CreateRoundView.vue](../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue#L253-L282), a group with 14 regulars has to tick 12–14 checkboxes individually every week.
+In Step 3 of [CreateRoundView.vue](../../../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue#L253-L282), a group with 14 regulars has to tick 12–14 checkboxes individually every week.
 
 ### Proposed Fix
 Add **Select All** and **Clear** buttons right in the Step 3 sub-header (or card header) alongside the existing **Add Members** button:
@@ -76,7 +76,7 @@ function clearSelectedMembers() {
 ## 3. One-Tap "Randomize Teams" (Auto-Prepare + Shuffle)
 
 ### Current Friction
-In Step 4 of [CreateRoundView.vue](../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue#L284-L317), the **Randomize Teams** button is hidden (`v-if="teams.length > 0"`) until the scorer first clicks **Prepare Team Slots**. In 95% of rounds, the scorer just wants random pairings and has to click **Prepare Team Slots** $\rightarrow$ **Randomize Teams** as a two-step ceremony.
+In Step 4 of [CreateRoundView.vue](../../../../TeeTimeTally.Web/src/views/Rounds/CreateRoundView.vue#L284-L317), the **Randomize Teams** button is hidden (`v-if="teams.length > 0"`) until the scorer first clicks **Prepare Team Slots**. In 95% of rounds, the scorer just wants random pairings and has to click **Prepare Team Slots** $\rightarrow$ **Randomize Teams** as a two-step ceremony.
 
 ### Proposed Fix
 1. Always show **Randomize Teams** alongside **Prepare Manual Slots** (enabled whenever `selectedGolferIds.length >= 6`).
@@ -112,9 +112,9 @@ function randomizeTeams() {
 ## 4. Paginating Group Members & Round History Cards
 
 ### Current Friction
-On [GroupDetailView.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetailView.vue):
-* **[GroupMembersCard.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupMembersCard.vue)** renders all `props.groupMembers` in a single unpaginated list. For a group with 20–30 golfers, this pushes **Year-End Reports** and **Round History** way below the fold.
-* **[GroupRoundHistoryCard.vue](../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupRoundHistoryCard.vue)** renders every round ever played by the group in one table. After a season or two (30–80+ rounds), the table becomes very tall.
+On [GroupDetailView.vue](../../../../TeeTimeTally.Web/src/views/Groups/GroupDetailView.vue):
+* **[GroupMembersCard.vue](../../../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupMembersCard.vue)** renders all `props.groupMembers` in a single unpaginated list. For a group with 20–30 golfers, this pushes **Year-End Reports** and **Round History** way below the fold.
+* **[GroupRoundHistoryCard.vue](../../../../TeeTimeTally.Web/src/views/Groups/GroupDetail/GroupRoundHistoryCard.vue)** renders every round ever played by the group in one table. After a season or two (30–80+ rounds), the table becomes very tall.
 
 ### Proposed Fix
 Add lightweight pagination (`pageSize = 10` by default) to both `GroupMembersCard.vue` and `GroupRoundHistoryCard.vue` via a reusable `usePagination<T>(items, pageSize = 10)` composable (or small `<PaginationFooter>` component):
@@ -152,7 +152,7 @@ export function usePagination<T>(items: Ref<T[]> | ComputedRef<T[]>, pageSize = 
 ## 5. Use the Golf-Ball Favicon as the Navbar Brand Icon
 
 ### Current Friction
-In [App.vue](../../TeeTimeTally.Web/src/App.vue#L27-L30), the navbar brand still renders a generic Bootstrap flag icon (`<i class="bi bi-flag-fill">`), while the browser tab uses our custom Augusta green & Masters gold golf-ball SVG ([favicon.svg](../../TeeTimeTally.Web/public/favicon.svg)).
+In [App.vue](../../../../TeeTimeTally.Web/src/App.vue#L27-L30), the navbar brand still renders a generic Bootstrap flag icon (`<i class="bi bi-flag-fill">`), while the browser tab uses our custom Augusta green & Masters gold golf-ball SVG ([favicon.svg](../../../../TeeTimeTally.Web/public/favicon.svg)).
 
 ### Proposed Fix
 Replace the `<i class="bi bi-flag-fill">` in `App.vue` with `<img src="/favicon.svg" ...>` so the brand mark in the navbar matches the browser tab favicon:
@@ -169,7 +169,7 @@ Replace the `<i class="bi bi-flag-fill">` in `App.vue` with `<img src="/favicon.
 ## 6. Database Foreign-Key Indexes (Flyway Migration)
 
 ### Current Gap
-PostgreSQL automatically creates B-tree indexes on `PRIMARY KEY` and `UNIQUE` constraints, but **does not** automatically index foreign-key columns. In [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql):
+PostgreSQL automatically creates B-tree indexes on `PRIMARY KEY` and `UNIQUE` constraints, but **does not** automatically index foreign-key columns. In [V1__init.sql](../../../../TeeTimeTally.Database/migrations/V1__init.sql):
 * `rounds` has no index on `(group_id, status, round_date DESC)`.
 * `round_teams` has no index on `(round_id)`.
 * `round_participants` has no index on `(round_id)` or `(golfer_id)`.

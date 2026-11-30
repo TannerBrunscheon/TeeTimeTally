@@ -90,7 +90,7 @@ public class GetRoundByIdEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -125,7 +125,7 @@ public class GetRoundByIdEndpoint(
 
 		if (roundBaseInfo == null)
 		{
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
@@ -140,7 +140,7 @@ public class GetRoundByIdEndpoint(
 		if (!isAuthorized)
 		{
 			logger.LogWarning("User {Auth0UserId} (GolferId {GolferId}) is not authorized to view round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view this round.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view this round.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -252,6 +252,6 @@ public class GetRoundByIdEndpoint(
 			PayoutVerificationMessage: payoutVerificationMessage
 		);
 
-		await SendOkAsync(response, ct);
+		await Send.OkAsync(response, ct);
 	}
 }

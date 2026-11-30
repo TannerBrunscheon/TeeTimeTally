@@ -46,18 +46,18 @@ public class RestoreGolferEndpoint(
 
 			if (restored is null)
 			{
-				await SendNotFoundAsync(ct);
+				await Send.NotFoundAsync(ct);
 				return;
 			}
 
 			var admin = await currentGolferService.GetCurrentGolferAsync(ct);
 			logger.LogInformation("Admin {AdminId} restored golfer {GolferId}.", admin?.Id, req.Id);
-			await SendOkAsync(restored, ct);
+			await Send.OkAsync(restored, ct);
 		}
 		catch (PostgresException ex) when (ex.SqlState == "23505")
 		{
 			logger.LogWarning(ex, "Unique constraint conflict while restoring golfer {GolferId}.", req.Id);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Conflict",
 				detail: "Cannot restore this golfer because another active account already uses the same email or Auth0 ID.",
 				statusCode: StatusCodes.Status409Conflict));
@@ -65,7 +65,7 @@ public class RestoreGolferEndpoint(
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error restoring golfer {GolferId}.", req.Id);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while restoring the golfer.",
 				statusCode: StatusCodes.Status500InternalServerError));

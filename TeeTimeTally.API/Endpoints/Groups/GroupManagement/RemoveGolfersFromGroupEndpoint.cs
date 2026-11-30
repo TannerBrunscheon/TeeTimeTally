@@ -71,7 +71,7 @@ public class RemoveGolfersFromGroupEndpoint(
 
 		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to remove members from this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to remove members from this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -104,7 +104,7 @@ public class RemoveGolfersFromGroupEndpoint(
 				await transaction.RollbackAsync(ct);
 				logger.LogError(ex, "Error during transaction while removing golfers from group {GroupId}.", req.GroupId);
 				var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while removing golfers from the group.", statusCode: StatusCodes.Status500InternalServerError);
-				await SendResultAsync(errorProblem);
+				await Send.ResultAsync(errorProblem);
 				return;
 			}
 		}
@@ -122,6 +122,6 @@ public class RemoveGolfersFromGroupEndpoint(
 			SuccessfullyRemovedCount: successfullyRemovedCount
 		);
 
-		await SendOkAsync(response, ct); // 200 OK with summary, or could be 204 if no body.
+		await Send.OkAsync(response, ct); // 200 OK with summary, or could be 204 if no body.
 	}
 }

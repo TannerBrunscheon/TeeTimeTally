@@ -21,7 +21,7 @@ public class GetGroupByIdEndpoint(
 		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentGolfer is null || !currentGolfer.CanViewGroup(req.Id))
 		{
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
 				detail: "You do not have access to this group.",
 				statusCode: StatusCodes.Status403Forbidden));
@@ -34,16 +34,16 @@ public class GetGroupByIdEndpoint(
 			var group = await GroupQueries.FetchByIdAsync(connection, req.Id, ct);
 			if (group is null)
 			{
-				await SendNotFoundAsync(ct);
+				await Send.NotFoundAsync(ct);
 				return;
 			}
 
-			await SendOkAsync(group, ct);
+			await Send.OkAsync(group, ct);
 		}
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Error fetching group with ID {GroupId}.", req.Id);
-			await SendResultAsync(TypedResults.Problem(
+			await Send.ResultAsync(TypedResults.Problem(
 				title: "Database Error",
 				detail: "An error occurred while fetching group data.",
 				statusCode: StatusCodes.Status500InternalServerError));

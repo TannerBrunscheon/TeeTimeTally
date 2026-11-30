@@ -8,7 +8,7 @@
 
 ## 1. Current Limitations
 
-Today, the `courses` table in [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql#L51-L60) only stores `name` and `cth_hole_number`, and the API only supports `POST /api/courses`, `GET /api/courses`, `GET /api/courses/{id}`, and `DELETE /api/courses/{id}`:
+Today, the `courses` table in [V1__init.sql](../../../../TeeTimeTally.Database/migrations/V1__init.sql#L51-L60) only stores `name` and `cth_hole_number`, and the API only supports `POST /api/courses`, `GET /api/courses`, `GET /api/courses/{id}`, and `DELETE /api/courses/{id}`:
 
 1. **No Course Editing:** There is no `PUT /api/courses/{id}` endpoint. If an admin wants to fix a typo in a course name, change the CTH contest hole, or update par values on an existing course, they cannot edit it without deleting and recreating the course (which is blocked once rounds reference it).
 2. **No Overall or Per-Hole Par:**
@@ -16,7 +16,7 @@ Today, the `courses` table in [V1__init.sql](../../TeeTimeTally.Database/migrati
    * You cannot compute a team's live **`+/-` relative to par mid-round** (e.g., `-4 Thru 11`) without knowing the par of the specific holes completed so far.
    * In Hole-by-Hole scoring (Proposal 01), the score stepper has to guess `4` on every hole instead of initializing to `3` on a Par 3 and `5` on a Par 5.
    * Year-End Report `AvgVsParPerRound` shows raw strokes (`68.50`) instead of `68.50 (-3.50)`.
-3. **Empty Course Overview Page:** [CourseOverviewView.vue](../../TeeTimeTally.Web/src/views/Courses/CourseOverviewView.vue) only displays the course name, CTH hole number, and created date—with no course scorecard, no course record, and no round history at that course.
+3. **Empty Course Overview Page:** [CourseOverviewView.vue](../../../../TeeTimeTally.Web/src/views/Courses/CourseOverviewView.vue) only displays the course name, CTH hole number, and created date—with no course scorecard, no course record, and no round history at that course.
 
 ---
 

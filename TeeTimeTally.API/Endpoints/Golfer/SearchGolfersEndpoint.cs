@@ -108,10 +108,10 @@ public class SearchGolfersEndpoint(NpgsqlDataSource dataSource, ILogger<SearchGo
 				title: "Database Error",
 				detail: "An error occurred while searching for golfers.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
-		await SendOkAsync(golfers ?? Enumerable.Empty<SearchGolfersResponse>(), ct);
+		await Send.OkAsync(golfers ?? Enumerable.Empty<SearchGolfersResponse>(), ct);
 	}
 }

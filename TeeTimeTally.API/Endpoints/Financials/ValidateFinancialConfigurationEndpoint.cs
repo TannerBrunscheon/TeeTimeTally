@@ -22,6 +22,6 @@ public class ValidateFinancialConfigurationEndpoint(ILogger<ValidateFinancialCon
 			req.CthPayoutFormula,
 			logger);
 
-		await SendOkAsync(result, ct);
+		await Send.OkAsync(result, ct);
 	}
 }

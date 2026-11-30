@@ -44,7 +44,7 @@ public class DeleteCourseEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteCou
 				detail: "An unexpected error occurred while attempting to delete the course.",
 				statusCode: StatusCodes.Status500InternalServerError
 			);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -53,11 +53,11 @@ public class DeleteCourseEndpoint(NpgsqlDataSource dataSource, ILogger<DeleteCou
 			// This means no *active* course with the given ID was found to be soft-deleted.
 			// It could be that the course doesn't exist, or it was already soft-deleted.
 			// Consistently returning 404 is appropriate here.
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 
 		// Successful soft delete
-		await SendNoContentAsync(ct); // 204 No Content
+		await Send.NoContentAsync(ct); // 204 No Content
 	}
 }

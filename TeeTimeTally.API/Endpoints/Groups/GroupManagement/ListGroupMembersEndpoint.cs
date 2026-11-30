@@ -40,7 +40,7 @@ public class ListGroupMembersEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null || !currentUserInfo.CanViewGroup(req.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view members of this group.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view members of this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -56,7 +56,7 @@ public class ListGroupMembersEndpoint(
 		{
 			_logger.LogWarning("Attempt to list members for non-existent or inactive group {GroupId}.", req.GroupId);
 			var notFoundProblem = TypedResults.Problem(title: "Not Found", detail: "Target group not found or is inactive.", statusCode: StatusCodes.Status404NotFound);
-			await SendResultAsync(notFoundProblem);
+			await Send.ResultAsync(notFoundProblem);
 			return;
 		}
 
@@ -87,10 +87,10 @@ public class ListGroupMembersEndpoint(
 				title: "Database Error",
 				detail: "An error occurred while fetching group members.",
 				statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
-		await SendOkAsync(members ?? Enumerable.Empty<ListGroupMembersResponse>(), ct);
+		await Send.OkAsync(members ?? Enumerable.Empty<ListGroupMembersResponse>(), ct);
 	}
 }

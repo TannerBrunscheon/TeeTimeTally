@@ -1,0 +1,41 @@
+# TeeTimeTally Kanban Board
+
+All project plans, proposals, active work, and shipped milestones live under `docs/kanban/` as numbered card folders (`<NNN>-<slug>/`).
+
+## Structure
+- **`todo/`** — Proposed work not yet started on `develop`
+- **`in-progress/`** — Work merged/targeted to `develop` (Dev) that has not yet been promoted to `main` (Prod)
+- **`done/`** — Completed work promoted to `main` (Prod)
+
+Each card is a numbered folder containing a `README.md` plus any supporting files (e.g., `modernization-plan.md`, `deployment-plan.md`, SQL notes, screenshots).
+
+## Card Movement Rules (Required on Every PR)
+Every Pull Request **must** include a card movement in `docs/kanban/`:
+1. **PR $\rightarrow$ `develop` (Dev):** Move the card from `docs/kanban/todo/` to `docs/kanban/in-progress/` (or create a new numbered card directly in `docs/kanban/in-progress/` if no `todo/` card existed).
+2. **PR $\rightarrow$ `main` (Prod):** Move the released card(s) from `docs/kanban/in-progress/` to `docs/kanban/done/`.
+
+---
+
+## Current Board
+
+### Done (`main` / Prod)
+| # | Card | Summary |
+| :--- | :--- | :--- |
+| `001` | [Platform Modernization & Deployment](done/001-platform-modernization-and-deployment/README.md) | .NET 10, Vue 3 SPA, Auth0 PKCE, Flyway/Postgres, and Railway `test`/`prod` cutover |
+| `002` | [Rounds UX & Leaderboard Fixes](done/002-rounds-ux-and-leaderboard-fixes/README.md) | Pagination styling, alphabetical member sorting, skins & total-wins fixes (PRs #11–#18) |
+| `003` | [Antigravity Customizations & CI](done/003-antigravity-customizations-and-ci/README.md) | `AGENTS.md`, `.agents/` skills/subagents/hooks, GitHub Actions CI & Dependabot (PR #20) |
+| `004` | [Dependency & Runtime Upgrades](done/004-dependency-and-runtime-upgrades/README.md) | FastEndpoints 9, Pinia 4, Flyway 13, Node 26, `vue-tsc` 3.3, `oxlint` 1.95 (PRs #21–#44) |
+| `005` | [Kanban Docs Reorganization](done/005-kanban-docs-reorganization/README.md) | Reorganized `docs/` into `docs/kanban/` and enforced PR card-movement rules (PR #45) |
+| `009` | [Misc UX & DB Improvements](done/009-misc-ux-and-db-improvements/README.md) | `?groupId` shortcut, Select All/Clear, 1-tap randomize, pagination, and FK indexes (`V4`) |
+
+### In Progress (`develop` / Dev)
+_None currently in progress._
+
+### Todo (Proposed)
+| # | Card | Summary |
+| :--- | :--- | :--- |
+| `006` | [Hole-by-Hole Scoring & Mobile Scorecard](todo/006-hole-by-hole-scoring/README.md) | Responsive mobile/tablet hole-by-hole entry + "Only You / Everyone" toggle |
+| `007` | [Live Skins Preview on Open Rounds](todo/007-live-skins-preview/README.md) | Live skins winner & carryover calculation as holes are entered |
+| `008` | [Course Par & To-Par Scoring](todo/008-course-par-and-to-par-scoring/README.md) | Store hole pars on courses and show `+3` / `E` / `-1` badges |
+| `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
+| `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |

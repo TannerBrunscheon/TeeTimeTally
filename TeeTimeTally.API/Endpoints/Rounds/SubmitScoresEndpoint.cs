@@ -123,7 +123,7 @@ public class SubmitScoresEndpoint(
 		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
 		if (currentUserInfo is null)
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 
@@ -134,18 +134,18 @@ public class SubmitScoresEndpoint(
 
 		if (roundValidationInfo == null)
 		{
-			await SendNotFoundAsync(ct);
+			await Send.NotFoundAsync(ct);
 			return;
 		}
 		if (roundValidationInfo.Status == "Finalized")
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Scores cannot be submitted for a round that is already '{roundValidationInfo.Status}'.", statusCode: StatusCodes.Status409Conflict));
+			await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Scores cannot be submitted for a round that is already '{roundValidationInfo.Status}'.", statusCode: StatusCodes.Status409Conflict));
 			return;
 		}
 
 		if (!currentUserInfo.CanScoreGroup(roundValidationInfo.GroupId))
 		{
-			await SendResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to submit scores for this round.", statusCode: StatusCodes.Status403Forbidden));
+			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to submit scores for this round.", statusCode: StatusCodes.Status403Forbidden));
 			return;
 		}
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to submit scores for round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
@@ -242,7 +242,7 @@ public class SubmitScoresEndpoint(
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Error submitting/updating scores for round {RoundId}.", req.RoundId);
 			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while saving scores.", statusCode: StatusCodes.Status500InternalServerError);
-			await SendResultAsync(errorProblem);
+			await Send.ResultAsync(errorProblem);
 			return;
 		}
 
@@ -253,6 +253,6 @@ public class SubmitScoresEndpoint(
 			RoundStatusAfterSubmit: newRoundStatus
 		);
 
-		await SendOkAsync(response, ct);
+		await Send.OkAsync(response, ct);
 	}
 }

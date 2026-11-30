@@ -8,7 +8,7 @@ Monorepo for TeeTimeTally — golf group scoring, skins/CTH payout automation, a
 - `TeeTimeTally.Web/` — Vue 3 + TypeScript + Vite SPA (served statically by Caddy with SPA fallback in production)
 - `TeeTimeTally.Database/` — PostgreSQL migrations and seeds (Flyway)
 - `build/` — Dockerfiles (`API`, `Web` + `Caddyfile`, `Flyway`), `docker-compose.yaml`, and Railway manifests
-- `docs/` — [Modernization Runbook](docs/modernization-plan.md) and [Deployment & Handoff Plan](docs/deployment-plan.md)
+- `docs/kanban/` — [Kanban Board](docs/kanban/README.md) (`todo/`, `in-progress/`, `done/`, including [Modernization](docs/kanban/done/001-platform-modernization-and-deployment/modernization-plan.md) and [Deployment](docs/kanban/done/001-platform-modernization-and-deployment/deployment-plan.md))
 
 ## Quick Start (Local Development)
 
