@@ -16,21 +16,21 @@ const emit = defineEmits<{ (e: 'update:currentPage', page: number): void }>();
     class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-2 border-top small text-muted"
   >
     <span class="tabular-nums">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalItems }}</span>
-    <div class="btn-group btn-group-sm">
+    <div class="d-flex align-items-center gap-2">
       <button
         type="button"
-        class="btn btn-outline-primary"
+        class="btn btn-sm btn-outline-primary"
         :disabled="currentPage <= 1"
         @click="emit('update:currentPage', currentPage - 1)"
       >
         <i class="bi bi-chevron-left"></i> Prev
       </button>
-      <span class="btn btn-outline-primary disabled text-dark tabular-nums">
+      <span class="px-2 fw-medium text-dark tabular-nums">
         Page {{ currentPage }} of {{ totalPages }}
       </span>
       <button
         type="button"
-        class="btn btn-outline-primary"
+        class="btn btn-sm btn-outline-primary"
         :disabled="currentPage >= totalPages"
         @click="emit('update:currentPage', currentPage + 1)"
       >
