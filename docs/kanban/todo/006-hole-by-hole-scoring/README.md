@@ -8,7 +8,7 @@
 
 ## 1. Problem & Goal
 
-Today, [Scorecard.vue](../../TeeTimeTally.Web/src/views/Rounds/Scorecard.vue) renders a single 22-column wide table (`Team`, `Holes 1–9`, `Out`, `Holes 10–18`, `In`, `Total`).
+Today, [Scorecard.vue](../../../../TeeTimeTally.Web/src/views/Rounds/Scorecard.vue) renders a single 22-column wide table (`Team`, `Holes 1–9`, `Out`, `Holes 10–18`, `In`, `Total`).
 * **At the clubhouse / after the round:** Scorers entering a full paper card love the spreadsheet layout because they can tab rapidly across all 18 holes.
 * **Out on the course (phone or tablet):** Scrolling horizontally across 22 columns and tapping small `<input type="number">` cells in bright sunlight is awkward. At the same time, groups using an **iPad / tablet in the cart** need the Hole-by-Hole view to use the wider screen effectively rather than stretching narrow phone rows edge-to-edge.
 
@@ -70,7 +70,7 @@ Today, [Scorecard.vue](../../TeeTimeTally.Web/src/views/Rounds/Scorecard.vue) re
 ## 3. Technical Implementation Plan
 
 ### 3.1 State Additions in `Scorecard.vue`
-No new API endpoints or database columns are needed. Inside [Scorecard.vue](../../TeeTimeTally.Web/src/views/Rounds/Scorecard.vue):
+No new API endpoints or database columns are needed. Inside [Scorecard.vue](../../../../TeeTimeTally.Web/src/views/Rounds/Scorecard.vue):
 
 ```ts
 type ScoringViewMode = 'spreadsheet' | 'hole-by-hole';

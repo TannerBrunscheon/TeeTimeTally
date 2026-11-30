@@ -8,7 +8,7 @@
 
 ## 1. Problem & Real-World Motivation
 
-Today, `/admin` ([AdminDashboardView.vue](../../TeeTimeTally.Web/src/views/Admin/AdminDashboardView.vue)) only lets System Admins toggle `is_system_admin` and soft-delete/restore golfers. There is no way to:
+Today, `/admin` ([AdminDashboardView.vue](../../../../TeeTimeTally.Web/src/views/Admin/AdminDashboardView.vue)) only lets System Admins toggle `is_system_admin` and soft-delete/restore golfers. There is no way to:
 1. **Fix typos in a golfer's name or email** (e.g., a scorer creates an unlinked golfer with a misspelled name or wrong email so their Auth0 login doesn't auto-link).
 2. **Merge duplicate golfer records** (for example, when a scorer added someone as an unlinked guest twice, or added them with a different email before they signed up with Auth0—like the duplicate `Barry Wittenburg` record observed in production).
 
@@ -41,7 +41,7 @@ Additional merge guards:
 
 ## 3. Transactional Merge Algorithm (`V1__init.sql` Foreign Keys)
 
-Every foreign key referencing `golfers(id)` in [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql) is updated inside a single PostgreSQL transaction:
+Every foreign key referencing `golfers(id)` in [V1__init.sql](../../../../TeeTimeTally.Database/migrations/V1__init.sql) is updated inside a single PostgreSQL transaction:
 
 ```sql
 -- 1. Guard: lock both golfer rows in deterministic order (ORDER BY id FOR UPDATE) to avoid deadlocks;
