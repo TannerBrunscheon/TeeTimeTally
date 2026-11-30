@@ -20,7 +20,7 @@ Today, `/admin` ([AdminDashboardView.vue](../../TeeTimeTally.Web/src/views/Admin
 | Field | Unlinked Golfer (`auth0_user_id IS NULL`) | Linked Golfer (`auth0_user_id IS NOT NULL`) |
 | :--- | :---: | :---: |
 | **`fullName`** | **Editable** (required, non-empty) | **Editable** (required, non-empty) |
-| **`email`** | **Editable** (validated email format + unique among active golfers) | **Locked / Read-Only** *(cannot change email once linked to an Auth0 account; API rejects changes with `400 Bad Request`)* |
+| **`email`** | **Editable** (nullable/optional; when non-empty, validated email format + unique among active golfers) | **Locked / Read-Only** *(cannot change email once linked to an Auth0 account; API compares trimmed, case-insensitive values and rejects changes with `400 Bad Request`)* |
 
 ### 2.2 Merging Two Golfer Accounts (`POST /api/admin/golfers/{SourceId:guid}/merge`)
 A merge transfers **all historical rounds, payouts, CTH wins, group memberships, and creator references** from **`Source` (the duplicate)** into **`Target` (the survivor)**, and then **deletes `Source`**.
@@ -34,7 +34,8 @@ A merge transfers **all historical rounds, payouts, CTH wins, group memberships,
 
 Additional merge guards:
 * **`SourceId != TargetId`** (`400 Bad Request`).
-* **Same-Round Collision Check:** If both `Source` and `Target` are already in `round_participants` for the exact same `round_id`, merging would violate `PRIMARY KEY (round_id, golfer_id)`. The endpoint rejects with **`409 Conflict`** listing the conflicting round date/course so nothing is silently overwritten.
+* **Existence & Active Check:** Both `Source` and `Target` must exist (`404 Not Found` if missing) and have `is_deleted = FALSE` (`400 Bad Request` if soft-deleted), preventing an active golfer from being merged into a soft-deleted `Target`.
+* **Same-Round Collision Check:** If both `Source` and `Target` appear in `round_participants` (`PRIMARY KEY (round_id, golfer_id)`) or `round_payout_summary` (`UNIQUE (round_id, golfer_id)`) for the same `round_id`, the endpoint rejects with **`409 Conflict`** listing the conflicting round date/course (and also maps Postgres `23505` to `409 Conflict`) so nothing is silently overwritten.
 
 ---
 
@@ -43,8 +44,9 @@ Additional merge guards:
 Every foreign key referencing `golfers(id)` in [V1__init.sql](../../TeeTimeTally.Database/migrations/V1__init.sql) is updated inside a single PostgreSQL transaction:
 
 ```sql
--- 1. Guard: lock both golfer rows FOR UPDATE; verify source.auth0_user_id IS NULL;
---    verify no shared round_id in round_participants.
+-- 1. Guard: lock both golfer rows in deterministic order (ORDER BY id FOR UPDATE) to avoid deadlocks;
+--    verify both rows exist and is_deleted = FALSE; verify source.auth0_user_id IS NULL;
+--    verify no shared round_id in round_participants or round_payout_summary.
 
 -- 2. Merge group memberships (preserve Scorer status if either row was a scorer)
 INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at)
@@ -93,13 +95,16 @@ Add two clean actions alongside **Make Admin / Demote** and **Deactivate / Resto
 
 ## 5. Backend (`TeeTimeTally.API`) Endpoints
 
-1. **`PUT /api/admin/golfers/{Id:guid}` (`UpdateAdminGolferEndpoint.cs`, `[Authorize(Policy = AuthPolicies.AdminOnly)]`):**
+*(Note: `Program.cs` sets `config.Endpoints.RoutePrefix = "api"`, so FastEndpoints route attributes omit `/api`—e.g., `"/admin/golfers/{Id:guid}"` and `"/admin/golfers/{SourceId:guid}/merge"`.)*
+
+1. **`PUT /api/admin/golfers/{Id:guid}` (`UpdateAdminGolferEndpoint.cs`, `[HttpPut("/admin/golfers/{Id:guid}")]`, `[Authorize(Policy = AuthPolicies.AdminOnly)]`):**
    * Request: `{ string FullName, string? Email }`
-   * Validates `FullName` non-empty, `Email` valid format if unlinked, rejects email changes if `auth0_user_id IS NOT NULL`, and handles unique email conflicts (`23505` $\rightarrow$ `409 Conflict`).
-   * Returns updated `AdminGolferItem`.
-2. **`POST /api/admin/golfers/{SourceId:guid}/merge` (`MergeGolfersEndpoint.cs`, `[Authorize(Policy = AuthPolicies.AdminOnly)]`):**
+   * Filters `WHERE id = @Id AND is_deleted = FALSE` (`404 Not Found` for missing or soft-deleted golfers, matching `SetGolferAdminStatusEndpoint.cs`).
+   * Validates `FullName` non-empty; allows `Email = null`/empty for unlinked golfers (normalizing empty/whitespace to `NULL`, otherwise validating email format); rejects email changes if `auth0_user_id IS NOT NULL` using trimmed, case-insensitive comparison; and handles unique email conflicts (`23505` $\rightarrow$ `409 Conflict`).
+   * Returns updated `AdminGolferItemResponse` (mapped to `AdminGolferItem` in `TeeTimeTally.Web/src/models/golfer.ts`).
+2. **`POST /api/admin/golfers/{SourceId:guid}/merge` (`MergeGolfersEndpoint.cs`, `[HttpPost("/admin/golfers/{SourceId:guid}/merge")]`, `[Authorize(Policy = AuthPolicies.AdminOnly)]`):**
    * Request: `{ Guid TargetGolferId }`
-   * Runs the transactional merge above inside `await using var tx = await connection.BeginTransactionAsync(ct)` and returns `{ TargetGolferId, RoundsTransferred, GroupsMerged, CthWinsTransferred }`.
+   * Runs the transactional merge above inside `await using var tx = await connection.BeginTransactionAsync(ct)` (catching `23505` $\rightarrow$ `409 Conflict`) and returns `{ TargetGolferId, RoundsTransferred, GroupsMerged, CthWinsTransferred }`.
 
 ---
 
