@@ -6,8 +6,10 @@ const props = withDefaults(
   defineProps<{
     round: GetRoundByIdResponse;
     readonly?: boolean;
+    isSaving?: boolean;
+    saveStatus?: string | null;
   }>(),
-  { readonly: false },
+  { readonly: false, isSaving: false, saveStatus: null },
 );
 
 const emit = defineEmits<{
@@ -119,8 +121,25 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 
 <template>
   <div class="card shadow-sm">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span><i class="bi bi-grid-3x3-gap-fill me-2"></i>Scorecard</span>
+      <div v-if="!readonly" class="d-flex align-items-center gap-2">
+        <template v-if="isDirty">
+          <span class="small opacity-90 d-none d-sm-inline">Unsaved changes</span>
+          <button
+            type="button"
+            class="btn btn-gold btn-sm px-3"
+            :disabled="isSaving"
+            @click="saveAllChanges"
+          >
+            <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>
+            Save Scores
+          </button>
+        </template>
+        <span v-else-if="saveStatus" class="small opacity-90">
+          <i class="bi bi-check-circle-fill me-1"></i>{{ saveStatus }}
+        </span>
+      </div>
     </div>
     <div class="card-body p-0 table-responsive">
       <table

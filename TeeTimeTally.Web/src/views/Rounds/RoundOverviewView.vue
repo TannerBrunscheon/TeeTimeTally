@@ -131,38 +131,6 @@ watch(() => props.roundId, loadRound);
         <span>{{ errorMessage }}</span>
       </div>
 
-      <div
-        v-if="isDirty && canEditScores"
-        class="card shadow-sm sticky-top mb-4"
-        style="top: 0.75rem; z-index: 1020; border-left: 4px solid var(--masters-gold-deep);"
-      >
-        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
-          <span class="small fw-semibold">
-            <i class="bi bi-pencil-square me-2 text-primary"></i>Unsaved scorecard changes
-          </span>
-          <button
-            class="btn btn-primary btn-sm rounded-pill px-4"
-            :disabled="isSavingScores"
-            @click="scorecardRef?.saveAllChanges()"
-          >
-            <span v-if="isSavingScores" class="spinner-border spinner-border-sm me-1"></span>
-            Save Scores
-          </button>
-        </div>
-      </div>
-      <div
-        v-else-if="successMessage"
-        class="card shadow-sm mb-4"
-        style="border-left: 4px solid var(--augusta-green);"
-      >
-        <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center gap-2">
-          <span class="small fw-semibold text-primary">
-            <i class="bi bi-check-circle-fill me-2"></i>{{ successMessage }}
-          </span>
-          <button type="button" class="btn-close btn-sm" aria-label="Dismiss" @click="successMessage = null"></button>
-        </div>
-      </div>
-
       <FinalizationControls
         v-if="canFinalize"
         :round="round"
@@ -178,6 +146,8 @@ watch(() => props.roundId, loadRound);
         ref="scorecardRef"
         :round="round"
         :readonly="!canEditScores"
+        :is-saving="isSavingScores"
+        :save-status="successMessage"
         @update-scores="handleBatchScoreUpdate"
         @update-ties="(ties) => (tiedTeamIds = ties)"
       />
