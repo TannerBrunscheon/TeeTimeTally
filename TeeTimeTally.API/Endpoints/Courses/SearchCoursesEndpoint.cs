@@ -12,7 +12,7 @@ using System.Linq;
 using System.Text; // For StringBuilder
 using FluentValidation;
 
-namespace TeeTimeTally.API.Features.Courses.Endpoints.ListSearchCourses;
+namespace TeeTimeTally.API.Endpoints.Courses;
 
 // --- DTOs for this endpoint ---
 public class SearchCoursesRequest

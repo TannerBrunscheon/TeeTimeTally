@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
+import { useCurrentUserStore } from '@/stores/currentUser';
 import { useGroupDetail } from '@/composables/useGroupDetail';
 import GroupInfoCard from './GroupDetail/GroupInfoCard.vue';
 import FinancialEditorCard from './GroupDetail/FinancialEditorCard.vue';
@@ -10,6 +11,7 @@ import GroupYearReportsSection from './GroupDetail/GroupYearReportsSection.vue';
 
 const props = defineProps<{ groupId: string }>();
 const router = useRouter();
+const currentUser = useCurrentUserStore();
 
 const {
   groupIdRef,
@@ -51,7 +53,16 @@ watch(
     <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
 
     <div v-else-if="group">
-      <h1 class="mb-3">{{ group.name }}</h1>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="mb-0">{{ group.name }}</h1>
+        <RouterLink
+          v-if="currentUser.isScorerFor(group.id) && group.activeFinancialConfiguration"
+          :to="{ name: 'create-round', query: { groupId: group.id } }"
+          class="btn btn-primary rounded-pill"
+        >
+          <i class="bi bi-play-circle-fill me-1"></i>Start New Round
+        </RouterLink>
+      </div>
 
       <GroupInfoCard
         :group="group"

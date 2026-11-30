@@ -2,8 +2,10 @@
 import { ref, computed } from 'vue';
 import * as groupsApi from '@/api/groups';
 import { useCurrentUserStore } from '@/stores/currentUser';
+import { usePagination } from '@/composables/usePagination';
 import { getErrorMessage } from '@/lib/api';
 import type { Group, GroupMember } from '@/models';
+import PaginationFooter from '@/components/PaginationFooter.vue';
 import AddMembersModal from './AddMembersModal.vue';
 
 const props = defineProps<{
@@ -23,6 +25,21 @@ const memberToRemove = ref<GroupMember | null>(null);
 const memberToToggleScorer = ref<GroupMember | null>(null);
 
 const canManageMembers = computed(() => currentUser.isScorerFor(props.group.id));
+
+const sortedMembers = computed(() =>
+  [...props.groupMembers].sort(
+    (a, b) => Number(b.isScorer) - Number(a.isScorer) || a.fullName.localeCompare(b.fullName),
+  ),
+);
+
+const {
+  currentPage,
+  totalItems,
+  totalPages,
+  pagedItems: pagedMembers,
+  rangeStart,
+  rangeEnd,
+} = usePagination(sortedMembers, 10);
 
 function openAddMembersModal() {
   addMembersModalRef.value?.openModal();
@@ -81,7 +98,7 @@ async function confirmToggleScorer() {
 
       <ul v-else class="list-group list-group-flush">
         <li
-          v-for="member in props.groupMembers"
+          v-for="member in pagedMembers"
           :key="member.golferId"
           class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 px-0"
         >
@@ -110,6 +127,14 @@ async function confirmToggleScorer() {
           </div>
         </li>
       </ul>
+
+      <PaginationFooter
+        v-model:current-page="currentPage"
+        :total-pages="totalPages"
+        :total-items="totalItems"
+        :range-start="rangeStart"
+        :range-end="rangeEnd"
+      />
     </div>
   </div>
 

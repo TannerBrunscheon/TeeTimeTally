@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using TeeTimeTally.API.Auth;
 
-namespace TeeTimeTally.API.Features.Groups.Endpoints.RemoveGolfersFromGroup;
+namespace TeeTimeTally.API.Endpoints.Groups.GroupManagement;
 
 // --- DTOs for this endpoint ---
 public class RemoveGolfersFromGroupRequest

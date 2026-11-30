@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import * as roundsApi from '@/api/rounds';
@@ -9,6 +9,7 @@ import { getErrorMessage } from '@/lib/api';
 import type { CourseSummary, Group, GroupMember, TeamDefinitionRequest } from '@/models';
 import AddMembersModal from '@/views/Groups/GroupDetail/AddMembersModal.vue';
 
+const route = useRoute();
 const router = useRouter();
 const currentUser = useCurrentUserStore();
 const addMembersModalRef = ref<InstanceType<typeof AddMembersModal> | null>(null);
@@ -109,13 +110,33 @@ function prepareTeamSlots() {
   teams.value = newTeams;
 }
 
+function selectAllMembers() {
+  selectedGolferIds.value = groupMembers.value.map((m) => m.golferId);
+}
+
+function clearSelectedMembers() {
+  selectedGolferIds.value = [];
+}
+
 function randomizeTeams() {
-  if (selectedGolferIds.value.length === 0 || teams.value.length === 0) return;
-  const shuffled = [...selectedGolferIds.value].sort(() => Math.random() - 0.5);
+  if (selectedGolferIds.value.length < 6) return;
+
+  const currentSlotCount = teams.value.reduce((sum, t) => sum + t.golferIdsInTeam.length, 0);
+  if (teams.value.length === 0 || currentSlotCount !== selectedGolferIds.value.length) {
+    prepareTeamSlots();
+  }
+  if (teams.value.length === 0) return;
+
+  const shuffled = [...selectedGolferIds.value];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
   let idx = 0;
   teams.value = teams.value.map((team) => ({
     ...team,
-    golferIdsInTeam: team.golferIdsInTeam.map(() => (idx < shuffled.length ? shuffled[idx++] : '')),
+    golferIdsInTeam: team.golferIdsInTeam.map(() => shuffled[idx++] ?? ''),
   }));
 }
 
@@ -182,6 +203,13 @@ onMounted(async () => {
     ]);
     userGroups.value = groups;
     availableCourses.value = courses;
+
+    const queryGroupId = typeof route.query.groupId === 'string' ? route.query.groupId : '';
+    if (queryGroupId && scorableGroups.value.some((g) => g.id === queryGroupId)) {
+      selectedGroupId.value = queryGroupId;
+    } else if (scorableGroups.value.length === 1) {
+      selectedGroupId.value = scorableGroups.value[0].id;
+    }
   } catch (err) {
     errorMessage.value = getErrorMessage(err, 'Failed to load groups or courses.');
   } finally {
@@ -262,7 +290,27 @@ onMounted(async () => {
               A round requires at least 6 members in the group. Add more members first.
             </div>
             <div v-else>
-              <p class="small text-muted mb-3">Select at least 6 golfers participating in today's round.</p>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <p class="small text-muted mb-0">Select at least 6 golfers participating in today's round.</p>
+                <div class="btn-group btn-group-sm">
+                  <button
+                    type="button"
+                    class="btn btn-outline-primary"
+                    :disabled="selectedGolferIds.length === groupMembers.length"
+                    @click="selectAllMembers"
+                  >
+                    Select All ({{ groupMembers.length }})
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-outline-secondary"
+                    :disabled="selectedGolferIds.length === 0"
+                    @click="clearSelectedMembers"
+                  >
+                    Clear
+                  </button>
+                </div>
+              </div>
               <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2">
                 <div v-for="member in groupMembers" :key="member.golferId" class="col">
                   <div class="form-check">
@@ -307,9 +355,9 @@ onMounted(async () => {
               </div>
 
               <button
-                v-if="teams.length > 0"
                 type="button"
                 class="btn btn-gold btn-sm rounded-pill px-3 ms-auto"
+                :disabled="selectedGolferIds.length < 6"
                 @click="randomizeTeams"
               >
                 <i class="bi bi-shuffle me-1"></i>Randomize Teams

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using TeeTimeTally.API.Auth;
 
-namespace TeeTimeTally.API.Features.Rounds.Endpoints;
+namespace TeeTimeTally.API.Endpoints.Rounds;
 
 public class GetGroupRoundHistoryRequest
 {

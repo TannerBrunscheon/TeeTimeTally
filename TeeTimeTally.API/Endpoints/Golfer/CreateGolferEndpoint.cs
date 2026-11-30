@@ -6,7 +6,7 @@ using Npgsql;
 using TeeTimeTally.API.Auth;
 using TeeTimeTally.API.Endpoints.Golfer;
 
-namespace TeeTimeTally.API.Features.Golfers.Endpoints.CreateGolfer;
+namespace TeeTimeTally.API.Endpoints.Golfer;
 
 // --- DTOs for this endpoint ---
 public record CreateGolferRequest(
