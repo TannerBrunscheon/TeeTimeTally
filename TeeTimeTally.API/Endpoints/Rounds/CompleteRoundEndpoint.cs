@@ -315,8 +315,9 @@ public class CompleteRoundEndpoint(
 				return new PlayerPayoutSummaryResponse(p.GolferId, participant.FullName, team.Id, team.TeamNameOrNumber, p.TotalWinnings, breakdown);
 			}).ToList();
 
-			decimal totalDistributed = calc.TotalSkinsPaidOut + calc.ActualCthPaidOut + calc.TotalOverallWinnerPayoutPaid + calc.FinalSkinRolloverAmount;
-			string verificationMessage = $"Verification: Total Pot ({roundDetails.TotalPot:C2}). Distributed: Skins ({calc.TotalSkinsPaidOut:C2}) + CTH ({calc.ActualCthPaidOut:C2}) + Overall Winners ({calc.TotalOverallWinnerPayoutPaid:C2}) + Rollover ({calc.FinalSkinRolloverAmount:C2}) = {totalDistributed:C2}.";
+			decimal totalDistributed = calc.TotalSkinsPaidOut + calc.ActualCthPaidOut + calc.TotalOverallWinnerPayoutPaid + calc.FinalSkinRolloverAmount + calc.RoundingRemainder;
+			string remainderSegment = calc.RoundingRemainder > 0m ? $" + Rounding Remainder ({calc.RoundingRemainder:C2})" : string.Empty;
+			string verificationMessage = $"Verification: Total Pot ({roundDetails.TotalPot:C2}). Distributed: Skins ({calc.TotalSkinsPaidOut:C2}) + CTH ({calc.ActualCthPaidOut:C2}) + Overall Winners ({calc.TotalOverallWinnerPayoutPaid:C2}) + Rollover ({calc.FinalSkinRolloverAmount:C2}){remainderSegment} = {totalDistributed:C2}.";
 
 			var finalResponse = new CompleteRoundResponse(
 				req.RoundId,

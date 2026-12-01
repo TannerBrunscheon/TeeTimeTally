@@ -10,6 +10,7 @@ public sealed record RoundPayoutCalculationResult(
 	List<SkinPayoutDetailResponse> SkinPayouts,
 	decimal TotalSkinsPaidOut,
 	decimal FinalSkinRolloverAmount,
+	decimal RoundingRemainder,
 	CthPayoutDetailResponse? CthPayout,
 	decimal ActualCthPaidOut,
 	List<OverallWinnerPayoutResponse> OverallWinnerPayouts,
@@ -167,12 +168,13 @@ public static class RoundPayoutCalculator
 		decimal unallocatedOverallChange = overallWinnerPayoutPool > 0m
 			? Math.Max(0m, overallWinnerPayoutPool - actualOverallPaidOut)
 			: 0m;
-		decimal finalRolloverAmount = unclaimedClosingRollover + unallocatedSkinsChange + unallocatedOverallChange;
+		decimal roundingRemainder = unallocatedSkinsChange + unallocatedOverallChange;
 
 		return new RoundPayoutCalculationResult(
 			SkinPayouts: skinPayouts,
 			TotalSkinsPaidOut: actualSkinsPaidOut,
-			FinalSkinRolloverAmount: finalRolloverAmount,
+			FinalSkinRolloverAmount: unclaimedClosingRollover,
+			RoundingRemainder: roundingRemainder,
 			CthPayout: cthPayout,
 			ActualCthPaidOut: actualCthPaidOut,
 			OverallWinnerPayouts: overallWinnerPayouts,

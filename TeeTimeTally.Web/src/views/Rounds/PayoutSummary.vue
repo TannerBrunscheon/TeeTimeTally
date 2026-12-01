@@ -20,10 +20,21 @@ const rolloverAmount = computed(() => props.round.finalSkinRolloverAmount ?? 0);
 const hasRollover = computed(() => rolloverAmount.value > 0);
 
 const totalPaidToPlayers = computed(() => skinsPaid.value + cthPaid.value + overallPaid.value);
-const totalAccountedFor = computed(() => totalPaidToPlayers.value + rolloverAmount.value);
+const rawRemainder = computed(
+  () => Math.round((props.round.totalPot - (totalPaidToPlayers.value + rolloverAmount.value)) * 100) / 100,
+);
+const roundingRemainder = computed(() =>
+  rawRemainder.value > 0 && rawRemainder.value <= 0.02 * Math.max(1, props.round.numPlayers)
+    ? rawRemainder.value
+    : 0,
+);
+const hasRoundingRemainder = computed(() => roundingRemainder.value > 0);
+const totalAccountedFor = computed(
+  () => totalPaidToPlayers.value + rolloverAmount.value + roundingRemainder.value,
+);
 
 const isBalanced = computed(
-  () => Math.abs(totalAccountedFor.value - props.round.totalPot) <= 0.01 * Math.max(1, props.round.numPlayers),
+  () => Math.abs(totalAccountedFor.value - props.round.totalPot) < 0.005,
 );
 </script>
 
@@ -128,12 +139,32 @@ const isBalanced = computed(
           <div>
             <div class="fw-bold">Unclaimed Skins Rollover</div>
             <div class="small text-muted">
-              Unclaimed closing-hole skins and any unsplit rounding change remain in the pot.
+              Tied skins on the closing hole(s) were not won and remain in the pot.
             </div>
           </div>
         </div>
         <div class="fs-3 fw-bold tabular-nums rollover-amount">
           {{ formatCurrency(rolloverAmount) }}
+        </div>
+      </div>
+
+      <div
+        v-if="hasRoundingRemainder"
+        class="rollover-callout d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mt-3"
+      >
+        <div class="d-flex align-items-center gap-3">
+          <div class="rollover-icon d-flex align-items-center justify-content-center rounded-circle">
+            <i class="bi bi-coin fs-4"></i>
+          </div>
+          <div>
+            <div class="fw-bold">Unsplit Rounding Remainder</div>
+            <div class="small text-muted">
+              Leftover cents from dividing team payouts equally remain in the pot.
+            </div>
+          </div>
+        </div>
+        <div class="fs-3 fw-bold tabular-nums rollover-amount">
+          {{ formatCurrency(roundingRemainder) }}
         </div>
       </div>
     </div>

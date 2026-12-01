@@ -73,6 +73,7 @@ public class RoundPayoutCalculatorTests
 
         // Overall pool = 90 - 3 - 24 - 10 = $53.00 to Team A ($26.50 each)
         Assert.Equal(53.00m, result.TotalOverallWinnerPayoutPaid);
+        Assert.Equal(0m, result.RoundingRemainder);
         Assert.Equal(36.50m, result.PerPlayerTotalWinnings[a1]); // 10 CTH + 26.50 overall
         Assert.Equal(26.50m, result.PerPlayerTotalWinnings[a2]); // 26.50 overall only
         Assert.Equal(1.50m, result.PerPlayerTotalWinnings[b1]);  // 3.00 / 2 skin
@@ -108,7 +109,7 @@ public class RoundPayoutCalculatorTests
 
         // Skin on hole 1 = $5.00 -> floor($5.00 / 3) = $1.66 * 3 = $4.98 ($0.02 leftover)
         // Overall pool = $100 - $5 - $85 (17*5 closing rollover) = $10 -> floor($10 / 3) = $3.33 * 3 = $9.99 ($0.01 leftover)
-        // Final rollover = $85.00 + $0.02 + $0.01 = $85.03; exact cash balance = $100.00
+        // Pure closing rollover = $85.00; unsplit rounding remainder = $0.03; exact cash balance = $100.00
         var result = RoundPayoutCalculator.Calculate(
             totalPot: 100m,
             calculatedSkinValuePerHole: 5.00m,
@@ -128,10 +129,11 @@ public class RoundPayoutCalculatorTests
         Assert.Equal(4.99m, result.PerPlayerTotalWinnings[a1]);
         Assert.Equal(4.98m, result.TotalSkinsPaidOut);
         Assert.Equal(9.99m, result.TotalOverallWinnerPayoutPaid);
-        Assert.Equal(85.03m, result.FinalSkinRolloverAmount);
+        Assert.Equal(85.00m, result.FinalSkinRolloverAmount);
+        Assert.Equal(0.03m, result.RoundingRemainder);
 
-        decimal poolSum = result.TotalSkinsPaidOut + result.ActualCthPaidOut + result.TotalOverallWinnerPayoutPaid + result.FinalSkinRolloverAmount;
-        decimal playerSum = result.PerPlayerTotalWinnings.Values.Sum() + result.FinalSkinRolloverAmount;
+        decimal poolSum = result.TotalSkinsPaidOut + result.ActualCthPaidOut + result.TotalOverallWinnerPayoutPaid + result.FinalSkinRolloverAmount + result.RoundingRemainder;
+        decimal playerSum = result.PerPlayerTotalWinnings.Values.Sum() + result.FinalSkinRolloverAmount + result.RoundingRemainder;
         Assert.Equal(100.00m, poolSum);
         Assert.Equal(100.00m, playerSum);
     }
@@ -211,6 +213,7 @@ public class RoundPayoutCalculatorTests
             overallWinnerTeamIds: [teamA]);
 
         Assert.Equal(15.00m, result.TotalSkinsPaidOut);
+        Assert.Equal(0m, result.RoundingRemainder);
         Assert.Equal(5.00m, result.PerPlayerBreakdowns[a1].SkinsWinnings);
         Assert.Equal(5.00m, result.PerPlayerBreakdowns[a2].SkinsWinnings);
         Assert.Equal(5.00m, result.PerPlayerBreakdowns[a3].SkinsWinnings);
