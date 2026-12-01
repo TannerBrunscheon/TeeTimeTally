@@ -129,6 +129,7 @@ public class CompleteRoundEndpoint(
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 		await using var finalizationTransaction = await connection.BeginTransactionAsync(ct);
+		bool transactionCommitted = false;
 
 		try
 		{
@@ -213,8 +214,14 @@ public class CompleteRoundEndpoint(
 			}
 			else
 			{
-				var lowestScore = teamTotalScores.First().TotalScore;
-				var tiedTeams = teamTotalScores.Where(ts => ts.TotalScore == lowestScore).ToList();
+				var lowestScore = teamTotalScores.FirstOrDefault()?.TotalScore;
+				if (lowestScore is null)
+				{
+					await finalizationTransaction.RollbackAsync(ct);
+					await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: "No scores found for this round.", statusCode: StatusCodes.Status400BadRequest));
+					return;
+				}
+				var tiedTeams = teamTotalScores.Where(ts => ts.TotalScore == lowestScore.Value).ToList();
 
 				if (tiedTeams.Count > 1)
 				{
@@ -296,6 +303,7 @@ public class CompleteRoundEndpoint(
 			}
 
 			await finalizationTransaction.CommitAsync(ct);
+			transactionCommitted = true;
 
 			const string selectPayoutsSql = "SELECT golfer_id as GolferId, total_winnings as TotalWinnings, breakdown FROM round_payout_summary WHERE round_id = @RoundId;";
 			var payoutSummariesFromDb = await connection.QueryAsync<(Guid GolferId, decimal TotalWinnings, string Breakdown)>(selectPayoutsSql, new { req.RoundId });
@@ -326,7 +334,10 @@ public class CompleteRoundEndpoint(
 		}
 		catch (Exception ex)
 		{
-			await finalizationTransaction.RollbackAsync(ct);
+			if (!transactionCommitted)
+			{
+				await finalizationTransaction.RollbackAsync(ct);
+			}
 			logger.LogError(ex, "Error during finalization phase of completing round {RoundId}", req.RoundId);
 			var errorProblem = TypedResults.Problem(title: "Internal Server Error", detail: "An unexpected error occurred while finalizing the round and calculating payouts.", statusCode: StatusCodes.Status500InternalServerError);
 			await Send.ResultAsync(errorProblem);

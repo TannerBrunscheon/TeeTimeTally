@@ -163,4 +163,101 @@ public class RoundPayoutCalculatorTests
         Assert.Equal(15m, result.ActualCthPaidOut);
         Assert.Equal(345m, result.TotalOverallWinnerPayoutPaid);
     }
+
+    [Fact]
+    public void Calculate_ThreePersonTeam_MultipleSkins_AvoidsPerHoleRoundingDrift()
+    {
+        var teamA = Guid.NewGuid();
+        var teamB = Guid.NewGuid();
+        var a1 = Guid.NewGuid();
+        var a2 = Guid.NewGuid();
+        var a3 = Guid.NewGuid();
+        var b1 = Guid.NewGuid();
+        var b2 = Guid.NewGuid();
+        var b3 = Guid.NewGuid();
+
+        var teams = new List<PayoutTeamInput> { new(teamA, "Team A"), new(teamB, "Team B") };
+        var participants = new List<PayoutParticipantInput>
+        {
+            new(a1, "A1", teamA), new(a2, "A2", teamA), new(a3, "A3", teamA),
+            new(b1, "B1", teamB), new(b2, "B2", teamB), new(b3, "B3", teamB)
+        };
+
+        // Team A wins 3 separate $5.00 skins ($15.00 total -> exact $5.00/player across 3 members)
+        var scores = new List<PayoutScoreInput>();
+        for (short hole = 1; hole <= 18; hole++)
+        {
+            scores.Add(new(teamA, hole, hole <= 3 ? (short)3 : (short)4));
+            scores.Add(new(teamB, hole, 4));
+        }
+
+        var result = RoundPayoutCalculator.Calculate(
+            totalPot: 120m,
+            calculatedSkinValuePerHole: 5.00m,
+            calculatedCthPayout: 0m,
+            cthWinnerGolferId: a1,
+            teams: teams,
+            participants: participants,
+            scores: scores,
+            overallWinnerTeamIds: [teamA]);
+
+        Assert.Equal(15.00m, result.TotalSkinsPaidOut);
+        Assert.Equal(5.00m, result.PerPlayerBreakdowns[a1].SkinsWinnings);
+        Assert.Equal(5.00m, result.PerPlayerBreakdowns[a2].SkinsWinnings);
+        Assert.Equal(5.00m, result.PerPlayerBreakdowns[a3].SkinsWinnings);
+    }
+
+    [Fact]
+    public void Calculate_TiedOverallWinners_SplitsPoolAcrossWinningTeams()
+    {
+        var teamA = Guid.NewGuid();
+        var teamB = Guid.NewGuid();
+        var teamC = Guid.NewGuid();
+        var a1 = Guid.NewGuid();
+        var a2 = Guid.NewGuid();
+        var b1 = Guid.NewGuid();
+        var b2 = Guid.NewGuid();
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+
+        var teams = new List<PayoutTeamInput>
+        {
+            new(teamA, "Team A"),
+            new(teamB, "Team B"),
+            new(teamC, "Team C")
+        };
+        var participants = new List<PayoutParticipantInput>
+        {
+            new(a1, "A1", teamA), new(a2, "A2", teamA),
+            new(b1, "B1", teamB), new(b2, "B2", teamB),
+            new(c1, "C1", teamC), new(c2, "C2", teamC)
+        };
+
+        // All holes tied -> $27.00 rollover; overall pool = $90 - $27 - $10 = $53 split across Team A and Team B ($26.50 each)
+        var scores = new List<PayoutScoreInput>();
+        for (short hole = 1; hole <= 18; hole++)
+        {
+            scores.Add(new(teamA, hole, 4));
+            scores.Add(new(teamB, hole, 4));
+            scores.Add(new(teamC, hole, 5));
+        }
+
+        var result = RoundPayoutCalculator.Calculate(
+            totalPot: 90m,
+            calculatedSkinValuePerHole: 1.50m,
+            calculatedCthPayout: 10m,
+            cthWinnerGolferId: c1,
+            teams: teams,
+            participants: participants,
+            scores: scores,
+            overallWinnerTeamIds: [teamA, teamB]);
+
+        Assert.Equal(2, result.OverallWinnerPayouts.Count);
+        Assert.All(result.OverallWinnerPayouts, p => Assert.Equal(26.50m, p.Amount));
+        Assert.Equal(53.00m, result.TotalOverallWinnerPayoutPaid);
+        Assert.Equal(13.25m, result.PerPlayerBreakdowns[a1].OverallWinnings);
+        Assert.Equal(13.25m, result.PerPlayerBreakdowns[b1].OverallWinnings);
+        Assert.Equal(10.00m, result.PerPlayerBreakdowns[c1].CthWinnings);
+        Assert.Equal(0m, result.PerPlayerBreakdowns[c1].OverallWinnings);
+    }
 }

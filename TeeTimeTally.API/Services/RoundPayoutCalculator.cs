@@ -77,10 +77,10 @@ public static class RoundPayoutCalculator
 
 				if (participantsByTeam.TryGetValue(winningTeamId, out var members) && members.Count > 0)
 				{
-					decimal share = RoundCents(skinValueAtStake / members.Count);
+					decimal share = skinValueAtStake / members.Count;
 					foreach (var member in members)
 					{
-						perPlayerSkins[member.GolferId] = RoundCents(perPlayerSkins[member.GolferId] + share);
+						perPlayerSkins[member.GolferId] += share;
 					}
 				}
 			}
@@ -114,10 +114,7 @@ public static class RoundPayoutCalculator
 
 		if (overallWinnerPayoutPool > 0 && overallWinnerTeamIds.Count > 0)
 		{
-			decimal payoutPerWinningTeam = Math.Round(
-				overallWinnerPayoutPool / overallWinnerTeamIds.Count,
-				2,
-				MidpointRounding.ToEven);
+			decimal payoutPerWinningTeam = RoundCents(overallWinnerPayoutPool / overallWinnerTeamIds.Count);
 
 			foreach (var winnerTeamId in overallWinnerTeamIds)
 			{
@@ -129,10 +126,10 @@ public static class RoundPayoutCalculator
 
 				if (participantsByTeam.TryGetValue(winnerTeamId, out var members) && members.Count > 0)
 				{
-					decimal share = RoundCents(payoutPerWinningTeam / members.Count);
+					decimal share = payoutPerWinningTeam / members.Count;
 					foreach (var member in members)
 					{
-						perPlayerOverall[member.GolferId] = RoundCents(perPlayerOverall[member.GolferId] + share);
+						perPlayerOverall[member.GolferId] += share;
 					}
 				}
 			}

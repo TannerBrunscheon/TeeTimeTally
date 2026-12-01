@@ -22,16 +22,44 @@ public record CreateGroupRequest(
 
 public class CreateGroupRequestValidator : Validator<CreateGroupRequest>
 {
+	private readonly NpgsqlDataSource _dataSource;
+
 	public CreateGroupRequestValidator(NpgsqlDataSource dataSource)
 	{
+		_dataSource = dataSource;
+
 		RuleFor(x => x.Name)
 			.NotEmpty().WithMessage("Group name is required.")
-			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.");
+			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.")
+			.MustAsync(async (name, ct) => string.IsNullOrWhiteSpace(name) || await IsGroupNameUniqueAsync(name, ct))
+			.WithMessage("A group with this name already exists.");
 
 		RuleFor(x => x.DefaultCourseId)
 			.MustAsync(async (courseId, ct) =>
-				!courseId.HasValue || await ValidationQueries.CourseExistsAndIsActiveAsync(dataSource, courseId.Value, ct))
+				!courseId.HasValue || await ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId.Value, ct))
 			.WithMessage("Selected default course does not exist or is deleted.");
+
+		When(x => x.OptionalInitialFinancials != null, () =>
+		{
+			RuleFor(x => x.OptionalInitialFinancials!.BuyInAmount)
+				.GreaterThan(0).WithMessage("Buy-in amount must be greater than zero.");
+			RuleFor(x => x.OptionalInitialFinancials!.SkinValueFormula)
+				.NotEmpty().WithMessage("Skin value formula cannot be empty.")
+				.MaximumLength(255).WithMessage("Skin value formula is too long.");
+			RuleFor(x => x.OptionalInitialFinancials!.CthPayoutFormula)
+				.NotEmpty().WithMessage("CTH payout formula cannot be empty.")
+				.MaximumLength(255).WithMessage("CTH payout formula is too long.");
+		});
+	}
+
+	private async Task<bool> IsGroupNameUniqueAsync(string name, CancellationToken ct)
+	{
+		await using var connection = await _dataSource.OpenConnectionAsync(ct);
+		return await connection.ExecuteScalarAsync<bool>(@"
+            SELECT NOT EXISTS (
+                SELECT 1 FROM groups
+                WHERE LOWER(name) = LOWER(@Name) AND is_deleted = FALSE
+            )", new { Name = name.Trim() });
 	}
 }
 
@@ -67,7 +95,7 @@ public class CreateGroupEndpoint(
 			await connection.ExecuteScalarAsync<Guid>(insertGroupSql, new
 			{
 				Id = newGroupId,
-				req.Name,
+				Name = req.Name.Trim(),
 				req.DefaultCourseId,
 				CreatedByGolferId = currentUserInfo.Id
 			}, transaction);
@@ -123,7 +151,7 @@ public class CreateGroupEndpoint(
 				}, transaction);
 
 				await connection.ExecuteAsync(
-					"UPDATE groups SET active_financial_configuration_id = @ActiveFinancialConfigId, updated_at = NOW() WHERE id = @GroupId;",
+					"UPDATE groups SET active_financial_configuration_id = @ActiveFinancialConfigId WHERE id = @GroupId;",
 					new { ActiveFinancialConfigId = newFinancialConfigId, GroupId = newGroupId },
 					transaction);
 			}

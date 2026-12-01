@@ -55,7 +55,7 @@ public class CreateCourseEndpoint(
 		{
 			createdCourseResponse = await connection.QuerySingleOrDefaultAsync<CreateCourseResponse>(sql, new
 			{
-				req.Name,
+				Name = req.Name.Trim(),
 				req.CthHoleNumber,
 				CreatedByGolferId = currentUserInfo.Id
 			});
