@@ -47,14 +47,8 @@ public class AddGolfersToGroupRequestValidator : Validator<AddGolfersToGroupRequ
 			.WithMessage("One or more provided GolferIds do not correspond to existing, active golfers.");
 	}
 
-	private async Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token)
-	{
-		if (groupId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE)",
-			new { GroupId = groupId });
-	}
+	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
+		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
 
 	private async Task<bool> AllGolfersExistAndAreActiveAsync(List<Guid> golferIds, CancellationToken token)
 	{
@@ -135,13 +129,6 @@ public class AddGolfersToGroupEndpoint(
 
 		var message = $"Processed {distinctGolferIds.Count} unique golfer IDs. {golfersSuccessfullyAddedCount} added.";
 		if (golfersAlreadyMembers.Count != 0) message += $" {golfersAlreadyMembers.Count} were already members.";
-		var response = new AddGolfersToGroupResponse(
-			Message: message,
-			GroupId: req.GroupId,
-			GolfersRequestedCount: req.GolferIds.Distinct().Count(), // Use original distinct count from request for reporting
-			GolfersSuccessfullyAddedCount: golfersSuccessfullyAddedCount,
-			GolfersAlreadyMembers: golfersAlreadyMembers
-		);
 
 		var finalResponse = new AddGolfersToGroupResponse(
 			Message: message,
@@ -150,7 +137,6 @@ public class AddGolfersToGroupEndpoint(
 			GolfersSuccessfullyAddedCount: golfersSuccessfullyAddedCount,
 			GolfersAlreadyMembers: golfersAlreadyMembers
 		);
-
 
 		await Send.OkAsync(finalResponse, ct);
 	}

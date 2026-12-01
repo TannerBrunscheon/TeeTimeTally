@@ -212,9 +212,15 @@ public class GetRoundByIdEndpoint(
 			decimal overallPayout = roundBaseInfo.FinalOverallWinnerPayoutAmount ?? 0;
 			decimal rollover = roundBaseInfo.FinalSkinRolloverAmount ?? 0;
 			decimal totalDistributed = totalSkins + cthPayout + overallPayout + rollover;
+			decimal rawRemainder = roundBaseInfo.TotalPot - totalDistributed;
+			decimal roundingRemainder = rawRemainder > 0m && rawRemainder <= 0.02m * Math.Max(1, (int)roundBaseInfo.NumPlayers)
+				? rawRemainder
+				: 0m;
+			decimal totalAccounted = totalDistributed + roundingRemainder;
+			string remainderSegment = roundingRemainder > 0m ? $" + Rounding Remainder ({roundingRemainder:C2})" : string.Empty;
 
-			payoutVerificationMessage = $"Verification: Total Pot ({roundBaseInfo.TotalPot:C2}). Distributed: Skins ({totalSkins:C2}) + CTH ({cthPayout:C2}) + Overall Winners ({overallPayout:C2}) + Rollover ({rollover:C2}) = {totalDistributed:C2}.";
-			payoutVerificationMessage += Math.Abs(totalDistributed - roundBaseInfo.TotalPot) > 0.01m * roundBaseInfo.NumPlayers
+			payoutVerificationMessage = $"Verification: Total Pot ({roundBaseInfo.TotalPot:C2}). Distributed: Skins ({totalSkins:C2}) + CTH ({cthPayout:C2}) + Overall Winners ({overallPayout:C2}) + Rollover ({rollover:C2}){remainderSegment} = {totalAccounted:C2}.";
+			payoutVerificationMessage += Math.Abs(totalAccounted - roundBaseInfo.TotalPot) > 0.01m
 				? " DISCREPANCY DETECTED!"
 				: " BALANCED.";
 		}

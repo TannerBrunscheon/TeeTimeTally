@@ -108,8 +108,9 @@ public sealed class CurrentGolferService(
 			return null;
 		}
 
-		var normalizedFullName = string.IsNullOrWhiteSpace(fullName) ? email : fullName.Trim();
-		var isBootstrapAdmin = MatchesBootstrapAdminEmail(email);
+		var normalizedEmail = email.Trim().ToLowerInvariant();
+		var normalizedFullName = string.IsNullOrWhiteSpace(fullName) ? normalizedEmail : fullName.Trim();
+		var isBootstrapAdmin = MatchesBootstrapAdminEmail(normalizedEmail);
 
 		await using var transaction = await connection.BeginTransactionAsync(ct);
 		try
@@ -133,7 +134,7 @@ public sealed class CurrentGolferService(
 
 			var syncedGolfer = await connection.QuerySingleOrDefaultAsync<GolferRow>(
 				linkByEmailSql,
-				new { Auth0UserId = auth0UserId, Email = email, PromoteAdmin = isBootstrapAdmin },
+				new { Auth0UserId = auth0UserId, Email = normalizedEmail, PromoteAdmin = isBootstrapAdmin },
 				transaction);
 
 			if (syncedGolfer is null)
@@ -152,7 +153,7 @@ public sealed class CurrentGolferService(
 					{
 						Auth0UserId = auth0UserId,
 						FullName = normalizedFullName,
-						Email = email,
+						Email = normalizedEmail,
 						IsSystemAdmin = isBootstrapAdmin
 					},
 					transaction);

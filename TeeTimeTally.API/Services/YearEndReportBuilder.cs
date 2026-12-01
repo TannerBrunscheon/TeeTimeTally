@@ -47,7 +47,6 @@ public static class YearEndReportBuilder
         var teamRounds = BuildTeamRounds(participants, teamScores);
 
         var players = BuildPlayers(rounds, participants, teamRounds, payouts);
-        var playersById = players.ToDictionary(p => p.GolferId);
 
         var bestByAvg = PickBestPlayer(players, p => p.AvgVsParPerRound);
         var bestByMedian = PickBestPlayer(players, p => p.MedianVsParPerRound);

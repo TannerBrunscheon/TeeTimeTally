@@ -46,14 +46,8 @@ public class RemoveGolfersFromGroupRequestValidator : Validator<RemoveGolfersFro
 		// However, if specific feedback per golfer ID was needed, that check could be added.
 	}
 
-	private async Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token)
-	{
-		if (groupId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE)",
-			new { GroupId = groupId });
-	}
+	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
+		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
 }
 
 
