@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 using System.Text.Json;
 using TeeTimeTally.API.Auth;
+using TeeTimeTally.API.Services;
 
 namespace TeeTimeTally.API.Endpoints.Rounds;
 
@@ -127,161 +128,135 @@ public class CompleteRoundEndpoint(
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-
-		var roundDetails = await connection.QuerySingleOrDefaultAsync<RoundDetailsForCompletion>(@"
-            SELECT r.id AS Id, r.group_id AS GroupId, r.course_id AS CourseId, r.financial_configuration_id AS FinancialConfigurationId,
-                   r.status AS Status, r.num_players AS NumPlayers, r.total_pot AS TotalPot,
-                   r.calculated_skin_value_per_hole AS CalculatedSkinValuePerHole, r.calculated_cth_payout AS CalculatedCthPayout
-            FROM rounds r
-            WHERE r.id = @RoundId AND r.is_deleted = FALSE;",
-			new { req.RoundId });
-
-		if (roundDetails == null)
-		{
-			await Send.NotFoundAsync(ct);
-			return;
-		}
-
-		if (roundDetails.Status != "Completed")
-		{
-			logger.LogWarning("Attempt to finalize round {RoundId} which is not in 'Completed' status. Current status: {Status}", req.RoundId, roundDetails.Status);
-			await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Round must be in 'Completed' status to be finalized. Current status: {roundDetails.Status}.", statusCode: StatusCodes.Status409Conflict));
-			return;
-		}
-
-		if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
-
-		var teamsInRoundData = (await connection.QueryAsync<TeamInfoForRound>(
-			"SELECT id AS Id, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
-			new { req.RoundId })).ToList();
-		var teamsInRound = teamsInRoundData.ToDictionary(t => t.Id);
-
-		var participants = (await connection.QueryAsync<ParticipantInfoForRound>(
-			"SELECT rp.golfer_id AS GolferId, g.full_name AS FullName, rp.round_team_id AS TeamId FROM round_participants rp JOIN golfers g ON rp.golfer_id = g.id WHERE rp.round_id = @RoundId AND g.is_deleted = FALSE;",
-			new { req.RoundId })).ToList();
-		var participantsByTeam = participants.GroupBy(p => p.TeamId).ToDictionary(g => g.Key, g => g.ToList());
-		var participantsById = participants.ToDictionary(p => p.GolferId);
-
-		var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
-			"SELECT round_team_id AS TeamId, hole_number AS HoleNumber, score AS Score FROM round_scores WHERE round_id = @RoundId;",
-			new { req.RoundId })).ToList();
-
-		var teamTotalScores = allScoresFromDb
-			.GroupBy(s => s.TeamId)
-			.Select(g => new TeamTotalScore(
-				TeamId: g.Key,
-				TeamNameOrNumber: teamsInRound.TryGetValue(g.Key, out var teamInfo) ? teamInfo.TeamNameOrNumber : "Unknown Team",
-				TotalScore: g.Sum(s => s.Score)
-			))
-			.OrderBy(ts => ts.TotalScore)
-			.ToList();
-
-		List<Guid> actualOverallWinnerTeamIds = [];
-
-		if (req.OverallWinnerTeamIdOverride.HasValue)
-		{
-			var overrideTeamId = req.OverallWinnerTeamIdOverride.Value;
-			if (!teamsInRound.ContainsKey(overrideTeamId))
-			{
-				await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Provided OverallWinnerTeamIdOverride '{overrideTeamId}' is not a valid team in this round.", statusCode: StatusCodes.Status400BadRequest));
-				return;
-			}
-			var lowestScore = teamTotalScores.FirstOrDefault()?.TotalScore;
-			if (lowestScore == null || !teamTotalScores.Any(t => t.TeamId == overrideTeamId && t.TotalScore == lowestScore))
-			{
-				await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Override winner did not have the lowest score.", statusCode: StatusCodes.Status400BadRequest));
-				return;
-			}
-			actualOverallWinnerTeamIds.Add(overrideTeamId);
-		}
-		else
-		{
-			var lowestScore = teamTotalScores.First().TotalScore;
-			var tiedTeams = teamTotalScores.Where(ts => ts.TotalScore == lowestScore).ToList();
-
-			if (tiedTeams.Count > 1)
-			{
-				var tiedTeamInfos = tiedTeams.Select(t => new TiedOverallWinnerInfo(t.TeamId, t.TeamNameOrNumber)).ToList();
-				var problemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>())
-				{
-					Title = "Overall Winner Tie",
-					Detail = "Multiple teams are tied for the lowest score. An 'OverallWinnerTeamIdOverride' must be provided to finalize the round.",
-					Status = StatusCodes.Status409Conflict,
-					Extensions = { { "tiedTeams", tiedTeamInfos } }
-				};
-				await Send.ResultAsync(TypedResults.Problem(problemDetails));
-				return;
-			}
-			actualOverallWinnerTeamIds.Add(tiedTeams.First().TeamId);
-		}
-
 		await using var finalizationTransaction = await connection.BeginTransactionAsync(ct);
+
 		try
 		{
-			var scoresByHoleThenTeamForCalc = allScoresFromDb.GroupBy(s => s.HoleNumber).OrderBy(g => g.Key).ToDictionary(g => g.Key, g => g.ToDictionary(s => s.TeamId, s => s.Score));
-			var skinPayoutsResponse = new List<SkinPayoutDetailResponse>();
-			var perPlayerWinnings = participants.ToDictionary(p => p.GolferId, p => new PlayerPayoutBreakdown(0, 0, 0));
-			decimal totalSkinsPaidOut = 0;
-			decimal currentCarryOverSkinValue = 0;
-			for (short holeNumber = 1; holeNumber <= 18; holeNumber++)
-			{
-				decimal skinValueAtStake = roundDetails.CalculatedSkinValuePerHole + currentCarryOverSkinValue;
-				currentCarryOverSkinValue = 0;
-				if (!scoresByHoleThenTeamForCalc.TryGetValue(holeNumber, out var scoresForThisHole)) continue;
-				var minScoreOnHole = scoresForThisHole.Values.Min();
-				var winningTeamIdsForHole = scoresForThisHole.Where(kvp => kvp.Value == minScoreOnHole).Select(kvp => kvp.Key).ToList();
-				if (winningTeamIdsForHole.Count == 1)
-				{
-					var winningTeamId = winningTeamIdsForHole.First();
-					await connection.ExecuteAsync("UPDATE round_scores SET is_skin_winner = TRUE, skin_value_won = @Amount WHERE round_id = @RoundId AND round_team_id = @TeamId AND hole_number = @HoleNumber;", new { Amount = skinValueAtStake, req.RoundId, TeamId = winningTeamId, HoleNumber = holeNumber }, finalizationTransaction);
-					skinPayoutsResponse.Add(new SkinPayoutDetailResponse(winningTeamId, teamsInRound[winningTeamId].TeamNameOrNumber, holeNumber, skinValueAtStake, skinValueAtStake > roundDetails.CalculatedSkinValuePerHole));
-					totalSkinsPaidOut += skinValueAtStake;
-					var members = participantsByTeam[winningTeamId];
-					foreach (var member in members)
-					{
-						perPlayerWinnings[member.GolferId] = perPlayerWinnings[member.GolferId] with { SkinsWinnings = perPlayerWinnings[member.GolferId].SkinsWinnings + (skinValueAtStake / members.Count) };
-					}
-				}
-				else { currentCarryOverSkinValue = skinValueAtStake; }
-			}
-			decimal finalSkinRolloverAmount = currentCarryOverSkinValue;
+			var roundDetails = await connection.QuerySingleOrDefaultAsync<RoundDetailsForCompletion>(@"
+                SELECT r.id AS Id, r.group_id AS GroupId, r.course_id AS CourseId, r.financial_configuration_id AS FinancialConfigurationId,
+                       r.status::TEXT AS Status, r.num_players AS NumPlayers, r.total_pot AS TotalPot,
+                       r.calculated_skin_value_per_hole AS CalculatedSkinValuePerHole, r.calculated_cth_payout AS CalculatedCthPayout
+                FROM rounds r
+                WHERE r.id = @RoundId AND r.is_deleted = FALSE
+                FOR UPDATE;",
+				new { req.RoundId },
+				finalizationTransaction);
 
-			CthPayoutDetailResponse? cthPayoutResponse = null;
-			decimal actualCthPaidOut = 0;
-			if (participantsById.TryGetValue(req.CthWinnerGolferId, out var cthWinnerProfile) && roundDetails.CalculatedCthPayout > 0)
+			if (roundDetails == null)
 			{
-				if (teamsInRound.TryGetValue(cthWinnerProfile.TeamId, out var cthWinningTeamInfo))
-				{
-					cthPayoutResponse = new CthPayoutDetailResponse(req.CthWinnerGolferId, cthWinnerProfile.FullName, cthWinningTeamInfo.Id, cthWinningTeamInfo.TeamNameOrNumber, roundDetails.CalculatedCthPayout);
-					actualCthPaidOut = roundDetails.CalculatedCthPayout;
-
-					// --- CORRECTED LOGIC ---
-					// CTH winnings go ONLY to the CthWinnerGolferId, not the whole team.
-					perPlayerWinnings[req.CthWinnerGolferId] = perPlayerWinnings[req.CthWinnerGolferId] with { CthWinnings = perPlayerWinnings[req.CthWinnerGolferId].CthWinnings + actualCthPaidOut };
-				}
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.NotFoundAsync(ct);
+				return;
 			}
 
-			decimal overallWinnerPayoutPool = roundDetails.TotalPot - totalSkinsPaidOut - finalSkinRolloverAmount - actualCthPaidOut;
-			var overallWinnerPayoutsResponse = new List<OverallWinnerPayoutResponse>();
-			decimal totalOverallWinnerPayoutPaid = 0;
-			if (overallWinnerPayoutPool > 0 && actualOverallWinnerTeamIds.Any())
+			if (roundDetails.Status != "Completed")
 			{
-				decimal payoutPerWinningTeam = Math.Round(overallWinnerPayoutPool / actualOverallWinnerTeamIds.Count, 2, MidpointRounding.ToEven);
-				foreach (var winnerTeamId in actualOverallWinnerTeamIds)
+				logger.LogWarning("Attempt to finalize round {RoundId} which is not in 'Completed' status. Current status: {Status}", req.RoundId, roundDetails.Status);
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Round must be in 'Completed' status to be finalized. Current status: {roundDetails.Status}.", statusCode: StatusCodes.Status409Conflict));
+				return;
+			}
+
+			if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
+			{
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
+				return;
+			}
+
+			var teamsInRoundData = (await connection.QueryAsync<TeamInfoForRound>(
+				"SELECT id AS Id, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
+				new { req.RoundId },
+				finalizationTransaction)).ToList();
+			var teamsInRound = teamsInRoundData.ToDictionary(t => t.Id);
+
+			var participants = (await connection.QueryAsync<ParticipantInfoForRound>(
+				"SELECT rp.golfer_id AS GolferId, g.full_name AS FullName, rp.round_team_id AS TeamId FROM round_participants rp JOIN golfers g ON rp.golfer_id = g.id WHERE rp.round_id = @RoundId AND g.is_deleted = FALSE;",
+				new { req.RoundId },
+				finalizationTransaction)).ToList();
+			var participantsById = participants.ToDictionary(p => p.GolferId);
+
+			var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
+				"SELECT round_team_id AS TeamId, hole_number AS HoleNumber, score AS Score FROM round_scores WHERE round_id = @RoundId;",
+				new { req.RoundId },
+				finalizationTransaction)).ToList();
+
+			var teamTotalScores = allScoresFromDb
+				.GroupBy(s => s.TeamId)
+				.Select(g => new TeamTotalScore(
+					TeamId: g.Key,
+					TeamNameOrNumber: teamsInRound.TryGetValue(g.Key, out var teamInfo) ? teamInfo.TeamNameOrNumber : "Unknown Team",
+					TotalScore: g.Sum(s => s.Score)
+				))
+				.OrderBy(ts => ts.TotalScore)
+				.ToList();
+
+			List<Guid> actualOverallWinnerTeamIds = [];
+
+			if (req.OverallWinnerTeamIdOverride.HasValue)
+			{
+				var overrideTeamId = req.OverallWinnerTeamIdOverride.Value;
+				if (!teamsInRound.ContainsKey(overrideTeamId))
 				{
-					await connection.ExecuteAsync("UPDATE round_teams SET is_overall_winner = TRUE WHERE id = @TeamId AND round_id = @RoundId;", new { TeamId = winnerTeamId, req.RoundId }, finalizationTransaction);
-					overallWinnerPayoutsResponse.Add(new OverallWinnerPayoutResponse(winnerTeamId, teamsInRound[winnerTeamId].TeamNameOrNumber, payoutPerWinningTeam));
-					totalOverallWinnerPayoutPaid += payoutPerWinningTeam;
-					var members = participantsByTeam[winnerTeamId];
-					foreach (var member in members)
-					{
-						perPlayerWinnings[member.GolferId] = perPlayerWinnings[member.GolferId] with { OverallWinnings = perPlayerWinnings[member.GolferId].OverallWinnings + (payoutPerWinningTeam / members.Count) };
-					}
+					await finalizationTransaction.RollbackAsync(ct);
+					await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: $"Provided OverallWinnerTeamIdOverride '{overrideTeamId}' is not a valid team in this round.", statusCode: StatusCodes.Status400BadRequest));
+					return;
 				}
+				var lowestScore = teamTotalScores.FirstOrDefault()?.TotalScore;
+				if (lowestScore == null || !teamTotalScores.Any(t => t.TeamId == overrideTeamId && t.TotalScore == lowestScore))
+				{
+					await finalizationTransaction.RollbackAsync(ct);
+					await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: "Override winner did not have the lowest score.", statusCode: StatusCodes.Status400BadRequest));
+					return;
+				}
+				actualOverallWinnerTeamIds.Add(overrideTeamId);
+			}
+			else
+			{
+				var lowestScore = teamTotalScores.First().TotalScore;
+				var tiedTeams = teamTotalScores.Where(ts => ts.TotalScore == lowestScore).ToList();
+
+				if (tiedTeams.Count > 1)
+				{
+					var tiedTeamInfos = tiedTeams.Select(t => new TiedOverallWinnerInfo(t.TeamId, t.TeamNameOrNumber)).ToList();
+					var problemDetails = new ValidationProblemDetails(new Dictionary<string, string[]>())
+					{
+						Title = "Overall Winner Tie",
+						Detail = "Multiple teams are tied for the lowest score. An 'OverallWinnerTeamIdOverride' must be provided to finalize the round.",
+						Status = StatusCodes.Status409Conflict,
+						Extensions = { { "tiedTeams", tiedTeamInfos } }
+					};
+					await finalizationTransaction.RollbackAsync(ct);
+					await Send.ResultAsync(TypedResults.Problem(problemDetails));
+					return;
+				}
+				actualOverallWinnerTeamIds.Add(tiedTeams.First().TeamId);
+			}
+
+			var calc = RoundPayoutCalculator.Calculate(
+				totalPot: roundDetails.TotalPot,
+				calculatedSkinValuePerHole: roundDetails.CalculatedSkinValuePerHole,
+				calculatedCthPayout: roundDetails.CalculatedCthPayout,
+				cthWinnerGolferId: req.CthWinnerGolferId,
+				teams: teamsInRoundData.Select(t => new PayoutTeamInput(t.Id, t.TeamNameOrNumber)).ToList(),
+				participants: participants.Select(p => new PayoutParticipantInput(p.GolferId, p.FullName, p.TeamId)).ToList(),
+				scores: allScoresFromDb.Select(s => new PayoutScoreInput(s.TeamId, s.HoleNumber, s.Score)).ToList(),
+				overallWinnerTeamIds: actualOverallWinnerTeamIds);
+
+			foreach (var skin in calc.SkinPayouts)
+			{
+				await connection.ExecuteAsync(
+					"UPDATE round_scores SET is_skin_winner = TRUE, skin_value_won = @Amount WHERE round_id = @RoundId AND round_team_id = @TeamId AND hole_number = @HoleNumber;",
+					new { Amount = skin.AmountWon, req.RoundId, skin.TeamId, skin.HoleNumber },
+					finalizationTransaction);
+			}
+
+			foreach (var winner in calc.OverallWinnerPayouts)
+			{
+				await connection.ExecuteAsync(
+					"UPDATE round_teams SET is_overall_winner = TRUE WHERE id = @TeamId AND round_id = @RoundId;",
+					new { winner.TeamId, req.RoundId },
+					finalizationTransaction);
 			}
 
 			const string insertPayoutSummarySql = @"
@@ -289,8 +264,8 @@ public class CompleteRoundEndpoint(
                 VALUES (@RoundId, @GolferId, @TeamId, @TotalWinnings, @Breakdown::jsonb, NOW());";
 			foreach (var participant in participants)
 			{
-				var breakdown = perPlayerWinnings[participant.GolferId];
-				var totalWinnings = breakdown.SkinsWinnings + breakdown.CthWinnings + breakdown.OverallWinnings;
+				var breakdown = calc.PerPlayerBreakdowns[participant.GolferId];
+				var totalWinnings = calc.PerPlayerTotalWinnings[participant.GolferId];
 				await connection.ExecuteAsync(insertPayoutSummarySql, new
 				{
 					req.RoundId,
@@ -302,9 +277,23 @@ public class CompleteRoundEndpoint(
 			}
 
 			const string updateRoundToFinalizedSql = @"
-                UPDATE rounds SET status = 'Finalized'::round_status_enum, cth_winner_golfer_id = @CthWinnerGolferId, final_skin_rollover_amount = @FinalSkinRolloverAmount, final_total_skins_payout = @FinalTotalSkinsPayout, final_overall_winner_payout_amount = @FinalOverallWinnerPayoutAmount, finalized_at = NOW(), updated_at = NOW()
+                UPDATE rounds SET status = 'Finalized'::round_status_enum, cth_winner_golfer_id = @CthWinnerGolferId, final_skin_rollover_amount = @FinalSkinRolloverAmount, final_total_skins_payout = @FinalTotalSkinsPayout, final_overall_winner_payout_amount = @FinalOverallWinnerPayoutAmount, finalized_at = NOW()
                 WHERE id = @RoundId AND status = 'Completed'::round_status_enum;";
-			await connection.ExecuteAsync(updateRoundToFinalizedSql, new { req.CthWinnerGolferId, FinalSkinRolloverAmount = finalSkinRolloverAmount, FinalTotalSkinsPayout = totalSkinsPaidOut, FinalOverallWinnerPayoutAmount = totalOverallWinnerPayoutPaid, req.RoundId }, finalizationTransaction);
+			var rowsAffected = await connection.ExecuteAsync(updateRoundToFinalizedSql, new
+			{
+				req.CthWinnerGolferId,
+				calc.FinalSkinRolloverAmount,
+				FinalTotalSkinsPayout = calc.TotalSkinsPaidOut,
+				FinalOverallWinnerPayoutAmount = calc.TotalOverallWinnerPayoutPaid,
+				req.RoundId
+			}, finalizationTransaction);
+
+			if (rowsAffected == 0)
+			{
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: "Round could not be finalized because its status changed concurrently.", statusCode: StatusCodes.Status409Conflict));
+				return;
+			}
 
 			await finalizationTransaction.CommitAsync(ct);
 
@@ -318,11 +307,21 @@ public class CompleteRoundEndpoint(
 				return new PlayerPayoutSummaryResponse(p.GolferId, participant.FullName, team.Id, team.TeamNameOrNumber, p.TotalWinnings, breakdown);
 			}).ToList();
 
+			decimal totalDistributed = calc.TotalSkinsPaidOut + calc.ActualCthPaidOut + calc.TotalOverallWinnerPayoutPaid + calc.FinalSkinRolloverAmount;
+			string verificationMessage = $"Verification: Total Pot ({roundDetails.TotalPot:C2}). Distributed: Skins ({calc.TotalSkinsPaidOut:C2}) + CTH ({calc.ActualCthPaidOut:C2}) + Overall Winners ({calc.TotalOverallWinnerPayoutPaid:C2}) + Rollover ({calc.FinalSkinRolloverAmount:C2}) = {totalDistributed:C2}.";
 
-			decimal totalDistributed = totalSkinsPaidOut + actualCthPaidOut + totalOverallWinnerPayoutPaid + finalSkinRolloverAmount;
-			string verificationMessage = $"Verification: Total Pot ({roundDetails.TotalPot:C2}). Distributed: Skins ({totalSkinsPaidOut:C2}) + CTH ({actualCthPaidOut:C2}) + Overall Winners ({totalOverallWinnerPayoutPaid:C2}) + Rollover ({finalSkinRolloverAmount:C2}) = {totalDistributed:C2}.";
-
-			var finalResponse = new CompleteRoundResponse(req.RoundId, "Finalized", roundDetails.TotalPot, skinPayoutsResponse, totalSkinsPaidOut, finalSkinRolloverAmount, cthPayoutResponse, overallWinnerPayoutsResponse, totalOverallWinnerPayoutPaid, playerPayouts, verificationMessage);
+			var finalResponse = new CompleteRoundResponse(
+				req.RoundId,
+				"Finalized",
+				roundDetails.TotalPot,
+				calc.SkinPayouts,
+				calc.TotalSkinsPaidOut,
+				calc.FinalSkinRolloverAmount,
+				calc.CthPayout,
+				calc.OverallWinnerPayouts,
+				calc.TotalOverallWinnerPayoutPaid,
+				playerPayouts,
+				verificationMessage);
 			await Send.OkAsync(finalResponse, ct);
 		}
 		catch (Exception ex)

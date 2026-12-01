@@ -55,23 +55,11 @@ public class SetGroupMemberScorerStatusRequestValidator : Validator<SetGroupMemb
 			.When(req => req.GroupId != Guid.Empty && req.MemberGolferId != Guid.Empty); // Only if IDs are valid
 	}
 
-	private async Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token)
-	{
-		if (groupId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE)",
-			new { GroupId = groupId });
-	}
+	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
+		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
 
-	private async Task<bool> GolferExistsAndIsActiveAsync(Guid golferId, CancellationToken token)
-	{
-		if (golferId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM golfers WHERE id = @GolferId AND is_deleted = FALSE)",
-			new { GolferId = golferId });
-	}
+	private Task<bool> GolferExistsAndIsActiveAsync(Guid golferId, CancellationToken token) =>
+		ValidationQueries.GolferExistsAndIsActiveAsync(_dataSource, golferId, token);
 
 	private async Task<bool> IsGolferMemberOfGroupAsync(Guid groupId, Guid memberGolferId, CancellationToken token)
 	{

@@ -1,0 +1,166 @@
+using TeeTimeTally.API.Services;
+
+namespace TeeTimeTally.Tests;
+
+public class RoundPayoutCalculatorTests
+{
+    [Fact]
+    public void Calculate_TwoPersonTeams_CarryoverSkinsAndClosingRollover_BalancesPot()
+    {
+        var teamA = Guid.NewGuid();
+        var teamB = Guid.NewGuid();
+        var teamC = Guid.NewGuid();
+
+        var a1 = Guid.NewGuid();
+        var a2 = Guid.NewGuid();
+        var b1 = Guid.NewGuid();
+        var b2 = Guid.NewGuid();
+        var c1 = Guid.NewGuid();
+        var c2 = Guid.NewGuid();
+
+        var teams = new List<PayoutTeamInput>
+        {
+            new(teamA, "Team A"),
+            new(teamB, "Team B"),
+            new(teamC, "Team C")
+        };
+
+        var participants = new List<PayoutParticipantInput>
+        {
+            new(a1, "Alice", teamA), new(a2, "Alex", teamA),
+            new(b1, "Bob", teamB), new(b2, "Ben", teamB),
+            new(c1, "Cara", teamC), new(c2, "Cole", teamC)
+        };
+
+        // Hole 1: tie (carryover); Hole 2: Team B wins $3.00 skin; Holes 3..18: all tie ($24.00 rollover)
+        var scores = new List<PayoutScoreInput>();
+        for (short hole = 1; hole <= 18; hole++)
+        {
+            if (hole == 2)
+            {
+                scores.Add(new(teamA, hole, 4));
+                scores.Add(new(teamB, hole, 3));
+                scores.Add(new(teamC, hole, 4));
+            }
+            else
+            {
+                scores.Add(new(teamA, hole, 4));
+                scores.Add(new(teamB, hole, 4));
+                scores.Add(new(teamC, hole, 4));
+            }
+        }
+
+        // 6 players * $15 = $90 pot; $1.50/hole; $10 CTH to Alice (only Alice gets CTH)
+        var result = RoundPayoutCalculator.Calculate(
+            totalPot: 90m,
+            calculatedSkinValuePerHole: 1.50m,
+            calculatedCthPayout: 10m,
+            cthWinnerGolferId: a1,
+            teams: teams,
+            participants: participants,
+            scores: scores,
+            overallWinnerTeamIds: [teamA]);
+
+        Assert.Single(result.SkinPayouts);
+        Assert.Equal(2, result.SkinPayouts[0].HoleNumber);
+        Assert.True(result.SkinPayouts[0].IsCarryOverWin);
+        Assert.Equal(3.00m, result.TotalSkinsPaidOut);
+        Assert.Equal(24.00m, result.FinalSkinRolloverAmount);
+
+        Assert.NotNull(result.CthPayout);
+        Assert.Equal(a1, result.CthPayout!.WinningGolferId);
+        Assert.Equal(10.00m, result.ActualCthPaidOut);
+
+        // Overall pool = 90 - 3 - 24 - 10 = $53.00 to Team A ($26.50 each)
+        Assert.Equal(53.00m, result.TotalOverallWinnerPayoutPaid);
+        Assert.Equal(36.50m, result.PerPlayerTotalWinnings[a1]); // 10 CTH + 26.50 overall
+        Assert.Equal(26.50m, result.PerPlayerTotalWinnings[a2]); // 26.50 overall only
+        Assert.Equal(1.50m, result.PerPlayerTotalWinnings[b1]);  // 3.00 / 2 skin
+        Assert.Equal(1.50m, result.PerPlayerTotalWinnings[b2]);
+        Assert.Equal(0m, result.PerPlayerTotalWinnings[c1]);
+    }
+
+    [Fact]
+    public void Calculate_ThreePersonTeam_RoundsRepeatingDecimalsToTwoPlaces()
+    {
+        var teamA = Guid.NewGuid();
+        var teamB = Guid.NewGuid();
+        var a1 = Guid.NewGuid();
+        var a2 = Guid.NewGuid();
+        var a3 = Guid.NewGuid();
+        var b1 = Guid.NewGuid();
+        var b2 = Guid.NewGuid();
+        var b3 = Guid.NewGuid();
+
+        var teams = new List<PayoutTeamInput> { new(teamA, "Team A"), new(teamB, "Team B") };
+        var participants = new List<PayoutParticipantInput>
+        {
+            new(a1, "A1", teamA), new(a2, "A2", teamA), new(a3, "A3", teamA),
+            new(b1, "B1", teamB), new(b2, "B2", teamB), new(b3, "B3", teamB)
+        };
+
+        var scores = new List<PayoutScoreInput>();
+        for (short hole = 1; hole <= 18; hole++)
+        {
+            scores.Add(new(teamA, hole, hole == 1 ? (short)3 : (short)4));
+            scores.Add(new(teamB, hole, 4));
+        }
+
+        // Skin on hole 1 = $5.00 -> 5 / 3 = 1.67 per player (not 1.6666666...)
+        // Overall pool = $100 - $5 (paid) - $85 (17*5 rollover) = $10 -> 10 / 3 = 3.33 per player
+        var result = RoundPayoutCalculator.Calculate(
+            totalPot: 100m,
+            calculatedSkinValuePerHole: 5.00m,
+            calculatedCthPayout: 0m,
+            cthWinnerGolferId: a1,
+            teams: teams,
+            participants: participants,
+            scores: scores,
+            overallWinnerTeamIds: [teamA]);
+
+        Assert.Null(result.CthPayout);
+        Assert.Equal(0m, result.ActualCthPaidOut);
+
+        var breakdown = result.PerPlayerBreakdowns[a1];
+        Assert.Equal(1.67m, breakdown.SkinsWinnings);
+        Assert.Equal(3.33m, breakdown.OverallWinnings);
+        Assert.Equal(5.00m, result.PerPlayerTotalWinnings[a1]);
+    }
+
+    [Fact]
+    public void Calculate_ThirtyPlayers_TenThreePersonTeams_CalculatesAllParticipants()
+    {
+        var teams = Enumerable.Range(1, 10)
+            .Select(i => new PayoutTeamInput(Guid.NewGuid(), $"Team {i}"))
+            .ToList();
+
+        var participants = teams
+            .SelectMany(t => Enumerable.Range(1, 3).Select(j => new PayoutParticipantInput(Guid.NewGuid(), $"{t.TeamNameOrNumber}-P{j}", t.Id)))
+            .ToList();
+
+        var scores = new List<PayoutScoreInput>();
+        for (short hole = 1; hole <= 18; hole++)
+        {
+            for (int t = 0; t < teams.Count; t++)
+            {
+                scores.Add(new(teams[t].Id, hole, t == 0 ? (short)3 : (short)4));
+            }
+        }
+
+        var result = RoundPayoutCalculator.Calculate(
+            totalPot: 450m,
+            calculatedSkinValuePerHole: 5m,
+            calculatedCthPayout: 15m,
+            cthWinnerGolferId: participants[0].GolferId,
+            teams: teams,
+            participants: participants,
+            scores: scores,
+            overallWinnerTeamIds: [teams[0].Id]);
+
+        Assert.Equal(30, result.PerPlayerBreakdowns.Count);
+        Assert.Equal(90m, result.TotalSkinsPaidOut);
+        Assert.Equal(0m, result.FinalSkinRolloverAmount);
+        Assert.Equal(15m, result.ActualCthPaidOut);
+        Assert.Equal(345m, result.TotalOverallWinnerPayoutPaid);
+    }
+}

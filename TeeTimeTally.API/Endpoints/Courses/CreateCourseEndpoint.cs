@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using FastEndpoints;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using TeeTimeTally.API.Auth;
@@ -8,6 +9,19 @@ namespace TeeTimeTally.API.Endpoints.Courses;
 
 public record CreateCourseRequest(string Name, int CthHoleNumber);
 public record CreateCourseResponse(Guid Id, string Name, short CthHoleNumber, DateTime CreatedAt, DateTime UpdatedAt);
+
+public class CreateCourseRequestValidator : Validator<CreateCourseRequest>
+{
+	public CreateCourseRequestValidator()
+	{
+		RuleFor(x => x.Name)
+			.NotEmpty().WithMessage("Course name is required.")
+			.MaximumLength(100).WithMessage("Course name cannot exceed 100 characters.");
+
+		RuleFor(x => x.CthHoleNumber)
+			.InclusiveBetween(1, 18).WithMessage("CTH hole number must be between 1 and 18.");
+	}
+}
 
 [HttpPost("/courses"), Authorize(Policy = AuthPolicies.AdminOnly)]
 public class CreateCourseEndpoint(

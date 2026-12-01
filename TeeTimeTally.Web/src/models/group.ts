@@ -24,7 +24,7 @@ export interface Group {
   name: string;
   defaultCourseId: string | null;
   activeFinancialConfiguration: GroupFinancialConfiguration | null;
-  createdByGolferId: string;
+  createdByGolferId: string | null;
   createdAt: string;
   updatedAt: string;
   isDeleted: boolean;

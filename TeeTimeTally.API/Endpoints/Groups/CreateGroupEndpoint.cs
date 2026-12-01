@@ -1,5 +1,6 @@
 ﻿using Dapper;
 using FastEndpoints;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Npgsql;
 using TeeTimeTally.API.Auth;
@@ -18,6 +19,21 @@ public record CreateGroupRequest(
 	Guid? DefaultCourseId,
 	CreateGroupFinancialConfigurationInputDTO? OptionalInitialFinancials
 );
+
+public class CreateGroupRequestValidator : Validator<CreateGroupRequest>
+{
+	public CreateGroupRequestValidator(NpgsqlDataSource dataSource)
+	{
+		RuleFor(x => x.Name)
+			.NotEmpty().WithMessage("Group name is required.")
+			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.");
+
+		RuleFor(x => x.DefaultCourseId)
+			.MustAsync(async (courseId, ct) =>
+				!courseId.HasValue || await ValidationQueries.CourseExistsAndIsActiveAsync(dataSource, courseId.Value, ct))
+			.WithMessage("Selected default course does not exist or is deleted.");
+	}
+}
 
 [HttpPost("/groups"), Authorize]
 public class CreateGroupEndpoint(
@@ -133,12 +149,13 @@ public class CreateGroupEndpoint(
 		{
 			await transaction.RollbackAsync(ct);
 			logger.LogError(ex, "Database error during group creation transaction. SQLState: {SqlState}", ex.SqlState);
-			await Send.ResultAsync(TypedResults.Problem(
-				title: ex.SqlState == "23505" ? "Conflict" : "Database Error",
-				detail: ex.SqlState == "23505"
-					? $"A group with the name '{req.Name}' already exists or another unique constraint was violated."
-					: "An unexpected database error occurred.",
-				statusCode: ex.SqlState == "23505" ? StatusCodes.Status409Conflict : StatusCodes.Status500InternalServerError));
+			var (title, detail, status) = ex.SqlState switch
+			{
+				"23505" => ("Conflict", $"A group with the name '{req.Name}' already exists or another unique constraint was violated.", StatusCodes.Status409Conflict),
+				"23503" => ("Bad Request", "Referenced default course or golfer does not exist.", StatusCodes.Status400BadRequest),
+				_ => ("Database Error", "An unexpected database error occurred.", StatusCodes.Status500InternalServerError)
+			};
+			await Send.ResultAsync(TypedResults.Problem(title: title, detail: detail, statusCode: status));
 		}
 		catch (Exception ex)
 		{

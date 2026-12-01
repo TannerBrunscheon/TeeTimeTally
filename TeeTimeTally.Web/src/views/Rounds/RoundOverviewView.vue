@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
@@ -52,11 +52,23 @@ async function loadRound() {
   }
 }
 
+let successTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+onUnmounted(() => {
+  if (successTimeoutId !== null) {
+    clearTimeout(successTimeoutId);
+  }
+});
+
 async function handleBatchScoreUpdate(scoresToSubmit: TeamHoleScoreRequest[]) {
   if (!round.value || scoresToSubmit.length === 0) return;
   isSavingScores.value = true;
   errorMessage.value = null;
   successMessage.value = null;
+  if (successTimeoutId !== null) {
+    clearTimeout(successTimeoutId);
+    successTimeoutId = null;
+  }
   try {
     const res = await roundsApi.submitScores(round.value.roundId, { scoresToSubmit });
     const count = res.scoresProcessedSuccessfully ?? scoresToSubmit.length;
@@ -66,7 +78,10 @@ async function handleBatchScoreUpdate(scoresToSubmit: TeamHoleScoreRequest[]) {
         : `Saved ${count} ${count === 1 ? 'score' : 'scores'}.`;
     round.value = await roundsApi.getRoundById(props.roundId);
     scorecardRef.value?.markAsPristine();
-    setTimeout(() => (successMessage.value = null), 3000);
+    successTimeoutId = setTimeout(() => {
+      successMessage.value = null;
+      successTimeoutId = null;
+    }, 3000);
   } catch (err) {
     errorMessage.value = getErrorMessage(err, 'Failed to save scores.');
   } finally {
