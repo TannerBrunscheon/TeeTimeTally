@@ -39,3 +39,5 @@ _None currently in progress._
 | `008` | [Course Par & To-Par Scoring](todo/008-course-par-and-to-par-scoring/README.md) | Store hole pars on courses and show `+3` / `E` / `-1` badges |
 | `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
 | `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |
+| `012` | [Codebase Cleanup & Soundness Audit](todo/012-codebase-cleanup/README.md) | Critic findings: 3-player rounding, `CompleteRound` lock, `GroupContracts` `Guid?`, email index, validators |
+| `013` | [.NET 11 / C# 15 Union Types & `using`](todo/013-dotnet-11-unions-and-using/README.md) | Adopt C# 15 `union` outcomes and consolidate `using` connection/transaction boilerplate |
