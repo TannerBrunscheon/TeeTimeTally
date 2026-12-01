@@ -20,8 +20,8 @@ public sealed record RoundPayoutCalculationResult(
 
 public static class RoundPayoutCalculator
 {
-	private static decimal RoundCents(decimal value) =>
-		Math.Round(value, 2, MidpointRounding.AwayFromZero);
+	private static decimal FloorCents(decimal value) =>
+		value <= 0m ? 0m : Math.Floor(value * 100m) / 100m;
 
 	public static RoundPayoutCalculationResult Calculate(
 		decimal totalPot,
@@ -43,17 +43,18 @@ public static class RoundPayoutCalculator
 			.ToDictionary(g => g.Key, g => g.ToDictionary(s => s.TeamId, s => s.Score));
 
 		var skinPayouts = new List<SkinPayoutDetailResponse>();
+		var teamSkinsWon = teams.ToDictionary(t => t.Id, _ => 0m);
 		var perPlayerSkins = participants.ToDictionary(p => p.GolferId, _ => 0m);
 		var perPlayerCth = participants.ToDictionary(p => p.GolferId, _ => 0m);
 		var perPlayerOverall = participants.ToDictionary(p => p.GolferId, _ => 0m);
 
-		decimal totalSkinsPaidOut = 0;
-		decimal currentCarryOverSkinValue = 0;
+		decimal nominalSkinsWon = 0m;
+		decimal currentCarryOverSkinValue = 0m;
 
 		for (short holeNumber = 1; holeNumber <= 18; holeNumber++)
 		{
 			decimal skinValueAtStake = calculatedSkinValuePerHole + currentCarryOverSkinValue;
-			currentCarryOverSkinValue = 0;
+			currentCarryOverSkinValue = 0m;
 
 			if (!scoresByHoleThenTeam.TryGetValue(holeNumber, out var scoresForHole) || scoresForHole.Count == 0)
 				continue;
@@ -73,16 +74,8 @@ public static class RoundPayoutCalculator
 					holeNumber,
 					skinValueAtStake,
 					skinValueAtStake > calculatedSkinValuePerHole));
-				totalSkinsPaidOut += skinValueAtStake;
-
-				if (participantsByTeam.TryGetValue(winningTeamId, out var members) && members.Count > 0)
-				{
-					decimal share = skinValueAtStake / members.Count;
-					foreach (var member in members)
-					{
-						perPlayerSkins[member.GolferId] += share;
-					}
-				}
+				teamSkinsWon[winningTeamId] += skinValueAtStake;
+				nominalSkinsWon += skinValueAtStake;
 			}
 			else
 			{
@@ -90,47 +83,66 @@ public static class RoundPayoutCalculator
 			}
 		}
 
-		decimal finalSkinRolloverAmount = currentCarryOverSkinValue;
+		// Divide each team's cumulative skin winnings once to avoid multi-hole decimal fraction drift.
+		foreach (var team in teams)
+		{
+			if (teamSkinsWon[team.Id] <= 0m) continue;
+			if (!participantsByTeam.TryGetValue(team.Id, out var members) || members.Count == 0) continue;
+
+			decimal perPlayerShare = FloorCents(teamSkinsWon[team.Id] / members.Count);
+			foreach (var member in members)
+			{
+				perPlayerSkins[member.GolferId] += perPlayerShare;
+			}
+		}
+
+		decimal unclaimedClosingRollover = currentCarryOverSkinValue;
 
 		CthPayoutDetailResponse? cthPayout = null;
-		decimal actualCthPaidOut = 0;
-		if (calculatedCthPayout > 0 &&
+		decimal actualCthPaidOut = 0m;
+		if (calculatedCthPayout > 0m &&
 			participantsById.TryGetValue(cthWinnerGolferId, out var cthWinnerProfile) &&
 			teamsById.TryGetValue(cthWinnerProfile.TeamId, out var cthWinningTeamInfo))
 		{
-			actualCthPaidOut = RoundCents(calculatedCthPayout);
+			actualCthPaidOut = FloorCents(calculatedCthPayout);
 			cthPayout = new CthPayoutDetailResponse(
 				cthWinnerGolferId,
 				cthWinnerProfile.FullName,
 				cthWinningTeamInfo.Id,
 				cthWinningTeamInfo.TeamNameOrNumber,
 				actualCthPaidOut);
-			perPlayerCth[cthWinnerGolferId] = RoundCents(perPlayerCth[cthWinnerGolferId] + actualCthPaidOut);
+			perPlayerCth[cthWinnerGolferId] += actualCthPaidOut;
 		}
 
-		decimal overallWinnerPayoutPool = totalPot - totalSkinsPaidOut - finalSkinRolloverAmount - actualCthPaidOut;
+		decimal overallWinnerPayoutPool = totalPot - nominalSkinsWon - unclaimedClosingRollover - actualCthPaidOut;
 		var overallWinnerPayouts = new List<OverallWinnerPayoutResponse>();
-		decimal totalOverallWinnerPayoutPaid = 0;
 
-		if (overallWinnerPayoutPool > 0 && overallWinnerTeamIds.Count > 0)
+		if (overallWinnerPayoutPool > 0m && overallWinnerTeamIds.Count > 0)
 		{
-			decimal payoutPerWinningTeam = RoundCents(overallWinnerPayoutPool / overallWinnerTeamIds.Count);
+			decimal teamAllocation = FloorCents(overallWinnerPayoutPool / overallWinnerTeamIds.Count);
 
 			foreach (var winnerTeamId in overallWinnerTeamIds)
 			{
+				if (!participantsByTeam.TryGetValue(winnerTeamId, out var members) || members.Count == 0)
+				{
+					overallWinnerPayouts.Add(new OverallWinnerPayoutResponse(
+						winnerTeamId,
+						teamsById[winnerTeamId].TeamNameOrNumber,
+						0m));
+					continue;
+				}
+
+				decimal perPlayerShare = FloorCents(teamAllocation / members.Count);
+				decimal teamActualPaid = perPlayerShare * members.Count;
+
 				overallWinnerPayouts.Add(new OverallWinnerPayoutResponse(
 					winnerTeamId,
 					teamsById[winnerTeamId].TeamNameOrNumber,
-					payoutPerWinningTeam));
-				totalOverallWinnerPayoutPaid += payoutPerWinningTeam;
+					teamActualPaid));
 
-				if (participantsByTeam.TryGetValue(winnerTeamId, out var members) && members.Count > 0)
+				foreach (var member in members)
 				{
-					decimal share = payoutPerWinningTeam / members.Count;
-					foreach (var member in members)
-					{
-						perPlayerOverall[member.GolferId] += share;
-					}
+					perPlayerOverall[member.GolferId] += perPlayerShare;
 				}
 			}
 		}
@@ -141,22 +153,30 @@ public static class RoundPayoutCalculator
 		foreach (var participant in participants)
 		{
 			var breakdown = new PlayerPayoutBreakdown(
-				SkinsWinnings: RoundCents(perPlayerSkins[participant.GolferId]),
-				CthWinnings: RoundCents(perPlayerCth[participant.GolferId]),
-				OverallWinnings: RoundCents(perPlayerOverall[participant.GolferId]));
+				SkinsWinnings: FloorCents(perPlayerSkins[participant.GolferId]),
+				CthWinnings: FloorCents(perPlayerCth[participant.GolferId]),
+				OverallWinnings: FloorCents(perPlayerOverall[participant.GolferId]));
 			perPlayerBreakdowns[participant.GolferId] = breakdown;
-			perPlayerTotals[participant.GolferId] = RoundCents(
-				breakdown.SkinsWinnings + breakdown.CthWinnings + breakdown.OverallWinnings);
+			perPlayerTotals[participant.GolferId] = breakdown.SkinsWinnings + breakdown.CthWinnings + breakdown.OverallWinnings;
 		}
+
+		decimal actualSkinsPaidOut = perPlayerBreakdowns.Values.Sum(b => b.SkinsWinnings);
+		decimal actualOverallPaidOut = perPlayerBreakdowns.Values.Sum(b => b.OverallWinnings);
+
+		decimal unallocatedSkinsChange = Math.Max(0m, nominalSkinsWon - actualSkinsPaidOut);
+		decimal unallocatedOverallChange = overallWinnerPayoutPool > 0m
+			? Math.Max(0m, overallWinnerPayoutPool - actualOverallPaidOut)
+			: 0m;
+		decimal finalRolloverAmount = unclaimedClosingRollover + unallocatedSkinsChange + unallocatedOverallChange;
 
 		return new RoundPayoutCalculationResult(
 			SkinPayouts: skinPayouts,
-			TotalSkinsPaidOut: totalSkinsPaidOut,
-			FinalSkinRolloverAmount: finalSkinRolloverAmount,
+			TotalSkinsPaidOut: actualSkinsPaidOut,
+			FinalSkinRolloverAmount: finalRolloverAmount,
 			CthPayout: cthPayout,
 			ActualCthPaidOut: actualCthPaidOut,
 			OverallWinnerPayouts: overallWinnerPayouts,
-			TotalOverallWinnerPayoutPaid: totalOverallWinnerPayoutPaid,
+			TotalOverallWinnerPayoutPaid: actualOverallPaidOut,
 			PerPlayerBreakdowns: perPlayerBreakdowns,
 			PerPlayerTotalWinnings: perPlayerTotals);
 	}

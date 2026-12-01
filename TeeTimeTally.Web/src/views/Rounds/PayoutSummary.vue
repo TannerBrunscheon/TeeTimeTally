@@ -128,7 +128,7 @@ const isBalanced = computed(
           <div>
             <div class="fw-bold">Unclaimed Skins Rollover</div>
             <div class="small text-muted">
-              Tied skins on the closing hole(s) were not won and remain in the pot.
+              Unclaimed closing-hole skins and any unsplit rounding change remain in the pot.
             </div>
           </div>
         </div>

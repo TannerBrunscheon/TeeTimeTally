@@ -81,7 +81,7 @@ public class RoundPayoutCalculatorTests
     }
 
     [Fact]
-    public void Calculate_ThreePersonTeam_RoundsRepeatingDecimalsToTwoPlaces()
+    public void Calculate_ThreePersonTeam_FloorsRepeatingDecimalsAndRollsLeftoverToPot()
     {
         var teamA = Guid.NewGuid();
         var teamB = Guid.NewGuid();
@@ -106,8 +106,9 @@ public class RoundPayoutCalculatorTests
             scores.Add(new(teamB, hole, 4));
         }
 
-        // Skin on hole 1 = $5.00 -> 5 / 3 = 1.67 per player (not 1.6666666...)
-        // Overall pool = $100 - $5 (paid) - $85 (17*5 rollover) = $10 -> 10 / 3 = 3.33 per player
+        // Skin on hole 1 = $5.00 -> floor($5.00 / 3) = $1.66 * 3 = $4.98 ($0.02 leftover)
+        // Overall pool = $100 - $5 - $85 (17*5 closing rollover) = $10 -> floor($10 / 3) = $3.33 * 3 = $9.99 ($0.01 leftover)
+        // Final rollover = $85.00 + $0.02 + $0.01 = $85.03; exact cash balance = $100.00
         var result = RoundPayoutCalculator.Calculate(
             totalPot: 100m,
             calculatedSkinValuePerHole: 5.00m,
@@ -122,9 +123,17 @@ public class RoundPayoutCalculatorTests
         Assert.Equal(0m, result.ActualCthPaidOut);
 
         var breakdown = result.PerPlayerBreakdowns[a1];
-        Assert.Equal(1.67m, breakdown.SkinsWinnings);
+        Assert.Equal(1.66m, breakdown.SkinsWinnings);
         Assert.Equal(3.33m, breakdown.OverallWinnings);
-        Assert.Equal(5.00m, result.PerPlayerTotalWinnings[a1]);
+        Assert.Equal(4.99m, result.PerPlayerTotalWinnings[a1]);
+        Assert.Equal(4.98m, result.TotalSkinsPaidOut);
+        Assert.Equal(9.99m, result.TotalOverallWinnerPayoutPaid);
+        Assert.Equal(85.03m, result.FinalSkinRolloverAmount);
+
+        decimal poolSum = result.TotalSkinsPaidOut + result.ActualCthPaidOut + result.TotalOverallWinnerPayoutPaid + result.FinalSkinRolloverAmount;
+        decimal playerSum = result.PerPlayerTotalWinnings.Values.Sum() + result.FinalSkinRolloverAmount;
+        Assert.Equal(100.00m, poolSum);
+        Assert.Equal(100.00m, playerSum);
     }
 
     [Fact]
