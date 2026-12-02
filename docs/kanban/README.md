@@ -34,6 +34,7 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | # | Card | Summary |
 | :--- | :--- | :--- |
 | `015` | [Remove Legacy Railway JSONs](in-progress/015-remove-legacy-railway-json/README.md) | Delete deprecated `build/Railway/*.railway.json`, update `watchPatterns`, ignore `.cac-migration.json` |
+| `016` | [Rename `Vue` to `UI` & Manage `API_INTERNAL_URL`](in-progress/016-ui-rename-and-private-api-url/README.md) | Rename `Vue` -> `UI`, switch IaC to `preserve()`, set `API_INTERNAL_URL`, drop `test` `VITE_API_URL` |
 
 ### Todo (Proposed)
 | # | Card | Summary |
