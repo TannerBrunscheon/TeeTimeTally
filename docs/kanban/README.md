@@ -31,7 +31,9 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | `014` | [Port TeeTimeTally to Railway IaC](done/014-railway-iac-migration/README.md) | Migrate to `.railway/railway.ts`, dual-environment `railwayapp/config@v1` GitOps, and cutover checklist |
 
 ### In Progress (`develop` / Dev)
-_None currently in progress._
+| # | Card | Summary |
+| :--- | :--- | :--- |
+| `015` | [Remove Legacy Railway JSONs](in-progress/015-remove-legacy-railway-json/README.md) | Delete deprecated `build/Railway/*.railway.json`, update `watchPatterns`, ignore `.cac-migration.json` |
 
 ### Todo (Proposed)
 | # | Card | Summary |
