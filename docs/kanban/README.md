@@ -27,12 +27,11 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | `004` | [Dependency & Runtime Upgrades](done/004-dependency-and-runtime-upgrades/README.md) | FastEndpoints 9, Pinia 4, Flyway 13, Node 26, `vue-tsc` 3.3, `oxlint` 1.95 (PRs #21–#44) |
 | `005` | [Kanban Docs Reorganization](done/005-kanban-docs-reorganization/README.md) | Reorganized `docs/` into `docs/kanban/` and enforced PR card-movement rules (PR #45) |
 | `009` | [Misc UX & DB Improvements](done/009-misc-ux-and-db-improvements/README.md) | `?groupId` shortcut, Select All/Clear, 1-tap randomize, pagination, and FK indexes (`V4`) |
+| `012` | [Codebase Cleanup & Soundness Audit](done/012-codebase-cleanup/README.md) | 3-player rounding, `CompleteRound` lock, `GroupContracts` `Guid?`, `V5` email index, validators, UI fixes, payout tests |
+| `014` | [Port TeeTimeTally to Railway IaC](done/014-railway-iac-migration/README.md) | Migrate to `.railway/railway.ts`, dual-environment `railwayapp/config@v1` GitOps, and cutover checklist |
 
 ### In Progress (`develop` / Dev)
-| # | Card | Summary |
-| :--- | :--- | :--- |
-| `012` | [Codebase Cleanup & Soundness Audit](in-progress/012-codebase-cleanup/README.md) | 3-player rounding, `CompleteRound` lock, `GroupContracts` `Guid?`, `V5` email index, validators, UI fixes, payout tests |
-| `014` | [Port TeeTimeTally to Railway IaC](in-progress/014-railway-iac-migration/README.md) | Migrate to `.railway/railway.ts`, dual-environment `railwayapp/config@v1` GitOps, and cutover checklist |
+_None currently in progress._
 
 ### Todo (Proposed)
 | # | Card | Summary |
