@@ -32,6 +32,7 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | # | Card | Summary |
 | :--- | :--- | :--- |
 | `012` | [Codebase Cleanup & Soundness Audit](in-progress/012-codebase-cleanup/README.md) | 3-player rounding, `CompleteRound` lock, `GroupContracts` `Guid?`, `V5` email index, validators, UI fixes, payout tests |
+| `014` | [Port TeeTimeTally to Railway IaC](in-progress/014-railway-iac-migration/README.md) | Migrate to `.railway/railway.ts`, dual-environment `railwayapp/config@v1` GitOps, and cutover checklist |
 
 ### Todo (Proposed)
 | # | Card | Summary |
