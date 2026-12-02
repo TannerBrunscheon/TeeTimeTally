@@ -96,9 +96,9 @@ public class CreateGolferEndpoint(
 			await using var connection = await _dataSource.OpenConnectionAsync(ct);
 			newGolferProfile = await connection.QuerySingleAsync<CreateGolferResponse>(insertSql, new
 			{
-				req.FullName,
-				req.Email,
-				Auth0UserId = string.IsNullOrWhiteSpace(req.Auth0UserId) ? null : req.Auth0UserId // Ensure NULL if empty/whitespace
+				FullName = req.FullName.Trim(),
+				Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim().ToLowerInvariant(),
+				Auth0UserId = string.IsNullOrWhiteSpace(req.Auth0UserId) ? null : req.Auth0UserId.Trim() // Ensure NULL if empty/whitespace
 			});
 		}
 		catch (PostgresException ex) when (ex.SqlState == "23505") // Unique_violation

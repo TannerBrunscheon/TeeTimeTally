@@ -80,13 +80,8 @@ public class UpdateGroupRequestValidator : Validator<UpdateGroupRequest>
 		});
 	}
 
-	private async Task<bool> CourseExistsAndIsActiveAsync(Guid courseId, CancellationToken token)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM courses WHERE id = @CourseId AND is_deleted = FALSE)",
-			new { CourseId = courseId });
-	}
+	private Task<bool> CourseExistsAndIsActiveAsync(Guid courseId, CancellationToken token) =>
+		ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId, token);
 
 	private async Task<bool> FinancialConfigExistsAndIsValidatedForGroupAsync(Guid configId, Guid groupId, CancellationToken token)
 	{
@@ -188,7 +183,6 @@ public class UpdateGroupEndpoint(
 			var updateSetClauses = new List<string>();
 			var updateParameters = new DynamicParameters();
 			updateParameters.Add("GroupId", groupIdFromRoute);
-			updateParameters.Add("UpdatedAt", DateTime.UtcNow);
 
 			if (req.Name != null)
 			{
@@ -208,7 +202,6 @@ public class UpdateGroupEndpoint(
 
 			if (updateSetClauses.Count != 0)
 			{
-				updateSetClauses.Add("updated_at = @UpdatedAt");
 				string updateGroupSql = $"UPDATE groups SET {string.Join(", ", updateSetClauses)} WHERE id = @GroupId AND is_deleted = FALSE;";
 				await connection.ExecuteAsync(updateGroupSql, updateParameters, transaction);
 			}

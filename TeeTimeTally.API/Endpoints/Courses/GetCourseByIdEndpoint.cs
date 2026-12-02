@@ -36,7 +36,7 @@ public class GetCourseByIdEndpoint(NpgsqlDataSource dataSource, ILogger<GetCours
                    created_at AS CreatedAt, 
                    updated_at AS UpdatedAt
             FROM courses
-            WHERE id = @Id;";
+            WHERE id = @Id AND is_deleted = FALSE;";
 
 		GetSingleCourseResponse? course;
 

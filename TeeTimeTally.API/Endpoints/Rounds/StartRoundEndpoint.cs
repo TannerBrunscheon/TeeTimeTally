@@ -131,6 +131,7 @@ public class StartRoundEndpoint(
 		}
 
 		Guid newRoundId;
+		DateTime createdAt;
 		var teamResponses = new List<RoundTeamResponse>();
 
 		await using var transaction = await connection.BeginTransactionAsync(ct);
@@ -144,8 +145,8 @@ public class StartRoundEndpoint(
                 VALUES (@GroupId, @CourseId, @FinancialConfigurationId, @RoundDate, @Status::round_status_enum, 
                         @NumPlayers, @TotalPot, @CalculatedSkinValuePerHole, @CalculatedCthPayout, 
                         @CreatedByGolferId, FALSE, NULL)
-                RETURNING id;";
-			newRoundId = await connection.ExecuteScalarAsync<Guid>(insertRoundSql, new
+                RETURNING id, created_at;";
+			(newRoundId, createdAt) = await connection.QuerySingleAsync<(Guid, DateTime)>(insertRoundSql, new
 			{
 				req.GroupId,
 				req.CourseId,
@@ -213,7 +214,7 @@ public class StartRoundEndpoint(
 			CalculatedSkinValuePerHole: skinValuePerHole,
 			CalculatedCthPayout: cthPayoutValue,
 			TeamsInRound: teamResponses,
-			CreatedAt: DateTime.UtcNow // Ideally from DB RETURNING if round.created_at is returned
+			CreatedAt: createdAt
 		);
 
 		await Send.ResponseAsync(response, StatusCodes.Status201Created, ct);
@@ -265,14 +266,8 @@ public class StartRoundRequestValidator : Validator<StartRoundRequest>
 		});
 	}
 
-	private async Task<bool> DoesCourseExistAndIsActiveAsync(Guid courseId, CancellationToken token)
-	{
-		if (courseId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM courses WHERE id = @CourseId AND is_deleted = FALSE)",
-			new { CourseId = courseId });
-	}
+	private Task<bool> DoesCourseExistAndIsActiveAsync(Guid courseId, CancellationToken token) =>
+		ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId, token);
 
 	private async Task<bool> AreAllGolfersValidAndMembersAsync(List<Guid> golferIds, Guid groupId, CancellationToken token)
 	{

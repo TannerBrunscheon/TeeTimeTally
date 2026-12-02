@@ -52,6 +52,14 @@ const tiedTeamIds = computed(() => {
 
 const getScore = (teamId: string, holeNumber: number) => localScores.value[teamId]?.[holeNumber];
 
+function clearDirtyScore(teamId: string, holeNumber: number) {
+  if (!dirtyScores.value[teamId]?.[holeNumber]) return;
+  delete dirtyScores.value[teamId][holeNumber];
+  if (Object.keys(dirtyScores.value[teamId]).length === 0) {
+    delete dirtyScores.value[teamId];
+  }
+}
+
 function onScoreInput(teamId: string, holeNumber: number, event: Event) {
   if (props.readonly) return;
   const input = event.target as HTMLInputElement;
@@ -60,6 +68,7 @@ function onScoreInput(teamId: string, holeNumber: number, event: Event) {
 
   if (value === '') {
     localScores.value[teamId][holeNumber] = null;
+    clearDirtyScore(teamId, holeNumber);
     return;
   }
 
@@ -69,11 +78,8 @@ function onScoreInput(teamId: string, holeNumber: number, event: Event) {
     if (score !== originalScore) {
       if (!dirtyScores.value[teamId]) dirtyScores.value[teamId] = {};
       dirtyScores.value[teamId][holeNumber] = score;
-    } else if (dirtyScores.value[teamId]?.[holeNumber]) {
-      delete dirtyScores.value[teamId][holeNumber];
-      if (Object.keys(dirtyScores.value[teamId]).length === 0) {
-        delete dirtyScores.value[teamId];
-      }
+    } else {
+      clearDirtyScore(teamId, holeNumber);
     }
   }
 }
