@@ -1,4 +1,13 @@
-import { database, defineRailway, github, group, project, service, volume } from "railway/iac";
+import {
+  database,
+  defineRailway,
+  github,
+  group,
+  preserve,
+  project,
+  service,
+  volume,
+} from "railway/iac";
 
 /**
  * TeeTimeTally Railway Infrastructure as Code (.railway/railway.ts).
@@ -6,8 +15,9 @@ import { database, defineRailway, github, group, project, service, volume } from
  * Supports both Railway `test` (tracking `develop`, app sleeping enabled)
  * and `prod` (tracking `main`, always awake, custom domain `teetimetally.com`).
  *
- * Variables are intentionally left unmanaged (`variables: { managed: false }`)
- * so existing Auth0, DB, and Flyway secrets stay in Railway and never touch Git.
+ * Existing Auth0, Postgres, and Flyway credentials stay in Railway via `preserve()`,
+ * while `API_INTERNAL_URL` is declared in code so Caddy proxies `/api/*` over Railway's
+ * private network and draws the `API -> UI` dependency arrow automatically.
  */
 export default defineRailway((ctx) => {
   const isProd = ctx.environment === "prod";
@@ -61,6 +71,17 @@ export default defineRailway((ctx) => {
     networking: {
       privateNetworkEndpoint: "teetimetally-8267730b",
     },
+    env: {
+      FLYWAY_PASSWORD: preserve(),
+      FLYWAY_URL: preserve(),
+      FLYWAY_USER: preserve(),
+      PGHOST: preserve(),
+      PGPORT: preserve(),
+      POSTGRES_DB: preserve(),
+      POSTGRES_PASSWORD: preserve(),
+      POSTGRES_USER: preserve(),
+      RAILWAY_DOCKERFILE_PATH: preserve(),
+    },
   });
 
   const api = service("API", {
@@ -78,7 +99,6 @@ export default defineRailway((ctx) => {
         "/TeeTimeTally.API/**",
         "/Directory.Packages.props",
         "/build/Dockerfiles/API.Dockerfile",
-        "/build/Railway/api.railway.json",
       ],
     },
     healthcheck: "/health",
@@ -104,9 +124,26 @@ export default defineRailway((ctx) => {
     networking: {
       privateNetworkEndpoint: "teetimetally",
     },
+    env: {
+      "Auth0:Audience": preserve(),
+      "Auth0:Domain": preserve(),
+      DBConnectionString: preserve(),
+      PGHOST: preserve(),
+      PORT: preserve(),
+      POSTGRES_DB: preserve(),
+      POSTGRES_PASSWORD: preserve(),
+      POSTGRES_USER: preserve(),
+      ...(isProd
+        ? {}
+        : {
+            "Auth:BootstrapAdminEmail": preserve(),
+            Cors__AllowedOrigins__0: preserve(),
+            Cors__AllowedOrigins__1: preserve(),
+          }),
+    },
   });
 
-  const vue = service("Vue", {
+  const ui = service("UI", {
     source: repoSource,
     build: {
       builder: "DOCKERFILE",
@@ -115,7 +152,6 @@ export default defineRailway((ctx) => {
         "/TeeTimeTally.Web/**",
         "/build/Dockerfiles/Web.Dockerfile",
         "/build/Dockerfiles/Caddyfile",
-        "/build/Railway/web.railway.json",
       ],
     },
     replicas: { "us-east4-eqdc4a": 1 },
@@ -130,15 +166,22 @@ export default defineRailway((ctx) => {
     networking: {
       privateNetworkEndpoint: "teetimetallyvue",
     },
+    env: {
+      PORT: preserve(),
+      VITE_AUTH0_AUDIENCE: preserve(),
+      VITE_AUTH0_CLIENT_ID: preserve(),
+      VITE_AUTH0_DOMAIN: preserve(),
+      // Route all /api/* browser traffic via Caddy over Railway private networking (0 public API egress).
+      API_INTERNAL_URL: "http://${{API.RAILWAY_PRIVATE_DOMAIN}}:8080",
+    },
     ...(isProd ? { domains: [{ domain: "teetimetally.com", port: 8080 }] } : {}),
   });
 
-  const frontendGroup = group("Frontend", [vue]);
+  const frontendGroup = group("Frontend", [ui]);
   const apiGroup = group("API", [api]);
   const databaseGroup = group("Database", [databaseService, flyway]);
 
   return project("TeeTimeTally", {
-    variables: { managed: false },
     resources: [slaveVolume, frontendGroup, apiGroup, databaseGroup],
-  } as Parameters<typeof project>[1]);
+  });
 });
