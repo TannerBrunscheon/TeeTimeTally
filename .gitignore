@@ -85,4 +85,5 @@ appsettings.Local.json
 # Railway IaC root Node packages & ephemeral plan outputs
 /node_modules/
 railway-plan.json
+.railway/.cac-migration.json
 
