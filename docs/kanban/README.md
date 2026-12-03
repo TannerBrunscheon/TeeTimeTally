@@ -44,7 +44,6 @@ _None currently in progress._
 | `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
 | `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |
 | `013` | [.NET 11 / C# 15 Union Types & `using`](todo/013-dotnet-11-unions-and-using/README.md) | Adopt C# 15 `union` outcomes and consolidate `using` connection/transaction boilerplate |
-| `017` | [Scramble Handicaps & Push-Down Payouts](todo/017-scramble-handicaps-and-balanced-payouts/README.md) | Joint Round-FE handicap offsets, guest shrinkage, Net Leaderboard splits, and Net Skins *(builds on `020`)* |
 | `018` | [Flighted Tournaments](todo/018-flighted-tournaments/README.md) | Tournament organizer metadata, NCalc flight/payout validator, USGA tiebreakers & public leaderboards *(builds on `019`–`021`)* |
 | `019` | [Round Setup Settings Gear & Flexible Team Sizes](todo/019-round-setup-settings-gear-and-team-sizes/README.md) | Settings gear dropdown (`1..4` base team size + odd-team splits), keeping Prepare & Randomize clean |
 | `020` | [Optional CTH, Optional Skins & Multi-Place Payouts](todo/020-optional-cth-skins-and-multi-place-payouts/README.md) | Toggle CTH & Skins on/off and support Top-2/Top-3 payout splits with tie-sharing |
