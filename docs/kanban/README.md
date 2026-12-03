@@ -44,4 +44,5 @@ _None currently in progress._
 | `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
 | `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |
 | `013` | [.NET 11 / C# 15 Union Types & `using`](todo/013-dotnet-11-unions-and-using/README.md) | Adopt C# 15 `union` outcomes and consolidate `using` connection/transaction boilerplate |
+| `017` | [Scramble Handicaps & Push-Down Payouts](todo/017-scramble-handicaps-and-balanced-payouts/README.md) | Joint Round-FE handicap offsets, Weighted Overall (+underpowered boost) vs. Per-Hole Net Skins *(paired with `022`)* |
 | `022` | [Admin Course Data Import & External API Sync](todo/022-admin-course-data-import/README.md) | `/admin` course lookup & import via GolfCourseAPI / GolfCore / OpenGolfAPI (`9×2` loop, pars, slope, GPS) |
