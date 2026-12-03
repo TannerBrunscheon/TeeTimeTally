@@ -1,7 +1,8 @@
 # Proposal 08 — Flighted Tournaments: Tournament Groups, NCalc Payout Validator, Leaderboards & Payouts
 
 > **Status:** Proposed  
-> **Scope:** `TeeTimeTally.Database` (Flyway `V7`), `TeeTimeTally.API` (`Services/TournamentFinancialValidationService.cs`, `Services/TournamentPayoutCalculator.cs`, `Endpoints/Groups/*`, `Endpoints/Financials/*`, `Endpoints/Rounds/*`, `Endpoints/Tournaments/*`), `TeeTimeTally.Web` (`CreateGroupView.vue`, `TournamentFinancialEditorCard.vue`, `CreateRoundView.vue`, `Scorecard.vue`, `TournamentLeaderboardView.vue`, `PublicLeaderboardView.vue`)  
+> **Prerequisites (Build First):** Card `019` (Settings Gear & Flexible Team Sizes `1..4`), Card `020` (Optional CTH/Skins & Multi-Place Payouts), and Card `021` (Group & Format Taxonomy: `League` [`Skins` | `Scramble` | `StrokePlay`] vs. `Tournament` [`Flighted`])  
+> **Scope:** `TeeTimeTally.Database` (Flyway migration), `TeeTimeTally.API` (`Services/TournamentFinancialValidationService.cs`, `Services/TournamentPayoutCalculator.cs`, `Endpoints/Groups/*`, `Endpoints/Financials/*`, `Endpoints/Rounds/*`, `Endpoints/Tournaments/*`), `TeeTimeTally.Web` (`CreateGroupView.vue`, `TournamentFinancialEditorCard.vue`, `CreateRoundView.vue`, `Scorecard.vue`, `TournamentLeaderboardView.vue`, `PublicLeaderboardView.vue`)  
 > **Synergy:** Reuses the existing **NCalc** expression engine (`FinancialValidationService.cs`), unlinked golfer stubs (`golfers.full_name` + `email`), `round_scores`, and `round_payout_summary.breakdown` JSONB. Pairs cleanly with Cards `006` (Hole-by-Hole mobile entry), `008` (per-hole pars & live `Thru N (+/-)` to-par leaderboard), and `017` (optional Net divisions).  
 > **Goal:** Extend TeeTimeTally beyond weekly skins scrambles so organizers can create a **Tournament Group** (with name, organizer email, and roster), configure **flighting and payout formulas** validated through an NCalc simulation matrix just like the skins game, run live flighted leaderboards (including optional public QR/TV view), and calculate cent-exact or `$5`-rounded flight & pin-prize payouts.
 
@@ -29,17 +30,18 @@ Running a flighted golf tournament is **not** just a skins game with bigger numb
 
 ---
 
-## 2. Group Type vs. Round Type — Recommended Model
+## 2. Group Type & Format Integration (Builds on Cards `019`, `020`, `021`)
 
-Use **both** a Group-level type and a snapshotted Round-level type (defaulting to existing behavior so 100% of existing groups and rounds are unaffected):
+Card `021` establishes the two-level taxonomy:
+* **`League`** $\rightarrow$ `Skins` | `Scramble` | `StrokePlay`
+* **`Tournament`** $\rightarrow$ `Flighted` *(this card)*
 
-1. **`groups.group_type` (`'League'` | `'Tournament'`, default `'League'`):**
-   * **`League`** (all existing groups): Recurring weekly skins/scramble groups with `YearEndReportBuilder`, active skins financial config, and member history.
-   * **`Tournament`**: Purpose-built event group created with **Tournament Name**, **Organizer Contact Email**, optional **Event Description**, **Default Course**, and an active **Tournament Financial Configuration**. Excluded from recurring weekly league summaries by default, with a tournament-tailored `GroupDetailView` (Registration/Teams Roster, Flight & Payout Rules, Live Leaderboard & Public Share Link).
-2. **`rounds.round_type` (`'SkinsScramble'` | `'FlightedTournament'`, default `'SkinsScramble'`):**
-   * Defaults from the parent group's `group_type`, **and** allows a `League` group (like Readlyn Crew) to run a one-off **Season-End Flighted Tournament** without creating a throwaway group.
-3. **Why a Sibling `tournament_financial_configurations` Table Beats Overloading `group_financial_configurations`:**
-   * Weekly skins configs (`buy_in_amount`, `skin_value_formula`, `cth_payout_formula`) and flighted tournament configs (entry basis, prize pool / house-cut formula, flight count & weights, multi-place formulas, tiebreaker rules, pin prizes) have fundamentally different validation invariants. Keeping `tournament_financial_configurations` as an immutable sibling table preserves strict `NOT NULL` guarantees on both tables and prevents nullable-column sprawl.
+Card `019` provides the **Settings Gear (`⚙`)** for flexible team sizes (`1..4`, defaulting to **`4`** for `Tournament · Flighted` and **`2`** for `League`) and odd-player remainder allocation, while Card `020` removes mandatory CTH/Skins constraints.
+
+Building cleanly on that foundation, this card adds:
+1. **Organizer Metadata on Tournament Groups:** `groups.contact_email` and `groups.description` when creating a `Tournament · Flighted` group.
+2. **Sibling `tournament_financial_configurations` Table:** Weekly league configs (`group_financial_configurations`) and flighted tournament configs (entry basis, prize pool / house-cut formula, flight count & weights, per-flight place formulas, boundary tiebreakers, multi-hole pin prizes) have fundamentally different validation invariants. Keeping `tournament_financial_configurations` as an immutable sibling table preserves strict `NOT NULL` guarantees on both tables and avoids nullable-column sprawl.
+3. **One-Off League Tournaments (Optional):** Because `rounds` snapshots `(round_type, game_format)` from Card `021`, a `League` group can also run a one-off **Season-End Flighted Tournament** if desired.
 
 ---
 
@@ -113,15 +115,13 @@ Configurable per tournament (`PlaceTieRule`):
 
 ---
 
-## 5. Database Schema Design (`V7__flighted_tournaments.sql`)
+## 5. Database Schema Design (Builds on Cards `019`–`021`)
 
-100% backward-compatible with every existing League group and finalized Skins round:
+Assumes `groups.default_team_size` / `rounds.num_players >= 2` (Card `019`) and `(group_type, game_format)` / `(round_type, game_format)` (Card `021`) are already in place; 100% backward-compatible with every existing League group and round:
 
 ```sql
--- 1. Discriminate League vs Tournament groups + organizer contact metadata
+-- 1. Organizer contact metadata for Tournament groups
 ALTER TABLE groups
-    ADD COLUMN IF NOT EXISTS group_type TEXT NOT NULL DEFAULT 'League'
-        CHECK (group_type IN ('League', 'Tournament')),
     ADD COLUMN IF NOT EXISTS contact_email TEXT,
     ADD COLUMN IF NOT EXISTS description TEXT;
 
@@ -132,8 +132,6 @@ CREATE TABLE IF NOT EXISTS tournament_financial_configurations (
     entry_fee_amount DECIMAL(10, 2) NOT NULL CHECK (entry_fee_amount >= 0),
     entry_fee_basis TEXT NOT NULL DEFAULT 'PerTeam'
         CHECK (entry_fee_basis IN ('PerPlayer', 'PerTeam')),
-    default_team_size SMALLINT NOT NULL DEFAULT 4
-        CHECK (default_team_size BETWEEN 1 AND 4),
     prize_pool_formula TEXT NOT NULL,
     flight_mode TEXT NOT NULL DEFAULT 'ScoreFlighted'
         CHECK (flight_mode IN ('ScoreFlighted', 'PreFlighted')),
@@ -159,25 +157,19 @@ ALTER TABLE groups
     ADD COLUMN IF NOT EXISTS active_tournament_configuration_id UUID
         REFERENCES tournament_financial_configurations(id) ON DELETE RESTRICT;
 
--- 3. Extend rounds for tournament type, config snapshot & optional public leaderboard token
+-- 3. Extend rounds for tournament config snapshot & optional public leaderboard token
 ALTER TABLE rounds
-    ADD COLUMN IF NOT EXISTS round_type TEXT NOT NULL DEFAULT 'SkinsScramble'
-        CHECK (round_type IN ('SkinsScramble', 'FlightedTournament')),
     ADD COLUMN IF NOT EXISTS tournament_configuration_id UUID
         REFERENCES tournament_financial_configurations(id) ON DELETE RESTRICT,
     ADD COLUMN IF NOT EXISTS public_leaderboard_token UUID UNIQUE,
     ADD COLUMN IF NOT EXISTS calculated_prize_pool DECIMAL(10, 2),
     ALTER COLUMN financial_configuration_id DROP NOT NULL;
 
-ALTER TABLE rounds
-    DROP CONSTRAINT IF EXISTS rounds_num_players_check,
-    ADD CONSTRAINT rounds_num_players_check CHECK (num_players >= 2);
-
 -- Ensure every round references the config matching its round_type
 ALTER TABLE rounds
     ADD CONSTRAINT chk_rounds_config_matches_type CHECK (
-        (round_type = 'SkinsScramble' AND financial_configuration_id IS NOT NULL)
-        OR (round_type = 'FlightedTournament' AND tournament_configuration_id IS NOT NULL)
+        (round_type = 'League' AND financial_configuration_id IS NOT NULL)
+        OR (round_type = 'Tournament' AND tournament_configuration_id IS NOT NULL)
     );
 
 -- 4. Persisted flights per tournament round

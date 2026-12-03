@@ -1,8 +1,9 @@
 # Proposal 07 — Scramble Handicaps, Net Scoring & Push-Down Payouts
 
 > **Status:** Proposed  
+> **Depends On:** Card `020` (Optional CTH/Skins & Multi-Place Payouts)  
 > **Scope:** `TeeTimeTally.Database` (Flyway `V6`), `TeeTimeTally.API` (`Services/ScrambleHandicapCalculator.cs`, `Services/RoundPayoutCalculator.cs`, `Services/FinancialValidationService.cs`, `Endpoints/Groups/*`, `Endpoints/Rounds/*`), `TeeTimeTally.Web` (`CreateRoundView.vue`, `GroupDetailView.vue`, `Scorecard.vue`, `PayoutSummary.vue`, `GroupYearEndReport.vue`)  
-> **Synergy:** Builds on `008` (per-hole pars + stroke index for birdies/bogeys & Net Skins), `010` (profile lifetime/yearly stats), and `011` (admin merge for duplicate golfer IDs).  
+> **Synergy:** Builds on `008` (per-hole pars + stroke index for birdies/bogeys & Net Skins), `010` (profile lifetime/yearly stats), `011` (admin merge for duplicate golfer IDs), `019` (flexible team sizes), and `020` (multi-place splits & rollover inclusion).  
 > **Goal:** Keep random/blind team draws intact while eliminating the strong correlation between raw scoring average and money won. Deriving **Scramble Handicaps** from existing round history lets the **Team Handicap Offset**, **Multi-Place Net Payouts**, **Rollover-to-Net-Pot**, and optional **Net Skins** equalize even lopsided random pairings so higher-handicap golfers who have a good day are rewarded.
 
 ---
