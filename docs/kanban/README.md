@@ -38,9 +38,13 @@ _None currently in progress._
 ### Todo (Proposed)
 | # | Card | Summary |
 | :--- | :--- | :--- |
-| `006` | [Hole-by-Hole Scoring & Mobile Scorecard](todo/006-hole-by-hole-scoring/README.md) | Responsive mobile/tablet hole-by-hole entry + "Only You / Everyone" toggle |
-| `007` | [Live Skins Preview on Open Rounds](todo/007-live-skins-preview/README.md) | Live skins winner & carryover calculation as holes are entered |
+| `006` | [Hole-by-Hole Scoring & Live SSE Scoreboard](todo/006-hole-by-hole-scoring/README.md) | Responsive mobile/tablet hole-by-hole entry, `My Team / All Teams` toggle & `.NET 10` SSE live sync |
+| `007` | [Live Skins Preview on Open Rounds](todo/007-live-skins-preview/README.md) | Live skins winner & carryover tracker reacting in real time to Card `006` SSE score updates |
 | `008` | [Course Par & To-Par Scoring](todo/008-course-par-and-to-par-scoring/README.md) | Store hole pars on courses and show `+3` / `E` / `-1` badges |
 | `010` | [Profile Lifetime & Yearly Stats](todo/010-profile-lifetime-and-yearly-stats/README.md) | Personal rounds, wins, skins, and net earnings on the Profile page |
 | `011` | [Admin Account Management & Merging](todo/011-admin-account-management-and-merging/README.md) | Edit golfer name/email (email unlinked-only) and merge duplicate accounts |
 | `013` | [.NET 11 / C# 15 Union Types & `using`](todo/013-dotnet-11-unions-and-using/README.md) | Adopt C# 15 `union` outcomes and consolidate `using` connection/transaction boilerplate |
+| `018` | [Flighted Tournaments](todo/018-flighted-tournaments/README.md) | Tournament organizer metadata, NCalc flight/payout validator, USGA tiebreakers & public leaderboards *(builds on `019`–`021`)* |
+| `019` | [Round Setup Settings Gear & Flexible Team Sizes](todo/019-round-setup-settings-gear-and-team-sizes/README.md) | Settings gear dropdown (`1..4` base team size + odd-team splits), keeping Prepare & Randomize clean |
+| `020` | [Optional CTH, Optional Skins & Multi-Place Payouts](todo/020-optional-cth-skins-and-multi-place-payouts/README.md) | Toggle CTH & Skins on/off and support Top-2/Top-3 payout splits with tie-sharing |
+| `021` | [Group & Format Taxonomy (`League` vs `Tournament`)](todo/021-group-and-format-taxonomy/README.md) | `League` (`Skins` \| `Scramble` \| `StrokePlay`) vs. `Tournament` (`Flighted`) with smart defaults |
