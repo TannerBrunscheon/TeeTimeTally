@@ -36,6 +36,7 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | # | Card | Summary |
 | :--- | :--- | :--- |
 | `023` | [OpenTelemetry Tracing for Railway](in-progress/023-opentelemetry-railway-tracing/README.md) | Instrument `.NET 10` API (`AspNetCore`, `HttpClient`, `Npgsql`) & Caddy `UI` for Railway OTLP tracing (`test` & `prod`) |
+| `024` | [CI, Post-Deploy Smoke & README Badges](in-progress/024-ci-smoke-workflows-and-badges/README.md) | Add `validate-config`, `compose-smoke`, `post-deploy-smoke.yml`, `/api/health` readiness probe & README badges |
 
 ### Todo (Proposed)
 | # | Card | Summary |

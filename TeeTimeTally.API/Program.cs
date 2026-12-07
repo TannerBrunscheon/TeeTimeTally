@@ -121,7 +121,16 @@ app.UseCors("AllowedOrigins");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+static async Task<IResult> HandleHealthAsync(NpgsqlDataSource dataSource, CancellationToken ct)
+{
+	var result = await HealthStatusBuilder.EvaluateAsync(dataSource, ct);
+	return result.IsHealthy
+		? Results.Ok(result.Payload)
+		: Results.Json(result.Payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+}
+
+app.MapGet("/health", HandleHealthAsync).AllowAnonymous();
+app.MapGet("/api/health", HandleHealthAsync).AllowAnonymous();
 
 app.UseFastEndpoints(config =>
 {
