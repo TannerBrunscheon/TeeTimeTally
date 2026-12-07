@@ -15,7 +15,7 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
-    "@auth0/auth0-vue": "^2.14.0",
+    "@auth0/auth0-vue": "^2.15.0",
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "pinia": "^4.1.0",
