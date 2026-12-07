@@ -33,7 +33,9 @@ Every Pull Request **must** include a card movement in `docs/kanban/`:
 | `016` | [Rename `Vue` to `UI` & Manage `API_INTERNAL_URL`](done/016-ui-rename-and-private-api-url/README.md) | Rename `Vue` -> `UI`, switch IaC to `preserve()`, set `API_INTERNAL_URL`, drop `test` `VITE_API_URL` |
 
 ### In Progress (`develop` / Dev)
-_None currently in progress._
+| # | Card | Summary |
+| :--- | :--- | :--- |
+| `023` | [OpenTelemetry Tracing for Railway](in-progress/023-opentelemetry-railway-tracing/README.md) | Instrument `.NET 10` API (`AspNetCore`, `HttpClient`, `Npgsql`) & Caddy `UI` for Railway OTLP tracing (`test` & `prod`) |
 
 ### Todo (Proposed)
 | # | Card | Summary |

@@ -5,6 +5,10 @@
 :{$PORT:8080} {
 	encode zstd gzip
 
+	tracing {
+		span {http.request.method}
+	}
+
 	handle /api/* {
 		reverse_proxy {$API_INTERNAL_URL:http://teetimetally.railway.internal:8080}
 	}

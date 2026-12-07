@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
 using System.Globalization;
 using System.Security.Claims;
@@ -25,6 +27,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddOpenApi();
 builder.Services.AddFastEndpoints();
+builder.Services.AddOpenTelemetry()
+	.WithTracing(tracing => tracing
+		.AddAspNetCoreInstrumentation()
+		.AddHttpClientInstrumentation()
+		.AddNpgsql()
+		.AddOtlpExporter());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("Auth0UserInfo", client =>
 {
