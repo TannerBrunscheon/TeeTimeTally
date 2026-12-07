@@ -28,7 +28,7 @@
     "@vitejs/plugin-vue": "^5.2.3",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
-    "@vue/tsconfig": "^0.7.0",
+    "@vue/tsconfig": "^0.9.1",
     "eslint": "^9.22.0",
     "eslint-plugin-oxlint": "^1.96.0",
     "eslint-plugin-vue": "~10.13.0",
