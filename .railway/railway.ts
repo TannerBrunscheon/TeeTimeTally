@@ -124,10 +124,15 @@ export default defineRailway((ctx) => {
     networking: {
       privateNetworkEndpoint: "teetimetally",
     },
+    tracing: {
+      enabled: true,
+    },
     env: {
       "Auth0:Audience": preserve(),
       "Auth0:Domain": preserve(),
       DBConnectionString: preserve(),
+      OTEL_LOGS_EXPORTER: "none",
+      OTEL_METRICS_EXPORTER: "none",
       PGHOST: preserve(),
       PORT: preserve(),
       POSTGRES_DB: preserve(),
@@ -166,7 +171,12 @@ export default defineRailway((ctx) => {
     networking: {
       privateNetworkEndpoint: "teetimetallyvue",
     },
+    tracing: {
+      enabled: true,
+    },
     env: {
+      OTEL_LOGS_EXPORTER: "none",
+      OTEL_METRICS_EXPORTER: "none",
       PORT: preserve(),
       VITE_AUTH0_AUDIENCE: preserve(),
       VITE_AUTH0_CLIENT_ID: preserve(),

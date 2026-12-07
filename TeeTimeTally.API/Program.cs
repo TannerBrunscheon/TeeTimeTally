@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
 using System.Globalization;
 using System.Security.Claims;
@@ -25,6 +27,12 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddOpenApi();
 builder.Services.AddFastEndpoints();
+builder.Services.AddOpenTelemetry()
+	.WithTracing(tracing => tracing
+		.AddAspNetCoreInstrumentation()
+		.AddHttpClientInstrumentation()
+		.AddNpgsql()
+		.AddOtlpExporter());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("Auth0UserInfo", client =>
 {
@@ -113,7 +121,16 @@ app.UseCors("AllowedOrigins");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();
+static async Task<IResult> HandleHealthAsync(NpgsqlDataSource dataSource, CancellationToken ct)
+{
+	var result = await HealthStatusBuilder.EvaluateAsync(dataSource, ct);
+	return result.IsHealthy
+		? Results.Ok(result.Payload)
+		: Results.Json(result.Payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+}
+
+app.MapGet("/health", HandleHealthAsync).AllowAnonymous();
+app.MapGet("/api/health", HandleHealthAsync).AllowAnonymous();
 
 app.UseFastEndpoints(config =>
 {
