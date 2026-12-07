@@ -33,7 +33,7 @@
     "eslint-plugin-oxlint": "^0.16.0",
     "eslint-plugin-vue": "~10.13.0",
     "jiti": "^2.7.0",
-    "npm-run-all2": "^7.0.2",
+    "npm-run-all2": "^9.1.0",
     "oxlint": "^1.95.0",
     "prettier": "3.10.2",
     "typescript": "~5.8.0",
