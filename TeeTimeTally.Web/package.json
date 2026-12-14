@@ -19,7 +19,7 @@
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "pinia": "^4.1.0",
-    "vue": "^3.5.13",
+    "vue": "^3.5.47",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
