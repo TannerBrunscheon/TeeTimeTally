@@ -1,4 +1,4 @@
-name: Post-Deploy Smoke (Test)
+name: Post-Deploy Smoke
 
 on:
   deployment_status:
@@ -10,7 +10,7 @@ on:
         default: "https://teetimetallytest.up.railway.app"
 
 concurrency:
-  group: post-deploy-smoke-${{ github.event.deployment.sha || github.ref }}
+  group: post-deploy-smoke-${{ github.event.deployment_status.environment || 'manual' }}-${{ github.event.deployment.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,7 +18,8 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.deployment_status.state == 'success' &&
-       github.event.deployment_status.environment == 'TeeTimeTally / test')
+       (github.event.deployment_status.environment == 'TeeTimeTally / test' ||
+        github.event.deployment_status.environment == 'TeeTimeTally / prod'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,14 +51,25 @@ jobs:
           echo "api_changed=$api_changed" >> "$GITHUB_OUTPUT"
           echo "web_changed=$web_changed" >> "$GITHUB_OUTPUT"
 
-      - name: Wait briefly for live healthcheck & run smoke suite
+      - name: Wait for live rollout & run smoke suite
         env:
-          TARGET_URL: ${{ inputs.base_url || 'https://teetimetallytest.up.railway.app' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_URL: ${{ inputs.base_url }}
+          DEPLOY_ENV: ${{ github.event.deployment_status.environment }}
           EXPECTED_SHA: ${{ github.event.deployment.sha || github.sha }}
           API_CHANGED: ${{ steps.detect.outputs.api_changed }}
           WEB_CHANGED: ${{ steps.detect.outputs.web_changed }}
         run: |
           set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TARGET_URL="${INPUT_URL:-https://teetimetallytest.up.railway.app}"
+          elif [ "$DEPLOY_ENV" = "TeeTimeTally / prod" ]; then
+            TARGET_URL="https://teetimetally.com"
+          else
+            TARGET_URL="https://teetimetallytest.up.railway.app"
+          fi
+          echo "Target smoke URL: $TARGET_URL"
+
           if [ "$API_CHANGED" = "true" ]; then
             echo "API changed; confirming $TARGET_URL/api/health reports commitSha=$EXPECTED_SHA..."
             matched=false
@@ -71,11 +83,25 @@ jobs:
               sleep 5
             done
             if [ "$matched" != "true" ]; then
-              echo "::warning::commitSha=$EXPECTED_SHA not observed on /api/health within 120s; running smoke suite against current live deployment anyway."
+              echo "::warning::API commitSha=$EXPECTED_SHA not observed on /api/health within 120s; continuing."
             fi
-          elif [ "$WEB_CHANGED" = "true" ]; then
-            echo "Web changed; allowing 20s for CDN/Caddy settle..."
-            sleep 20
+          fi
+
+          if [ "$WEB_CHANGED" = "true" ]; then
+            echo "Web changed; confirming $TARGET_URL/version.json reports commitSha=$EXPECTED_SHA..."
+            matched=false
+            for i in $(seq 1 24); do
+              body=$(curl -fsS -m 10 "$TARGET_URL/version.json" 2>/dev/null || true)
+              if printf '%s' "$body" | python3 -c "import json,sys; d=json.loads(sys.stdin.read()); sys.exit(0 if d.get('commitSha')=='$EXPECTED_SHA' else 1)" 2>/dev/null; then
+                echo "Live UI confirmed commitSha=$EXPECTED_SHA"
+                matched=true
+                break
+              fi
+              sleep 5
+            done
+            if [ "$matched" != "true" ]; then
+              echo "::warning::UI commitSha=$EXPECTED_SHA not observed on /version.json within 120s; continuing."
+            fi
           fi
 
           node scripts/smoke-test.mjs "$TARGET_URL"

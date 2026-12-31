@@ -7,6 +7,34 @@ updates:
     open-pull-requests-limit: 10
     assignees:
       - "TannerBrunscheon"
+    groups:
+      nuget-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "dotnet-sdk"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    assignees:
+      - "TannerBrunscheon"
+    groups:
+      dotnet-sdk-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    assignees:
+      - "TannerBrunscheon"
+    groups:
+      npm-root-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/TeeTimeTally.Web"
@@ -15,6 +43,10 @@ updates:
     open-pull-requests-limit: 10
     assignees:
       - "TannerBrunscheon"
+    groups:
+      npm-web-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "docker"
     directory: "/build/Dockerfiles"
@@ -23,6 +55,10 @@ updates:
     open-pull-requests-limit: 5
     assignees:
       - "TannerBrunscheon"
+    groups:
+      docker-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -31,3 +67,7 @@ updates:
     open-pull-requests-limit: 5
     assignees:
       - "TannerBrunscheon"
+    groups:
+      actions-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
