@@ -1,6 +1,6 @@
 # TeeTimeTally.API Rules
 
-Full solution context lives in [../AGENTS.md](../AGENTS.md). Style enforced at build time by `.editorconfig` is not repeated here.
+Full solution context lives in [../AGENTS.md](../AGENTS.md), [../.agents/GUIDE.md](../.agents/GUIDE.md), and [../docs/README.md](../docs/README.md). Style enforced at build time by `.editorconfig` is not repeated here.
 
 * **Target & Packages:** `net10.0`, `<Nullable>enable</Nullable>`, `<TreatWarningsAsErrors>True</TreatWarningsAsErrors>`. All NuGet package versions live in `Directory.Packages.props` — never put `Version="..."` in a `.csproj`. Fix warnings at the cause; suppress only locally with a justification comment.
 * **Endpoints & Auth:** FastEndpoints + FluentValidation. Every endpoint uses `[Authorize]` (or `[Authorize(Policy = AuthPolicies.AdminOnly)]`) and checks group access via `ICurrentGolferService` (`CanViewGroup`, `CanScoreGroup`, `IsSystemAdmin`). Never reintroduce Auth0 RBAC permission scopes.

@@ -29,7 +29,7 @@ def main() -> int:
             "Blocked force-push to protected branch (main/master/develop).",
         ),
         (
-            r"\brailway\b(?=.*(?:--environment(?:=|\s+)|-e(?:=|\s+))prod\b)(?=.*\b(delete|down|psql|set|up|redeploy|restart|run|connect|ssh)\b)",
+            r"\brailway\b(?=.*(?:--environment(?:=|\s+)|-e(?:=|\s+))(?:prod|production)\b)(?=.*\b(delete|down|psql|set|up|redeploy|restart|run|connect|ssh)\b)",
             "Blocked mutating Railway prod command via agent hook.",
         ),
     ]

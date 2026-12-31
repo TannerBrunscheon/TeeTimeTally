@@ -18,7 +18,8 @@ Monorepo for **TeeTimeTally** — golf group scoring, skins/CTH payout automatio
 - `TeeTimeTally.Web/` — Vue 3 + TypeScript + Vite SPA (served statically by Caddy with SPA fallback and private `/api/*` proxying)
 - `TeeTimeTally.Database/` — PostgreSQL migrations (`migrations/`) and local-only seeds (`seeds/`) managed by Flyway
 - `build/` — Dockerfiles (`API`, `Web` + `Caddyfile`, `Flyway`) and `docker-compose.yaml` (Railway infra is defined in [`.railway/railway.ts`](.railway/railway.ts) and applied via GitHub Actions)
-- `docs/` — [Documentation Hub](docs/README.md), [Architecture](docs/architecture.md), [Railway Setup](docs/deployment/railway-setup.md), and optional [ADRs](docs/decisions/README.md) (active work & proposals live in [GitHub Issues](https://github.com/TannerBrunscheon/TeeTimeTally/issues) and the [TeeTimeTally Project Board](https://github.com/users/TannerBrunscheon/projects/2))
+- `docs/` — [Documentation Floor Map](docs/README.md) (LFE protocol, domain/auth specs, architecture decisions, ops runbooks, roadmap & changelog)
+- `.agents/` — [LFE Agent Guide](.agents/GUIDE.md) and [Mission Control](.agents/pipeline_status.md) (`lfe-*` skills & GitHub Issue Board CLI)
 
 ## Branching Workflow
 
