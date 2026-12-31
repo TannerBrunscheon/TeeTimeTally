@@ -29,20 +29,48 @@ async function check(name, fn) {
 
 console.log(`Running TeeTimeTally smoke suite against: ${baseUrl}\n`);
 
-await check('SPA / serves index.html', async () => {
-  const res = await fetch(`${baseUrl}/`);
+await check('GET /healthz returns 200 ok', async () => {
+  const res = await fetch(`${baseUrl}/healthz`);
   assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.ok(html.includes('id="app"'), 'Missing #app root element');
-  return '200 OK';
+  const text = (await res.text()).trim();
+  assert.equal(text, 'ok');
+  return '200 OK (ok)';
 });
 
-await check('SPA history fallback (/groups) serves index.html', async () => {
+await check('GET /version.json returns no-store commit metadata', async () => {
+  const res = await fetch(`${baseUrl}/version.json`);
+  assert.equal(res.status, 200);
+  const cacheControl = res.headers.get('cache-control') ?? '';
+  assert.ok(cacheControl.includes('no-store'), `Expected no-store Cache-Control, got "${cacheControl}"`);
+  const body = await res.json();
+  assert.ok(typeof body.commitSha === 'string' && body.commitSha.length > 0, 'Missing commitSha');
+  return `commitSha=${body.commitSha}`;
+});
+
+await check('SPA / serves index.html with security and no-cache headers', async () => {
+  const res = await fetch(`${baseUrl}/`);
+  assert.equal(res.status, 200);
+  const csp = res.headers.get('content-security-policy') ?? '';
+  assert.ok(csp.includes("default-src 'self'"), `Missing default-src 'self' in CSP: "${csp}"`);
+  assert.ok(csp.includes("frame-ancestors 'none'"), `Missing frame-ancestors 'none' in CSP: "${csp}"`);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+  const cacheControl = res.headers.get('cache-control') ?? '';
+  assert.ok(cacheControl.includes('no-cache'), `Expected no-cache Cache-Control on /, got "${cacheControl}"`);
+  const html = await res.text();
+  assert.ok(html.includes('id="app"'), 'Missing #app root element');
+  return '200 OK + CSP/security/no-cache';
+});
+
+await check('SPA history fallback (/groups) serves index.html with no-cache', async () => {
   const res = await fetch(`${baseUrl}/groups`);
   assert.equal(res.status, 200);
+  const cacheControl = res.headers.get('cache-control') ?? '';
+  assert.ok(cacheControl.includes('no-cache'), `Expected no-cache Cache-Control on /groups, got "${cacheControl}"`);
   const html = await res.text();
   assert.ok(html.includes('id="app"'), 'Missing #app root element on SPA fallback route');
-  return '200 OK';
+  return '200 OK + no-cache';
 });
 
 await check('GET /api/health reports connected Postgres', async () => {
