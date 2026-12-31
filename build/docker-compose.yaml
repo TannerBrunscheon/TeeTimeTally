@@ -1,7 +1,7 @@
 services:
   # PostgreSQL Database Service
   db:
-    image: postgres:17
+    image: postgres:18
     container_name: teetimetally_db_local
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-teetimetallyuser}
@@ -10,7 +10,7 @@ services:
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data_local:/var/lib/postgresql/data
+      - postgres_data_local:/var/lib/postgresql
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -20,6 +20,7 @@ services:
 
   # Flyway Migration Service
   flyway:
+    image: teetimetally-flyway:local
     build:
       context: ..
       dockerfile: build/Dockerfiles/Flyway.Dockerfile
@@ -39,6 +40,7 @@ services:
 
   # Service 2: .NET 10 LTS API
   api:
+    image: teetimetally-api:local
     build:
       context: ..
       dockerfile: build/Dockerfiles/API.Dockerfile
@@ -59,10 +61,17 @@ services:
         condition: service_completed_successfully
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/5200 && printf "GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "200 OK" <&3']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     restart: unless-stopped
 
   # Service 1: Vue 3 SPA served statically via Caddy (with SPA history fallback)
   web:
+    image: teetimetally-web:local
     build:
       context: ..
       dockerfile: build/Dockerfiles/Web.Dockerfile
@@ -79,7 +88,7 @@ services:
       - "${WEB_PORT:-8080}:8080"
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
