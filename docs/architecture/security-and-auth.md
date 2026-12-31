@@ -14,7 +14,14 @@
 - Queries `golfers` + `group_members` (`is_scorer = TRUE`) once per request (scoped cache).
 - When no row exists for `sub`, calls `GET https://{Auth0:Domain}/userinfo` using the caller's Bearer token, links an existing unlinked row by case-insensitive email (`V5__case_insensitive_golfer_email_index.sql`), or creates a new golfer row.
 
-## 3. Transport, CORS & Secrets Boundaries
+## 3. Transport, CORS, Headers, Rate Limiting & Secrets Boundaries
+- **Caddy Security Headers & Caching (`build/Dockerfiles/Caddyfile`):**
+  - Enforces `Content-Security-Policy` (`default-src 'self'`, strict `script-src 'self'`, `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`, `font-src 'self' https://fonts.gstatic.com data:`, `img-src 'self' data:`, `connect-src`/`frame-src` `'self' https://*.auth0.com`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`).
+  - Sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `X-Frame-Options: DENY`.
+  - Uses `Cache-Control: no-cache` for `/index.html` and SPA fallbacks, `no-store` for `/version.json`, and `public, max-age=31536000, immutable` for `/assets/*`.
+- **API Rate Limiting & Logging (`TeeTimeTally.API/Services/RateLimitPolicies.cs`, `Program.cs`):**
+  - Built-in ASP.NET Core per-IP fixed-window limiting (derived after `UseForwardedHeaders()`): `120 req/min` global, `60 req/min` on `/api/health`, internal `/health` exempt (`DisableRateLimiting()`), rejecting with `429 Too Many Requests` and `Retry-After`.
+  - Structured JSON console logging (`AddJsonConsole()`) enabled outside `Development`.
 - Single config-driven `Cors:AllowedOrigins` policy in `Program.cs` (defaults to `http://localhost:5173` and `http://localhost:8080` in Development only).
 - OpenAPI + Scalar API reference are enabled only in `Development` and `Staging`.
 - Never log raw JWTs/Bearer tokens, never disable TLS verification, and never commit `TeeTimeTally.API/appsettings.Local.json`, `TeeTimeTally.Web/.env.local`, or secret `.env*` files.

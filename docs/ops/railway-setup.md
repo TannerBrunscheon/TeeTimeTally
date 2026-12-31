@@ -7,14 +7,22 @@
 ## Services (`.railway/railway.ts`)
 | Service | Source / Builder | Notes |
 | :--- | :--- | :--- |
-| `UI` | `DOCKERFILE` (`/build/Dockerfiles/Web.Dockerfile`) | Caddy 2 + Vue 3 SPA; proxies `/api/*` via `API_INTERNAL_URL=http://${{API.RAILWAY_PRIVATE_DOMAIN}}:8080`; custom domain `teetimetally.com` in `prod` |
-| `API` | `DOCKERFILE` (`/build/Dockerfiles/API.Dockerfile`) | `.NET 10 LTS`, `healthcheck: /health`, `numReplicas = 1`, private endpoint `teetimetally` |
-| `Flyway` | `NIXPACKS`, `start: flyway migrate` | Watches `/TeeTimeTally.Database/*`; runs `migrations/` only (never `seeds/`) |
-| `Database` | `ghcr.io/railwayapp-templates/postgres-ssl:16` | 500 MB volume (`slave-volume`), private endpoint `postgres` |
+| `UI` | `DOCKERFILE` (`/build/Dockerfiles/Web.Dockerfile`, `node:26-alpine` → `caddy:2-alpine`) | Serves Vue 3 SPA; proxies `/api/*` via `API_INTERNAL_URL=http://${{API.RAILWAY_PRIVATE_DOMAIN}}:8080`; `healthcheck: /healthz`; emits `/version.json` (`no-store`); enforced CSP & security headers; custom domain `teetimetally.com` in `prod` |
+| `API` | `DOCKERFILE` (`/build/Dockerfiles/API.Dockerfile`) | `.NET 10 LTS`, `healthcheck: /health` (rate-limit exempt), per-IP rate limiting (`120/min` global, `60/min` `/api/health`), JSON console logging outside Development, `numReplicas = 1`, private endpoint `teetimetally` |
+| `Flyway` | `DOCKERFILE` (`/build/Dockerfiles/Flyway.Dockerfile`), `start: flyway migrate` | Watches `/TeeTimeTally.Database/migrations/**` and `Flyway.Dockerfile`; `restartPolicyType: NEVER`; runs `migrations/` (`V1`–`V5`) only (never `seeds/`) |
+| `Database` | `ghcr.io/railwayapp-templates/postgres-ssl:18` | 500 MB volume (`slave-volume`), private endpoint `postgres` |
 
-- `test` tracks `develop` with `sleepApplication: true`.
-- `prod` tracks `main`, always awake (`sleepApplication` omitted for `API`, `UI`, `Database`).
+- `test` tracks `develop` with `sleepApplication: true` and `checkSuites: true`.
+- `prod` tracks `main`, always awake (`sleepApplication` omitted for `API`, `UI`, `Database`), with `checkSuites: true`.
 - Existing credentials stay managed in Railway via `preserve()` in `.railway/railway.ts`.
+- Post-deploy smoke (`.github/workflows/post-deploy-smoke.yml`) polls `/api/health` and `/version.json` deterministically for both `test` and `prod` (`https://teetimetally.com`).
+
+## Manual Pre-Release Backups (Railway Hobby)
+Scheduled Railway volume backups require Railway Pro. On Hobby, capture a manual logical backup before `develop -> main` releases or major upgrades:
+```bash
+pg_dump "<PROD_DATABASE_PUBLIC_URL>" -Fc -b -v -f "teetimetally-prod-$(date +%Y%m%d).dump"
+```
+> **PostgreSQL 18 release gate:** Before merging `:18` in `.railway/railway.ts` to `main`, run Railway's native in-place major-version upgrade (`16 -> 18`) on `prod` `Database` with explicit human approval — swapping image tags directly on a PG 16 volume fails to boot. On a 500 MB volume (~359 MiB free), Railway's default 512 MiB preflight guard fails; set `UPGRADE_MIN_FREE_MB=256` temporarily (or grow the volume to 1024 MB) before upgrading.
 
 ## Non-Secret Auth0 Configuration Registry
 | Key | Local Dev | Railway `test` |

@@ -3,6 +3,7 @@
 > Released milestones and notable changes. Older entries roll to [`docs/archive/changelog-history.md`](../archive/changelog-history.md) per `RETENTION_RUNBOOK.md`.
 
 ## Unreleased / Adopted on Branch
+- **Infrastructure Hardening (#113, 2026-12-31):** Added root `.dockerignore`, aligned local Compose and Railway `test` on PostgreSQL 18 (native in-place upgrade), added `api` Compose healthcheck + Caddy `/healthz` + `/version.json`, enforced Caddy CSP/security headers and SPA `no-cache`, added ASP.NET Core per-IP rate limiting (120/min global, 60/min `/api/health`, `/health` exempt) and JSON console logging outside Development, hardened `.railway/railway.ts` (Flyway `DOCKERFILE`/`NEVER`/nested `watchPatterns`, `UI` `/healthz`, `checkSuites: true`), added workflow concurrency/Buildx GHA cache/deterministic `/version.json` smoke polling/`prod` smoke/grouped Dependabot, and refreshed ops/architecture docs (`dotnet test` 39/39, `smoke-test.mjs` 11/11).
 - **LFE Framework Adoption (2026-12-31):** Adopted Library-First Engineering (LFE) protocol, 24 `lfe-*` skills, Kilo configuration (`kilo.jsonc`, `.kilo/commands/`), GitHub Issue Board CLI (`.agents/scripts/gh_project.py`), `.github/workflows/issue-lifecycle.yml`, `.github/pull_request_template.md`, and full `docs/` library; retired the former Kanban folder board.
 
 ## Shipped Milestones (`main` / Prod)
