@@ -121,7 +121,7 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Build images with Buildx GHA cache
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
           files: build/docker-compose.yaml
           load: true
