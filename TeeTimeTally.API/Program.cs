@@ -14,6 +14,11 @@ using TeeTimeTally.API.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
+if (!builder.Environment.IsDevelopment())
+{
+	builder.Logging.AddJsonConsole();
+}
+
 var cultureInfo = new CultureInfo("en-US");
 CultureInfo.DefaultThreadCurrentCulture = cultureInfo;
 CultureInfo.DefaultThreadCurrentUICulture = cultureInfo;
@@ -27,6 +32,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddOpenApi();
 builder.Services.AddFastEndpoints();
+builder.Services.AddRateLimiter(RateLimitPolicies.ConfigureRateLimiter);
 builder.Services.AddOpenTelemetry()
 	.WithTracing(tracing => tracing
 		.AddAspNetCoreInstrumentation()
@@ -118,6 +124,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 }
 
 app.UseCors("AllowedOrigins");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -129,8 +136,8 @@ static async Task<IResult> HandleHealthAsync(NpgsqlDataSource dataSource, Cancel
 		: Results.Json(result.Payload, statusCode: StatusCodes.Status503ServiceUnavailable);
 }
 
-app.MapGet("/health", HandleHealthAsync).AllowAnonymous();
-app.MapGet("/api/health", HandleHealthAsync).AllowAnonymous();
+app.MapGet("/health", HandleHealthAsync).AllowAnonymous().DisableRateLimiting();
+app.MapGet("/api/health", HandleHealthAsync).AllowAnonymous().RequireRateLimiting(RateLimitPolicies.PublicHealthPolicyName);
 
 app.UseFastEndpoints(config =>
 {
