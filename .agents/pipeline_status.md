@@ -5,11 +5,11 @@
 | Category | Status / Value |
 | :--- | :--- |
 | **Integrity Score** | 🟢 [Integrity: 100%] |
-| **Mission State** | [IDLE] |
-| **Active Persona** | None |
-| **Active Mission** | (none) |
-| **Pipeline Phase** | Idle |
-| **Coordination Files** | (none) |
+| **Mission State** | [IN-FLIGHT: architect] |
+| **Active Persona** | Architect |
+| **Active Mission** | #113 — Infrastructure Hardening: Docker, Railway IaC, Caddy, CI/CD & Observability |
+| **Pipeline Phase** | Phase 1 — Architect (Slice 2) |
+| **Coordination Files** | 01_grill_summary.md ✅, 02_prd.md ✅, 03_slices.md ✅ |
 | **Session Count** | 1 |
 | **Last Architecture Sweep** | 0 |
 | **Authorized Scope** | `(none)` |
