@@ -1,6 +1,6 @@
 # TeeTimeTally.Web Rules
 
-Full solution context lives in [../AGENTS.md](../AGENTS.md).
+Full solution context lives in [../AGENTS.md](../AGENTS.md), [../.agents/GUIDE.md](../.agents/GUIDE.md), and [../docs/README.md](../docs/README.md).
 
 * **Stack:** Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Bootstrap 5 + Bootstrap Icons, `@auth0/auth0-vue` (PKCE with `useRefreshTokens: true`, `cacheLocation: 'localstorage'`).
 * **Strict Quality Gate:** Every frontend change must pass both `npm run lint:oxlint` (0 warnings, 0 errors) and `npm run build` (`vue-tsc --build` + `vite build`).
