@@ -107,6 +107,8 @@ jobs:
         run: npm run check:types
       - name: Lint
         run: npx oxlint . -D correctness --ignore-path .gitignore
+      - name: Unit Tests
+        run: npm test
       - name: Type-check & Build
         run: npm run build
 

@@ -9,10 +9,13 @@
   2. **Per-Group Scorer** (`group_members.is_scorer = TRUE`): checked via `ICurrentGolferService.CanScoreGroup(groupId)`. Group creators are automatically added as Scorer.
   3. **Standard User** (`[Authorize]`): can create groups, read/search courses, and view groups/rounds where `CanViewGroup(groupId)` (or round participation) holds. Outsiders receive `403 Forbidden`.
 
-## 2. Lazy First-Login Sync (`CurrentGolferService.cs`)
+## 2. Lazy First-Login Sync & Pre-Processor (`CurrentGolferService.cs`, `CurrentGolferPreProcessor.cs`)
+- `CurrentGolferPreProcessor` runs globally before authenticated FastEndpoints handlers (skipping anonymous/unauthenticated requests), resolves `ICurrentGolferService.GetOrSyncCurrentGolferAsync(ct)`, short-circuits missing/inactive profiles with `403 ProblemDetails`, and stores `CurrentGolferContext` in `HttpContext.Items` (accessed via `HttpContext.GetCurrentGolfer()`).
 - Reads `sub` (`ClaimTypes.NameIdentifier`) from the validated Auth0 JWT.
-- Queries `golfers` + `group_members` (`is_scorer = TRUE`) once per request (scoped cache).
+- Collapses `golfers` + active `group_members` lookup into a single `QueryMultipleAsync` round-trip per request (scoped cache) with `CancellationToken` propagated via `CommandDefinition`.
 - When no row exists for `sub`, calls `GET https://{Auth0:Domain}/userinfo` using the caller's Bearer token, links an existing unlinked row by case-insensitive email (`V5__case_insensitive_golfer_email_index.sql`), or creates a new golfer row.
+- Unhandled exceptions flow through `GlobalExceptionHandler` (`IExceptionHandler`), returning RFC 7807 `application/problem+json` with `traceId`, redacted `500` detail outside `Development`, and fallback `409 Conflict` for unmapped `PostgresException` `23505` unique violations.
+- Frontend `apiFetch` (`TeeTimeTally.Web/src/lib/api.ts`) applies a default `15s` timeout (`AbortSignal.timeout(15000)`, composed with caller signals via `AbortSignal.any`) and performs a single `401` retry calling `auth0.getAccessTokenSilently({ cacheMode: 'off' })`.
 
 ## 3. Transport, CORS, Headers, Rate Limiting & Secrets Boundaries
 - **Caddy Security Headers & Caching (`build/Dockerfiles/Caddyfile`):**

@@ -32,3 +32,9 @@
 | Rounds | `Rounds/CompleteRoundEndpoint.cs` | Finalize round & persist payouts (`CanScoreGroup`) |
 
 > Note: Check each endpoint file for exact HTTP verb, route pattern, and FluentValidation rules before modifying contracts.
+>
+> **Architecture Conventions (`#115`):**
+> - FluentValidation validators perform **pure input shape validation only** (zero DB queries). Existence, state-machine, and uniqueness checks live inside endpoint handlers/transactions with authorization (`CanScoreGroup` / `CanViewGroup`) checked **before** status (`409`) or payload-reference (`400`/`404`) errors.
+> - `GroupResponse` includes `defaultCourseName` directly (`LEFT JOIN courses`) to avoid client waterfall requests.
+> - `round_payout_summary` stores typed `skins_winnings`, `cth_winnings`, and `overall_winnings` columns (`V6__typed_payout_columns.sql`); `breakdown` JSONB is retained in sync for expand/contract safety.
+> - Run `node scripts/export-openapi.mjs` after changing API DTOs to regenerate `TeeTimeTally.Web/openapi.json` and `TeeTimeTally.Web/src/models/generated/api-schema.d.ts` (never hosted in `Production` or bundled into `dist/`). CI enforces freshness via `npm run check:types`.
