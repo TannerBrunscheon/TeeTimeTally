@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue';
+import { Calculator, CheckCircle2, Coins, Pencil, XCircle } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as financialsApi from '@/api/financials';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -177,130 +178,137 @@ async function handleSaveChanges() {
 </script>
 
 <template>
-  <div class="card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-cash-coin me-2"></i>Financial Configuration</span>
+  <div class="card-augusta mb-5">
+    <div class="card-augusta-header">
+      <span class="flex items-center gap-2">
+        <Coins class="h-4 w-4" />
+        <span>Financial Configuration</span>
+      </span>
       <button
         v-if="props.mode === 'view' && canManageFinances"
-        class="btn btn-sm btn-light rounded-pill px-3"
+        type="button"
+        class="btn-augusta-light-outline rounded-full px-3"
         @click="emit('editClicked')"
       >
-        <i class="bi bi-pencil me-1"></i>Edit
+        <Pencil class="h-3.5 w-3.5" />
+        <span>Edit</span>
       </button>
     </div>
 
-    <div class="card-body">
+    <div class="card-augusta-body">
       <div v-if="props.mode === 'view'">
-        <div v-if="props.group?.activeFinancialConfiguration" class="row g-2 tabular-nums">
-          <div class="col-md-4">
-            <div class="text-muted small">Buy-In Amount</div>
-            <div class="fs-5 fw-semibold">${{ props.group.activeFinancialConfiguration.buyInAmount.toFixed(2) }}</div>
+        <div v-if="props.group?.activeFinancialConfiguration" class="grid grid-cols-1 gap-3 tabular-nums md:grid-cols-3">
+          <div>
+            <div class="text-xs text-slate-500">Buy-In Amount</div>
+            <div class="text-lg font-semibold">${{ props.group.activeFinancialConfiguration.buyInAmount.toFixed(2) }}</div>
           </div>
-          <div class="col-md-4">
-            <div class="text-muted small">Skin Value Formula</div>
-            <code>{{ props.group.activeFinancialConfiguration.skinValueFormula }}</code>
+          <div>
+            <div class="text-xs text-slate-500">Skin Value Formula</div>
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-sm text-[var(--augusta-pine)]">{{ props.group.activeFinancialConfiguration.skinValueFormula }}</code>
           </div>
-          <div class="col-md-4">
-            <div class="text-muted small">CTH Payout Formula</div>
-            <code>{{ props.group.activeFinancialConfiguration.cthPayoutFormula }}</code>
+          <div>
+            <div class="text-xs text-slate-500">CTH Payout Formula</div>
+            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-sm text-[var(--augusta-pine)]">{{ props.group.activeFinancialConfiguration.cthPayoutFormula }}</code>
           </div>
         </div>
-        <div v-else class="alert alert-warning mb-0">
+        <div v-else class="alert-augusta-warning">
           No active financial configuration set. A Scorer or Admin must configure one before starting rounds.
         </div>
       </div>
 
       <div v-else>
-        <div class="row g-3 mb-3">
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">Buy-In ($)</label>
-            <input v-model.number="currentBuyInAmount" type="number" step="0.5" min="0.01" class="form-control" required />
+        <div class="mb-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div>
+            <label class="label-augusta">Buy-In ($)</label>
+            <input v-model.number="currentBuyInAmount" type="number" step="0.5" min="0.01" class="input-augusta" required />
           </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">Skin Value Formula</label>
-            <input v-model="currentSkinValueFormula" type="text" class="form-control font-monospace" required />
+          <div>
+            <label class="label-augusta">Skin Value Formula</label>
+            <input v-model="currentSkinValueFormula" type="text" class="input-augusta font-mono text-sm" required />
           </div>
-          <div class="col-md-4">
-            <label class="form-label fw-semibold">CTH Payout Formula</label>
-            <input v-model="currentCthPayoutFormula" type="text" class="form-control font-monospace" required />
+          <div>
+            <label class="label-augusta">CTH Payout Formula</label>
+            <input v-model="currentCthPayoutFormula" type="text" class="input-augusta font-mono text-sm" required />
           </div>
         </div>
 
-        <p class="small text-muted mb-3">
-          Available variable: <code>[roundPlayers]</code> (validated across 6–30 players by the API).
+        <p class="mb-3 text-xs text-slate-500">
+          Available variable: <code class="rounded bg-slate-100 px-1 py-0.5">[roundPlayers]</code> (validated across 6–30 players by the API).
         </p>
 
-        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+        <div class="mb-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="btn btn-gold btn-sm rounded-pill px-3"
+            class="btn-gold btn-augusta-sm rounded-full px-3"
             :disabled="isValidating"
             @click="validateFormulas"
           >
-            <span v-if="isValidating" class="spinner-border spinner-border-sm me-1"></span>
-            <i v-else class="bi bi-calculator me-1"></i>
-            {{ hasPassedValidation && !isDirty ? 'Validated ✓' : 'Validate Formulas' }}
+            <span v-if="isValidating" class="spinner-augusta spinner-augusta-sm"></span>
+            <Calculator v-else class="h-3.5 w-3.5" />
+            <span>{{ hasPassedValidation && !isDirty ? 'Validated ✓' : 'Validate Formulas' }}</span>
           </button>
 
           <button
             v-if="simulationRows.length > 0"
             type="button"
-            class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+            class="btn-augusta-secondary btn-augusta-sm rounded-full px-3"
             @click="showSimulationTable = !showSimulationTable"
           >
             {{ showSimulationTable ? 'Hide' : 'Show' }} Simulation ({{ simulationRows.length }} rows)
           </button>
 
-          <div v-if="props.mode === 'editForm'" class="ms-auto d-flex gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" @click="emit('cancelEdit')">
+          <div v-if="props.mode === 'editForm'" class="ml-auto flex gap-2">
+            <button type="button" class="btn-augusta-secondary btn-augusta-sm rounded-full px-3" @click="emit('cancelEdit')">
               Cancel
             </button>
             <button
               type="button"
-              class="btn btn-primary btn-sm rounded-pill px-3"
+              class="btn-augusta btn-augusta-sm rounded-full px-3"
               :disabled="isSaving || isDirty || !hasPassedValidation"
               @click="handleSaveChanges"
             >
-              <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>Save Financials
+              <span v-if="isSaving" class="spinner-augusta spinner-augusta-sm"></span>
+              <span>Save Financials</span>
             </button>
           </div>
         </div>
 
-        <div v-if="hasPassedValidation && !isDirty" class="alert alert-success py-2 small">
-          <i class="bi bi-check-circle-fill me-1"></i>Valid across all player counts (6–30).
+        <div v-if="hasPassedValidation && !isDirty" class="alert-augusta-success mb-2 flex items-center gap-1.5 py-2 text-sm">
+          <CheckCircle2 class="h-4 w-4 shrink-0" />
+          <span>Valid across all player counts (6–30).</span>
         </div>
-        <div v-else-if="validationFailed" class="alert alert-danger py-2 small">
+        <div v-else-if="validationFailed" class="alert-augusta-danger mb-2 py-2 text-sm">
           <strong>Validation Failed:</strong>
-          <ul class="mb-0 mt-1 ps-3">
+          <ul class="m-0 mt-1 list-disc pl-5">
             <li v-for="(err, idx) in validationErrors.slice(0, 6)" :key="idx">{{ err }}</li>
           </ul>
         </div>
-        <div v-if="saveError" class="alert alert-danger py-2 small">{{ saveError }}</div>
+        <div v-if="saveError" class="alert-augusta-danger py-2 text-sm">{{ saveError }}</div>
 
-        <div v-if="showSimulationTable && simulationRows.length > 0" class="table-responsive mt-3" style="max-height: 260px;">
-          <table class="table table-sm table-hover tabular-nums mb-0">
-            <thead class="sticky-top">
+        <div v-if="showSimulationTable && simulationRows.length > 0" class="mt-3 max-h-64 overflow-auto">
+          <table class="table-augusta tabular-nums">
+            <thead class="sticky top-0">
               <tr>
                 <th>Players</th>
-                <th class="text-end">Pot</th>
-                <th class="text-end">Skin / Hole</th>
-                <th class="text-end">18 Skins</th>
-                <th class="text-end">CTH</th>
-                <th class="text-end">Winner Min</th>
+                <th class="text-right">Pot</th>
+                <th class="text-right">Skin / Hole</th>
+                <th class="text-right">18 Skins</th>
+                <th class="text-right">CTH</th>
+                <th class="text-right">Winner Min</th>
                 <th class="text-center">Status</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in simulationRows" :key="row.playerCount" :class="{ 'table-danger': !row.isValid }">
+              <tr v-for="row in simulationRows" :key="row.playerCount" :class="{ 'bg-red-50': !row.isValid }">
                 <td>{{ row.playerCount }}</td>
-                <td class="text-end">${{ row.totalPot.toFixed(2) }}</td>
-                <td class="text-end">${{ row.calculatedSkinValue.toFixed(2) }}</td>
-                <td class="text-end">${{ row.totalPotentialSkins.toFixed(2) }}</td>
-                <td class="text-end">${{ row.calculatedCthPayout.toFixed(2) }}</td>
-                <td class="text-end fw-semibold">${{ row.remainingForWinner.toFixed(2) }}</td>
+                <td class="text-right">${{ row.totalPot.toFixed(2) }}</td>
+                <td class="text-right">${{ row.calculatedSkinValue.toFixed(2) }}</td>
+                <td class="text-right">${{ row.totalPotentialSkins.toFixed(2) }}</td>
+                <td class="text-right">${{ row.calculatedCthPayout.toFixed(2) }}</td>
+                <td class="text-right font-semibold">${{ row.remainingForWinner.toFixed(2) }}</td>
                 <td class="text-center">
-                  <i v-if="row.isValid" class="bi bi-check-circle-fill text-success"></i>
-                  <i v-else class="bi bi-x-circle-fill text-danger" :title="row.errorMessage || 'Invalid'"></i>
+                  <CheckCircle2 v-if="row.isValid" class="mx-auto h-4 w-4 text-emerald-600" />
+                  <XCircle v-else class="mx-auto h-4 w-4 text-red-600" :title="row.errorMessage || 'Invalid'" />
                 </td>
               </tr>
             </tbody>

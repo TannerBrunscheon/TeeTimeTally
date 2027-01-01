@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { BarChart3, Trophy } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
 
@@ -28,26 +29,31 @@ watch(() => props.groupId, loadYears);
 </script>
 
 <template>
-  <div class="card shadow-sm mb-4">
-    <div class="card-header">
-      <i class="bi bi-trophy me-2"></i>Year-End Reports
+  <div class="card-augusta mb-5">
+    <div class="card-augusta-header">
+      <span class="flex items-center gap-2">
+        <Trophy class="h-4 w-4" />
+        <span>Year-End Reports</span>
+      </span>
     </div>
-    <div class="card-body">
-      <div v-if="isLoading" class="text-center py-3">
-        <div class="spinner-border text-primary" role="status"></div>
+    <div class="card-augusta-body">
+      <div v-if="isLoading" class="flex justify-center py-6">
+        <span class="spinner-augusta" role="status"></span>
       </div>
-      <div v-else-if="error" class="alert alert-danger mb-0">{{ error }}</div>
-      <div v-else-if="years.length === 0" class="text-muted text-center py-2">
+      <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
+      <div v-else-if="years.length === 0" class="py-4 text-center text-sm text-slate-500">
         No finalized rounds yet for year-end reports.
       </div>
-      <div v-else class="d-flex flex-wrap gap-2">
+      <div v-else class="flex flex-wrap gap-2">
         <button
           v-for="y in years"
           :key="y"
-          class="btn btn-outline-primary rounded-pill px-4"
+          type="button"
+          class="btn-augusta-outline rounded-full px-4"
           @click="router.push({ name: 'group-year-report', params: { groupId: props.groupId, year: y } })"
         >
-          <i class="bi bi-bar-chart-line me-1"></i>{{ y }} Season Report
+          <BarChart3 class="h-4 w-4" />
+          <span>{{ y }} Season Report</span>
         </button>
       </div>
     </div>

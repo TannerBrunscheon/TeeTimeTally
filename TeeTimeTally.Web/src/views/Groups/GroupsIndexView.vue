@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { Eye, PlusCircle, Trash2 } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
@@ -45,76 +46,83 @@ onMounted(loadGroups);
 </script>
 
 <template>
-  <div class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-      <h1 class="mb-0">Your Groups</h1>
-      <button class="btn btn-primary rounded-pill px-4" @click="router.push({ name: 'create-group' })">
-        <i class="bi bi-plus-circle me-1"></i>New Group
+  <div class="mb-8">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
+      <h1 class="m-0 text-3xl font-bold text-[var(--clubhouse-ink)]">Your Groups</h1>
+      <button
+        type="button"
+        class="btn-augusta rounded-full px-5"
+        @click="router.push({ name: 'create-group' })"
+      >
+        <PlusCircle class="h-4 w-4" />
+        <span>New Group</span>
       </button>
     </div>
 
-    <div v-if="isLoading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
+    <div v-if="isLoading" class="flex justify-center py-10">
+      <span class="spinner-augusta" role="status"></span>
     </div>
 
-    <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
+    <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
-    <div v-else-if="groups.length === 0" class="alert alert-light border text-center py-4">
-      <p class="mb-2">You are not in any golf groups yet.</p>
-      <button class="btn btn-primary btn-sm rounded-pill" @click="router.push({ name: 'create-group' })">
+    <div v-else-if="groups.length === 0" class="card-augusta py-10 text-center">
+      <p class="mb-3 text-slate-600">You are not in any golf groups yet.</p>
+      <button
+        type="button"
+        class="btn-augusta btn-augusta-sm rounded-full px-4"
+        @click="router.push({ name: 'create-group' })"
+      >
         Create Your First Group
       </button>
     </div>
 
-    <div v-else class="row g-3">
-      <div v-for="group in groups" :key="group.id" class="col-md-6">
-        <div class="card h-100 shadow-sm group-card">
-          <div class="card-body d-flex flex-column justify-content-between">
-            <div role="button" @click="router.push({ name: 'group-detail', params: { groupId: group.id } })">
-              <div class="d-flex justify-content-between align-items-start mb-2">
-                <h4 class="card-title mb-0 text-primary">{{ group.name }}</h4>
-                <span v-if="currentUser.isScorerFor(group.id)" class="text-muted small">
-                  {{ currentUser.isAdmin ? 'Admin' : 'Scorer' }}
-                </span>
-              </div>
-              <p class="small text-muted mb-2">
-                <span v-if="group.activeFinancialConfiguration" class="tabular-nums">
-                  Buy-in: {{ formatCurrency(group.activeFinancialConfiguration.buyInAmount) }}
-                </span>
-                <span v-else>Financials not configured</span>
-                &middot; Created {{ formatDate(group.createdAt) }}
-              </p>
+    <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div v-for="group in groups" :key="group.id" class="card-augusta transition-all hover:-translate-y-0.5 hover:shadow-md">
+        <div class="card-augusta-body flex h-full flex-col justify-between">
+          <div
+            role="button"
+            tabindex="0"
+            class="cursor-pointer"
+            @click="router.push({ name: 'group-detail', params: { groupId: group.id } })"
+            @keydown.enter.prevent="router.push({ name: 'group-detail', params: { groupId: group.id } })"
+          >
+            <div class="mb-2 flex items-start justify-between gap-2">
+              <h2 class="m-0 text-xl font-semibold text-[var(--augusta-green)]">{{ group.name }}</h2>
+              <span v-if="currentUser.isScorerFor(group.id)" class="text-xs font-medium text-slate-500">
+                {{ currentUser.isAdmin ? 'Admin' : 'Scorer' }}
+              </span>
             </div>
+            <p class="m-0 mb-2 text-sm text-slate-600">
+              <span v-if="group.activeFinancialConfiguration" class="tabular-nums">
+                Buy-in: {{ formatCurrency(group.activeFinancialConfiguration.buyInAmount) }}
+              </span>
+              <span v-else>Financials not configured</span>
+              &middot; Created {{ formatDate(group.createdAt) }}
+            </p>
+          </div>
 
-            <div class="d-flex justify-content-end gap-2 mt-3 pt-2 border-top">
-              <button
-                class="btn btn-outline-primary btn-sm rounded-pill px-3"
-                @click="router.push({ name: 'group-detail', params: { groupId: group.id } })"
-              >
-                <i class="bi bi-eye me-1"></i>Open
-              </button>
-              <button
-                v-if="currentUser.isAdmin"
-                class="btn btn-outline-danger btn-sm rounded-pill px-3"
-                :disabled="deletingId === group.id"
-                @click="handleDeleteGroup(group)"
-              >
-                <i class="bi bi-trash me-1"></i>Delete
-              </button>
-            </div>
+          <div class="mt-4 flex justify-end gap-2 border-t border-[var(--clubhouse-border)] pt-3">
+            <button
+              type="button"
+              class="btn-augusta-outline btn-augusta-sm rounded-full px-3"
+              @click="router.push({ name: 'group-detail', params: { groupId: group.id } })"
+            >
+              <Eye class="h-3.5 w-3.5" />
+              <span>Open</span>
+            </button>
+            <button
+              v-if="currentUser.isAdmin"
+              type="button"
+              class="btn-augusta-danger-outline btn-augusta-sm rounded-full px-3"
+              :disabled="deletingId === group.id"
+              @click="handleDeleteGroup(group)"
+            >
+              <Trash2 class="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </button>
           </div>
         </div>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.group-card {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-.group-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 75, 52, 0.12) !important;
-}
-</style>

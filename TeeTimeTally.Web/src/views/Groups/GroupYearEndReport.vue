@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { ArrowLeft, Trophy } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import { useReportTable } from '@/composables/useReportTable';
 import { getErrorMessage } from '@/lib/api';
@@ -42,67 +43,70 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
 </script>
 
 <template>
-  <div class="mb-5">
+  <div class="mb-8">
     <button
-      class="btn btn-outline-primary btn-sm mb-3 rounded-pill"
+      type="button"
+      class="btn-augusta-outline btn-augusta-sm mb-4 rounded-full px-3"
       @click="router.push({ name: 'group-detail', params: { groupId } })"
     >
-      <i class="bi bi-arrow-left me-1"></i>Back to Group
+      <ArrowLeft class="h-4 w-4" />
+      <span>Back to Group</span>
     </button>
 
-    <h1 class="mb-3">{{ year }} Year-End Report</h1>
+    <h1 class="m-0 mb-4 text-3xl font-bold text-[var(--clubhouse-ink)]">{{ year }} Year-End Report</h1>
 
-    <div v-if="isLoading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
+    <div v-if="isLoading" class="flex justify-center py-10">
+      <span class="spinner-augusta" role="status"></span>
     </div>
 
-    <div v-else-if="error" class="alert alert-danger">{{ error }}</div>
+    <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
     <div v-else-if="report">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+      <div class="card-augusta mb-5">
+        <div class="card-augusta-header">
           <span>{{ group?.name || 'Group Summary' }}</span>
-          <span class="small opacity-75">Season {{ year }}</span>
+          <span class="text-xs opacity-80">Season {{ year }}</span>
         </div>
-        <div class="card-body">
-          <div class="row text-center g-3 tabular-nums">
-            <div class="col-6 col-md-3">
-              <div class="small text-muted">Rounds Played</div>
-              <div class="fs-4 fw-bold text-primary">{{ report.groupSummary.roundsCount }}</div>
-              <div class="small text-muted">{{ report.groupSummary.totalMemberRounds ?? 0 }} member rounds</div>
+        <div class="card-augusta-body">
+          <div class="grid grid-cols-2 gap-4 text-center tabular-nums md:grid-cols-4">
+            <div>
+              <div class="text-xs text-slate-500">Rounds Played</div>
+              <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ report.groupSummary.roundsCount }}</div>
+              <div class="text-xs text-slate-500">{{ report.groupSummary.totalMemberRounds ?? 0 }} member rounds</div>
             </div>
-            <div class="col-6 col-md-3">
-              <div class="small text-muted">Avg Score / Round</div>
-              <div class="fs-4 fw-bold text-primary">{{ formatNullableNumber(report.groupSummary.avgGroupVsPar) }}</div>
-              <div class="small text-muted">Median: {{ formatNullableNumber(report.groupSummary.medianGroupVsPar) }}</div>
+            <div>
+              <div class="text-xs text-slate-500">Avg Score / Round</div>
+              <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ formatNullableNumber(report.groupSummary.avgGroupVsPar) }}</div>
+              <div class="text-xs text-slate-500">Median: {{ formatNullableNumber(report.groupSummary.medianGroupVsPar) }}</div>
             </div>
-            <div class="col-6 col-md-3">
-              <div class="small text-muted">Total Season Pot</div>
-              <div class="fs-4 fw-bold">{{ formatCurrency(report.groupSummary.totalPotSum) }}</div>
+            <div>
+              <div class="text-xs text-slate-500">Total Season Pot</div>
+              <div class="text-2xl font-bold">{{ formatCurrency(report.groupSummary.totalPotSum) }}</div>
             </div>
-            <div class="col-6 col-md-3">
-              <div class="small text-muted">Largest Pot</div>
-              <div class="fs-4 fw-bold">{{ formatCurrency(report.groupSummary.maxPot) }}</div>
+            <div>
+              <div class="text-xs text-slate-500">Largest Pot</div>
+              <div class="text-2xl font-bold">{{ formatCurrency(report.groupSummary.maxPot) }}</div>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="card trophy-card shadow-sm mb-4" data-testid="best-score-card">
-        <div class="card-body">
-          <div class="small text-uppercase fw-semibold opacity-75 mb-2">
-            <i class="bi bi-trophy-fill me-1"></i>Best Score of {{ year }}
+      <div class="card-augusta trophy-card mb-5" data-testid="best-score-card">
+        <div class="card-augusta-body">
+          <div class="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide opacity-80">
+            <Trophy class="h-4 w-4 text-[var(--masters-gold)]" />
+            <span>Best Score of {{ year }}</span>
           </div>
-          <div v-if="report.bestScores.length" class="d-flex flex-column gap-3">
+          <div v-if="report.bestScores.length" class="flex flex-col gap-3">
             <div
               v-for="b in report.bestScores"
               :key="`${b.roundId}-${b.players.map((p) => p.golferId).join('-')}`"
-              class="d-flex flex-wrap align-items-center gap-3"
+              class="flex flex-wrap items-center gap-4"
             >
-              <div class="display-5 fw-bold tabular-nums lh-1">{{ b.score }}</div>
+              <div class="text-5xl font-bold leading-none text-[var(--masters-gold)] tabular-nums">{{ b.score }}</div>
               <div>
-                <div class="fs-5 fw-semibold">{{ b.players.map((p) => p.fullName).join(' & ') }}</div>
-                <div class="small opacity-75">
+                <div class="text-xl font-semibold">{{ b.players.map((p) => p.fullName).join(' & ') }}</div>
+                <div class="text-sm opacity-80">
                   {{ b.courseName }} &middot; {{ formatRoundDate(b.roundDate) }} &middot;
                   <router-link
                     :to="{ name: 'round-overview', params: { roundId: b.roundId } }"
@@ -116,13 +120,13 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
         </div>
       </div>
 
-      <div class="card shadow-sm mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+      <div class="card-augusta mb-5">
+        <div class="card-augusta-header">
           <span>Player Standings</span>
-          <span class="small opacity-75">{{ report.groupSummary.roundsCount }} rounds</span>
+          <span class="text-xs opacity-80">{{ report.groupSummary.roundsCount }} rounds</span>
         </div>
-        <div class="card-body p-0 table-responsive">
-          <table class="table table-striped table-hover tabular-nums mb-0">
+        <div class="overflow-x-auto">
+          <table class="table-augusta tabular-nums">
             <thead>
               <tr>
                 <ReportTableHeader label="Player" sortKey="fullName" :sortBy="sortBy" :sortDir="sortDir" :toggleSort="toggleSort" />
@@ -136,12 +140,12 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in sortedPlayers" :key="p.golferId">
-                <td class="fw-medium">{{ p.fullName }}</td>
+              <tr v-for="p in sortedPlayers" :key="p.golferId" class="odd:bg-white even:bg-slate-50/50">
+                <td class="font-medium">{{ p.fullName }}</td>
                 <td>{{ p.timesPlayed }}</td>
                 <td>{{ p.wins ?? 0 }}</td>
                 <td>{{ p.closestToHoleCount ?? 0 }}</td>
-                <td class="fw-semibold">{{ formatCurrency(p.totalWinnings) }}</td>
+                <td class="font-semibold">{{ formatCurrency(p.totalWinnings) }}</td>
                 <td>{{ formatCurrency(displayedNet(p)) }}</td>
                 <td>{{ p.timesPlayed ? formatCurrency(displayedNet(p) / p.timesPlayed) : '—' }}</td>
                 <td>{{ formatNullableNumber(p.avgVsParPerRound) }}</td>
@@ -151,57 +155,49 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
         </div>
       </div>
 
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header d-flex justify-content-between align-items-center">
-              <span>Top Players</span>
-            </div>
-            <div class="card-body">
-              <p class="mb-2">
-                <strong>Best Average:</strong>
-                <span v-if="report.bestPlayerByAvgVsPar" class="ms-1">
-                  {{ report.bestPlayerByAvgVsPar.fullName }} — {{ formatNullableNumber(report.bestPlayerByAvgVsPar.avgVsParPerRound) }}
-                </span>
-                <span v-else class="text-muted ms-1">N/A (min 3 rounds)</span>
-              </p>
-              <p class="mb-0">
-                <strong>Most CTH Wins:</strong>
-                <span v-if="report.bestPlayerByCth" class="ms-1">
-                  {{ report.bestPlayerByCth.fullName }} ({{ report.bestPlayerByCth.closestToHoleCount }})
-                </span>
-                <span v-else class="text-muted ms-1">N/A</span>
-              </p>
-            </div>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div class="card-augusta h-full">
+          <div class="card-augusta-header">Top Players</div>
+          <div class="card-augusta-body space-y-2 text-sm">
+            <p class="m-0">
+              <strong>Best Average:</strong>
+              <span v-if="report.bestPlayerByAvgVsPar" class="ml-1">
+                {{ report.bestPlayerByAvgVsPar.fullName }} — {{ formatNullableNumber(report.bestPlayerByAvgVsPar.avgVsParPerRound) }}
+              </span>
+              <span v-else class="ml-1 text-slate-500">N/A (min 3 rounds)</span>
+            </p>
+            <p class="m-0">
+              <strong>Most CTH Wins:</strong>
+              <span v-if="report.bestPlayerByCth" class="ml-1">
+                {{ report.bestPlayerByCth.fullName }} ({{ report.bestPlayerByCth.closestToHoleCount }})
+              </span>
+              <span v-else class="ml-1 text-slate-500">N/A</span>
+            </p>
           </div>
         </div>
 
-        <div class="col-md-6">
-          <div class="card shadow-sm h-100">
-            <div class="card-header d-flex justify-content-between align-items-center">
-              <span>Top Teams</span>
-            </div>
-            <div class="card-body">
-              <p class="mb-2">
-                <strong>Best Team (Avg):</strong>
-                <span v-if="report.bestTeamsByAvg?.length" class="ms-1">
-                  {{ report.bestTeamsByAvg.map((t) => `${t.teamName} (${formatNullableNumber(t.avgScorePerRound)})`).join(' · ') }}
-                </span>
-                <span v-else class="text-muted ms-1">N/A (min 3 rounds)</span>
-              </p>
-              <p class="mb-0">
-                <strong>Most Played Together:</strong>
-                <span v-if="report.mostPlayedTeams?.length" class="ms-1">
-                  {{ report.mostPlayedTeams.map((t) => `${t.members.map((m) => m.fullName).join(', ')} (${t.count})`).join(' · ') }}
-                </span>
-                <span v-else class="text-muted ms-1">N/A</span>
-              </p>
-            </div>
+        <div class="card-augusta h-full">
+          <div class="card-augusta-header">Top Teams</div>
+          <div class="card-augusta-body space-y-2 text-sm">
+            <p class="m-0">
+              <strong>Best Team (Avg):</strong>
+              <span v-if="report.bestTeamsByAvg?.length" class="ml-1">
+                {{ report.bestTeamsByAvg.map((t) => `${t.teamName} (${formatNullableNumber(t.avgScorePerRound)})`).join(' · ') }}
+              </span>
+              <span v-else class="ml-1 text-slate-500">N/A (min 3 rounds)</span>
+            </p>
+            <p class="m-0">
+              <strong>Most Played Together:</strong>
+              <span v-if="report.mostPlayedTeams?.length" class="ml-1">
+                {{ report.mostPlayedTeams.map((t) => `${t.members.map((m) => m.fullName).join(', ')} (${t.count})`).join(' · ') }}
+              </span>
+              <span v-else class="ml-1 text-slate-500">N/A</span>
+            </p>
           </div>
         </div>
       </div>
     </div>
 
-    <div v-else class="alert alert-light border">No report available.</div>
+    <div v-else class="alert-augusta-info">No report available.</div>
   </div>
 </template>

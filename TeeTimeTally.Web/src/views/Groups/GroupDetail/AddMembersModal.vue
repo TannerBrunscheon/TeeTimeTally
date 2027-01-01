@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { CheckCircle2, Search, UserPlus, X } from '@lucide/vue';
 import * as golfersApi from '@/api/golfers';
 import * as groupsApi from '@/api/groups';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -15,9 +16,9 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'membersAdded'): void; (e: 'close'): void }>();
 
 const currentUser = useCurrentUserStore();
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const createGolferModalRef = ref<InstanceType<typeof CreateGolferModal> | null>(null);
 
-const isOpen = ref(false);
 const searchTerm = ref('');
 const searchResults = ref<Golfer[]>([]);
 const selectedGolfers = ref<Golfer[]>([]);
@@ -89,99 +90,113 @@ function openModal() {
   selectedGolfers.value = [];
   searchResults.value = [];
   error.value = null;
-  isOpen.value = true;
+  dialogRef.value?.showModal();
   searchAvailableGolfers();
 }
 
 function closeModal() {
-  isOpen.value = false;
+  dialogRef.value?.close();
   emit('close');
+}
+
+function handleBackdropClick(event: MouseEvent) {
+  if (event.target === dialogRef.value) {
+    closeModal();
+  }
 }
 
 defineExpose({ openModal, closeModal });
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.45);">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header" style="background-color: var(--augusta-green); color: #fff;">
-          <h5 class="modal-title">Add Members to Group</h5>
-          <button type="button" class="btn-close btn-close-white" @click="closeModal"></button>
-        </div>
+  <dialog
+    ref="dialogRef"
+    class="dialog-augusta dialog-augusta-lg"
+    @cancel.prevent="closeModal"
+    @click="handleBackdropClick"
+  >
+    <div class="flex max-h-[88vh] flex-col">
+      <div class="card-augusta-header">
+        <h3 class="m-0 text-lg font-semibold text-white">Add Members to Group</h3>
+        <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeModal">
+          <X class="h-5 w-5" />
+        </button>
+      </div>
 
-        <div class="modal-body">
-          <div v-if="currentUser.isAnyScorerOrAdmin" class="d-flex justify-content-end mb-3">
-            <button
-              type="button"
-              class="btn btn-gold btn-sm rounded-pill px-3"
-              @click="createGolferModalRef?.openModal()"
-            >
-              <i class="bi bi-person-plus-fill me-1"></i>Create New Golfer
-            </button>
-          </div>
-
-          <form @submit.prevent="searchAvailableGolfers" class="mb-3">
-            <div class="input-group">
-              <input
-                v-model="searchTerm"
-                type="text"
-                class="form-control"
-                placeholder="Search golfers by name or email..."
-              />
-              <button class="btn btn-outline-primary" type="submit">
-                <i class="bi bi-search me-1"></i>Search
-              </button>
-            </div>
-          </form>
-
-          <div v-if="isSearching" class="text-center my-3">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-          </div>
-          <div v-else-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
-          <div v-else-if="displayableGolfers.length === 0" class="alert alert-light border small">
-            No available golfers found matching your search.
-          </div>
-
-          <ul v-else class="list-group">
-            <li
-              v-for="golfer in displayableGolfers"
-              :key="golfer.id"
-              class="list-group-item d-flex align-items-center justify-content-between"
-              :class="{ 'list-group-item-success': isSelected(golfer.id) }"
-            >
-              <label class="d-flex align-items-center gap-2 mb-0 flex-grow-1" style="cursor: pointer;">
-                <input
-                  type="checkbox"
-                  class="form-check-input mt-0"
-                  :checked="isSelected(golfer.id)"
-                  @change="toggleSelection(golfer)"
-                />
-                <span>
-                  <strong>{{ golfer.fullName }}</strong>
-                  <span class="text-muted small ms-1">({{ golfer.email }})</span>
-                </span>
-              </label>
-              <i v-if="isSelected(golfer.id)" class="bi bi-check-circle-fill text-success" aria-label="Selected"></i>
-            </li>
-          </ul>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary rounded-pill" @click="closeModal">Close</button>
+      <div class="flex-1 overflow-y-auto p-5">
+        <div v-if="currentUser.isAnyScorerOrAdmin" class="mb-3 flex justify-end">
           <button
             type="button"
-            class="btn btn-primary rounded-pill px-4"
-            :disabled="selectedGolfers.length === 0 || isAdding"
-            @click="addSelectedMembers"
+            class="btn-gold btn-augusta-sm rounded-full px-3"
+            @click="createGolferModalRef?.openModal()"
           >
-            <span v-if="isAdding" class="spinner-border spinner-border-sm me-1"></span>
-            Add Selected ({{ selectedGolfers.length }})
+            <UserPlus class="h-3.5 w-3.5" />
+            <span>Create New Golfer</span>
           </button>
         </div>
+
+        <form class="mb-4 flex gap-2" @submit.prevent="searchAvailableGolfers">
+          <input
+            v-model="searchTerm"
+            type="text"
+            class="input-augusta flex-1"
+            placeholder="Search golfers by name or email..."
+          />
+          <button type="submit" class="btn-augusta-outline">
+            <Search class="h-4 w-4" />
+            <span>Search</span>
+          </button>
+        </form>
+
+        <div v-if="isSearching" class="my-6 flex justify-center">
+          <span class="spinner-augusta spinner-augusta-sm" role="status"></span>
+        </div>
+        <div v-else-if="error" class="alert-augusta-danger py-2 text-sm">{{ error }}</div>
+        <div
+          v-else-if="displayableGolfers.length === 0"
+          class="rounded-lg border border-[var(--clubhouse-border)] p-4 text-center text-sm text-slate-600"
+        >
+          No available golfers found matching your search.
+        </div>
+
+        <ul v-else class="m-0 list-none divide-y divide-[var(--clubhouse-border)] rounded-lg border border-[var(--clubhouse-border)] p-0">
+          <li
+            v-for="golfer in displayableGolfers"
+            :key="golfer.id"
+            class="flex items-center justify-between px-3 py-2.5 transition-colors"
+            :class="isSelected(golfer.id) ? 'bg-[var(--augusta-sage)]' : 'bg-white hover:bg-slate-50'"
+          >
+            <label class="flex flex-1 cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-[var(--augusta-green)]"
+                :checked="isSelected(golfer.id)"
+                @change="toggleSelection(golfer)"
+              />
+              <span>
+                <strong>{{ golfer.fullName }}</strong>
+                <span class="ml-1 text-xs text-slate-500">({{ golfer.email }})</span>
+              </span>
+            </label>
+            <CheckCircle2 v-if="isSelected(golfer.id)" class="h-4 w-4 shrink-0 text-[var(--augusta-green)]" aria-label="Selected" />
+          </li>
+        </ul>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
+        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeModal">Close</button>
+        <button
+          type="button"
+          class="btn-augusta rounded-full px-5"
+          :disabled="selectedGolfers.length === 0 || isAdding"
+          @click="addSelectedMembers"
+        >
+          <span v-if="isAdding" class="spinner-augusta spinner-augusta-sm"></span>
+          <span>Add Selected ({{ selectedGolfers.length }})</span>
+        </button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <CreateGolferModal ref="createGolferModalRef" @golfer-created="handleGolferCreated" />
 </template>
