@@ -6,6 +6,10 @@ on:
   push:
     branches: [ "develop", "main" ]
 
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Skips build/test jobs when a push to an open PR changes only Markdown and the
   # previous commit's run of this workflow succeeded. Anything else runs everything.
@@ -114,11 +118,25 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "26"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build images with Buildx GHA cache
+        uses: docker/bake-action@v7
+        with:
+          files: build/docker-compose.yaml
+          load: true
+          set: |
+            flyway.cache-from=type=gha,scope=flyway
+            flyway.cache-to=type=gha,scope=flyway,mode=max
+            api.cache-from=type=gha,scope=api
+            api.cache-to=type=gha,scope=api,mode=max
+            web.cache-from=type=gha,scope=web
+            web.cache-to=type=gha,scope=web,mode=max
       - name: Boot full Docker Compose stack & run smoke suite
         run: |
           set -euo pipefail
           trap 'docker compose -f build/docker-compose.yaml logs --tail=80 || true; docker compose -f build/docker-compose.yaml down -v || true' EXIT
-          docker compose -f build/docker-compose.yaml up --build -d
+          docker compose -f build/docker-compose.yaml up -d --no-build
           for i in $(seq 1 40); do
             if curl -fsS http://127.0.0.1:8080/api/health | grep -q '"database":"connected"'; then
               break

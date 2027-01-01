@@ -24,12 +24,12 @@ export default defineRailway((ctx) => {
   const branch = isProd ? "main" : "develop";
   const repoSource = github("TannerBrunscheon/TeeTimeTally", {
     branch,
-    checkSuites: false,
+    checkSuites: true,
   });
 
-  // Preserve the existing Postgres 16 cluster & 500 MB volume untouched.
+  // Preserve the existing Postgres 18 cluster & volume untouched.
   const databaseService = database("Database", "postgres", {
-    image: "ghcr.io/railwayapp-templates/postgres-ssl:16",
+    image: "ghcr.io/railwayapp-templates/postgres-ssl:18",
     output: "DATABASE_URL",
     defaultMountPath: "/var/lib/postgresql/data",
     region: "us-east4-eqdc4a",
@@ -50,21 +50,26 @@ export default defineRailway((ctx) => {
     alerts: { usage: { "80": {}, "95": {}, "100": {} } },
     allowOnlineResize: true,
     region: "us-east4-eqdc4a",
-    sizeMB: 500,
+    sizeMB: isProd ? 1024 : 500,
   });
 
   const flyway = service("Flyway", {
     source: repoSource,
     build: {
-      builder: "NIXPACKS",
+      builder: "DOCKERFILE",
+      dockerfilePath: "/build/Dockerfiles/Flyway.Dockerfile",
       buildEnvironment: "V3",
-      watchPatterns: ["/TeeTimeTally.Database/*"],
+      watchPatterns: [
+        "/TeeTimeTally.Database/migrations/**",
+        "/build/Dockerfiles/Flyway.Dockerfile",
+      ],
     },
     start: "flyway migrate",
     replicas: { "us-east4-eqdc4a": 1 },
     deploy: {
       runtime: "V2",
       sleepApplication: true,
+      restartPolicyType: "NEVER",
       ipv6EgressEnabled: false,
       useLegacyStacker: false,
     },
@@ -80,14 +85,13 @@ export default defineRailway((ctx) => {
       POSTGRES_DB: preserve(),
       POSTGRES_PASSWORD: preserve(),
       POSTGRES_USER: preserve(),
-      RAILWAY_DOCKERFILE_PATH: preserve(),
     },
   });
 
   const api = service("API", {
     source: github("TannerBrunscheon/TeeTimeTally", {
       branch,
-      checkSuites: false,
+      checkSuites: true,
       rootDirectory: "",
     }),
     build: {
@@ -159,6 +163,7 @@ export default defineRailway((ctx) => {
         "/build/Dockerfiles/Caddyfile",
       ],
     },
+    healthcheck: "/healthz",
     replicas: { "us-east4-eqdc4a": 1 },
     deploy: {
       runtime: "V2",

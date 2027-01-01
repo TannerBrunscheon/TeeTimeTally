@@ -1,15 +1,31 @@
-# TeeTimeTally Documentation Hub
+# Documentation Floor Map — TeeTimeTally (LFE)
 
-Durable architecture, deployment, and design-decision documentation lives here in `docs/`. Active tasks, feature proposals, bugs, backlog priority, and status tracking live in **[GitHub Issues](https://github.com/TannerBrunscheon/TeeTimeTally/issues)** and the **[TeeTimeTally Project Board](https://github.com/users/TannerBrunscheon/projects/2)** (`Todo` / `In Progress` / `In Test` / `Done`).
+> **LLM instruction:** Read this immediately after `.agents/pipeline_status.md`. Every file in `docs/` is indexed below.
 
-## Durable Documentation
+## Core Philosophy
+> *"Thinking in the Human. Processing in the AI. Truth in the Documentation."*
 
-1. **[Architecture & Modernization Plan](architecture.md)** — System topology (`Caddy + Vue 3 SPA` -> private `.NET 10 LTS API` -> `PostgreSQL`), Auth0 PKCE + 3-role Postgres authorization, payout math invariants, and modernization history.
-2. **[Railway Deployment Runbook](deployment/railway-setup.md)** — Provisioning and operating Railway `test` and `prod`, PostgreSQL, Flyway, private networking, and `.railway/railway.ts` IaC.
-3. **[Architecture Decision Records (`docs/decisions/`)](decisions/README.md)** — Optional, lightweight ADRs reserved for major architectural shifts (not routine features or bugfixes).
-4. **[Database Migrations & Seeds](../TeeTimeTally.Database/README.md)** — Flyway migration numbering, safety rules, and repeatable local seeds.
+- **`docs/` (The Library):** Permanent, verified project & protocol knowledge.
+- **`.agents/plans/` (Coordination Layer):** Ephemeral per-mission planning/inspection artifacts cleared by `/lfe-archivist`.
 
-## Active Backlog & Tracking
+## Navigation Map
 
-- **[GitHub Issues](https://github.com/TannerBrunscheon/TeeTimeTally/issues)** — Feature proposals (`status:todo`), active PRs targeting `develop` (`status:in-progress`), and changes live on Railway `test` awaiting promotion to `main` (`status:in-test`).
-- **[TeeTimeTally Project Board](https://github.com/users/TannerBrunscheon/projects/2)** — Kanban view (`Todo` / `In Progress` / `In Test` / `Done`) and backlog ordering.
+| Layer | File | Purpose |
+| :--- | :--- | :--- |
+| Entrance Card | [`.agents/pipeline_status.md`](../.agents/pipeline_status.md) | Live session state, coordination checkboxes, session count |
+| Agent Guide | [`.agents/GUIDE.md`](../.agents/GUIDE.md) | Canonical LFE workflow & TeeTimeTally bindings |
+| User Manual | [`user-manual.md`](./user-manual.md) | Human guide for driving LFE sessions |
+| Domain Glossary | [`glossary.md`](./glossary.md) | Canonical domain entities & terminology |
+| Root Overview | [`README.md`](../README.md) | Quickstart & repository structure |
+| External Work Board | [GitHub Issue Board](https://github.com/TannerBrunscheon/TeeTimeTally/issues) | Native repo `PlanningStatus` + `status:*` labels synced via `.agents/scripts/gh_project.py` |
+| Agent Tooling | [`.agents/skills/`](../.agents/skills/) · [`.agents/agents/`](../.agents/agents/) | 24 skills (`lfe-*` + `lfe-github-project`) & read-only reviewers |
+
+## Shelves in `docs/`
+
+- **Protocol (`protocol/`):** [Shelf Index](./protocol/README.md) · [`ASSEMBLY_LINE.md`](./protocol/ASSEMBLY_LINE.md) · [`COORDINATION_FILES.md`](./protocol/COORDINATION_FILES.md) · [`GOVERNANCE.md`](./protocol/GOVERNANCE.md) · [`INDUSTRY_STANDARDS.md`](./protocol/INDUSTRY_STANDARDS.md) · [`LOOP_ARCHITECTURE.md`](./protocol/LOOP_ARCHITECTURE.md) · [`PERSONAS.md`](./protocol/PERSONAS.md) · [`SHELF_INDEX_TEMPLATE.md`](./protocol/SHELF_INDEX_TEMPLATE.md) · [`personas/`](./protocol/personas/README.md)
+- **Domain (`domain/`):** [Shelf Index](./domain/README.md) · [`domain-knowledge.md`](./domain/domain-knowledge.md) · [`http-endpoints.md`](./domain/http-endpoints.md)
+- **Architecture (`architecture/`):** [Shelf Index](./architecture/README.md) · [`engineering-standards.md`](./architecture/engineering-standards.md) · [`runtime-topology.md`](./architecture/runtime-topology.md) · [`security-and-auth.md`](./architecture/security-and-auth.md) · [`architecture-decisions.md`](./architecture/architecture-decisions.md)
+- **Operations (`ops/`):** [Shelf Index](./ops/README.md) · [`railway-setup.md`](./ops/railway-setup.md) · [`local-testing-and-smoke.md`](./ops/local-testing-and-smoke.md)
+- **Strategy (`strategy/`):** [`roadmap.md`](./strategy/roadmap.md)
+- **Quality (`quality/`):** [Shelf Index](./quality/README.md) · [`CHANGELOG.md`](./quality/CHANGELOG.md) · [`known-issues.md`](./quality/known-issues.md) · [`PROTOCOL_DEBT.md`](./quality/PROTOCOL_DEBT.md) · [`validation-baselines.md`](./quality/validation-baselines.md) · [`inspector-config.md`](./quality/inspector-config.md) · [`RETENTION_RUNBOOK.md`](./quality/RETENTION_RUNBOOK.md)
+- **Archive (`archive/`):** [Shelf Index](./archive/README.md) · [`architecture-decisions-history.md`](./archive/architecture-decisions-history.md) · [`changelog-history.md`](./archive/changelog-history.md) · [`known-issues-history.md`](./archive/known-issues-history.md) · [`protocol-debt-history.md`](./archive/protocol-debt-history.md)
