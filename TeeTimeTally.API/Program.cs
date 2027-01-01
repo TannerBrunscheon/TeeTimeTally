@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 using Npgsql;
 using OpenTelemetry.Trace;
 using Scalar.AspNetCore;
@@ -33,7 +34,19 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+	options.AddSchemaTransformer((schema, _, _) =>
+	{
+		if (schema.Type.HasValue
+			&& (schema.Type.Value.HasFlag(JsonSchemaType.Integer) || schema.Type.Value.HasFlag(JsonSchemaType.Number))
+			&& schema.Type.Value.HasFlag(JsonSchemaType.String))
+		{
+			schema.Type = schema.Type.Value & ~JsonSchemaType.String;
+		}
+		return Task.CompletedTask;
+	});
+});
 builder.Services.AddFastEndpoints();
 builder.Services.AddRateLimiter(RateLimitPolicies.ConfigureRateLimiter);
 builder.Services.AddOpenTelemetry()

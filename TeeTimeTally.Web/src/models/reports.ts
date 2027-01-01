@@ -1,61 +1,11 @@
-export interface PlayerYearStats {
-  golferId: string;
-  fullName: string;
-  timesPlayed: number;
-  skinsWinnings: number;
-  totalWinnings: number;
-  closestToHoleCount?: number;
-  avgVsParPerRound?: number | null;
-  medianVsParPerRound?: number | null;
-  wins?: number;
-}
+import type { components } from './generated/api-schema';
 
-export interface GroupYearSummary {
-  groupId: string;
-  roundsCount: number;
-  avgGroupVsPar?: number | null;
-  medianGroupVsPar?: number | null;
-  totalPotSum: number;
-  maxPot: number;
-  totalMemberRounds?: number;
-}
+type Schemas = components['schemas'];
 
-export interface TeamYearStats {
-  teamId: string;
-  teamName: string;
-  avgScorePerRound?: number | null;
-  members?: TeamMember[];
-  roundsPlayedTogether?: number;
-}
-
-export interface TeamMember {
-  golferId: string;
-  fullName: string;
-}
-
-export interface BestSingleRound {
-  roundId: string;
-  roundDate: string;
-  courseName: string;
-  score: number;
-  players: TeamMember[];
-}
-
-export interface MostPlayedTeam {
-  members: TeamMember[];
-  count: number;
-}
-
-export interface GroupYearEndReportResponse {
-  groupId: string;
-  year: number;
-  players: PlayerYearStats[];
-  bestPlayerByAvgVsPar?: PlayerYearStats;
-  bestPlayerByMedian?: PlayerYearStats;
-  bestPlayerByCth?: PlayerYearStats;
-  bestTeamByAvg?: TeamYearStats;
-  bestTeamsByAvg?: TeamYearStats[];
-  bestScores: BestSingleRound[];
-  mostPlayedTeams?: MostPlayedTeam[];
-  groupSummary: GroupYearSummary;
-}
+export type PlayerYearStats = Schemas['PlayerYearStatsDto'];
+export type GroupYearSummary = Schemas['GroupYearSummaryDto'];
+export type TeamYearStats = Schemas['TeamYearStatsDto'];
+export type TeamMember = Schemas['TeamMemberDto'];
+export type BestSingleRound = Schemas['BestSingleRoundDto'];
+export type MostPlayedTeam = Schemas['MostPlayedTeamDto'];
+export type GroupYearEndReportResponse = Schemas['GroupYearEndReportDto'];

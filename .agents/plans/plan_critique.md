@@ -2,9 +2,9 @@
 phase: architect
 step: plan_critique
 status: complete
-timestamp: 2027-01-01T16:58:00-06:00
+timestamp: 2027-01-01T17:04:00-06:00
 source: .agents/plans/active_plan.md
-slice: 3
+slice: 4
 verdict: PASS
 revision: 1
 brain_confirmation: null
@@ -13,28 +13,26 @@ brain_confirmation: null
 ## Verdict: PASS
 
 ## Lens 1 — Acceptance Criteria Scrutiny
-- All criteria are falsifiable, unambiguous, and traceable to `.agents/plans/02_prd.md` (User Stories #2, #3, #4, #7) and `.agents/plans/03_slices.md` (Slice 3).
+- All criteria are falsifiable, unambiguous, and traceable to `.agents/plans/02_prd.md` (User Story #5) and `.agents/plans/03_slices.md` (Slice 4).
 
 ## Lens 2 — Test Feasibility
-- Backend build/tests (`dotnet build`/`dotnet test`) and frontend lint/typecheck/build (`lint:oxlint`, `build`) verify compilation and types; Slice 5 adds live `Testcontainers` + `flyway/flyway` tests for `V6` backfill and `UNNEST` upsert, and `vitest` tests for `apiFetch`.
+- `scripts/export-openapi.mjs` + `npm run check:types` + `vue-tsc --build` provide deterministic build-time verification.
 
 ## Lens 3 — Domain Alignment
-- `V6` typed payout columns match exact existing `breakdown` JSONB keys (`SkinsWinnings`, `CthWinnings`, `OverallWinnings`) and preserve `RoundPayoutCalculator` math unchanged.
-- Retaining `breakdown` JSONB ensures expand/contract deploy safety across `test` and `prod`.
+- Purely tooling/contract-generation work; no domain logic or route changes.
 
 ## Lens 4 — Structural Impact
-- `GroupQueries.SelectColumns` is reused by `GetAllGroupsEndpoint.cs` and `GetGroupByIdEndpoint.cs`, so both get `DefaultCourseName` automatically with a single `LEFT JOIN courses`.
-- `TokenProvider` optional parameter preserves backwards compatibility.
+- Opt-in `GenerateOpenApi=true` keeps normal `dotnet build` and Docker image builds unchanged.
+- Existing `src/models/*.ts` exports keep stable names for zero Vue component churn.
 
 ## Lens 5 — Coherence Simulation
-- Verify `R__local_seed.sql` populates the new typed columns alongside `breakdown` so local seeds stay consistent with `CompleteRoundEndpoint`.
-- Verify `GetAllGroupsEndpoint.cs` adds the `LEFT JOIN courses c ON g.default_course_id = c.id AND c.is_deleted = FALSE` to both `AdminSql` and `MemberSql`.
+- Verify which component schemas `Microsoft.AspNetCore.OpenApi` actually emits for FastEndpoints DTOs before rewriting `src/models/*.ts`.
 
 ## Mechanical Pre-Pass Findings (Step 1.5)
 - `glob-count`: No glob-count ACs — clean.
-- `test-path`: Direct file checks only — clean.
+- `test-path`: Direct file checks on `TeeTimeTally.Web/openapi.json` and `TeeTimeTally.Web/src/models/generated/api-schema.d.ts` — clean.
 - `line-count`: No line-count ACs — clean.
-- `orphan-word`: Checked preserved references (`breakdown` JSONB, `GroupQueries.SelectColumns`, `registerTokenProvider`) — all accurate.
+- `orphan-word`: Checked — clean.
 
 ## Recommended Actions
 - None — proceed to `/lfe-builder`.

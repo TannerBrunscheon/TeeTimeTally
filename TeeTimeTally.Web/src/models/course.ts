@@ -1,25 +1,14 @@
-export interface CourseSummary {
-  id: string;
-  name: string;
-}
+import type { components } from './generated/api-schema';
 
-export interface Course extends CourseSummary {
-  cthHoleNumber: number;
-  createdAt: string;
-  updatedAt: string;
-  isDeleted?: boolean;
-  deletedAt?: string | null;
-}
+type Schemas = components['schemas'];
+
+export type CourseSummary = Schemas['SearchCoursesResponse'];
+export type Course = Schemas['SearchCoursesResponse'];
+export type CreateCourseRequest = Schemas['CreateCourseRequest'];
+export type CreateCourseResponse = Schemas['CreateCourseResponse'];
 
 export interface SearchCoursesRequest {
   search?: string;
   limit?: number;
   offset?: number;
 }
-
-export interface CreateCourseRequest {
-  name: string;
-  cthHoleNumber: number;
-}
-
-export type CreateCourseResponse = Course;
