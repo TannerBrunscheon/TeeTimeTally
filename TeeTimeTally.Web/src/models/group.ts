@@ -23,6 +23,7 @@ export interface Group {
   id: string;
   name: string;
   defaultCourseId: string | null;
+  defaultCourseName: string | null;
   activeFinancialConfiguration: GroupFinancialConfiguration | null;
   createdByGolferId: string | null;
   createdAt: string;

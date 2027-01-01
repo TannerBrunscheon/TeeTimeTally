@@ -131,46 +131,61 @@ public class SubmitScoresEndpoint(
 
 		const string upsertScoreSql = @"
             INSERT INTO round_scores (round_id, round_team_id, hole_number, score, entered_at, is_skin_winner, skin_value_won)
-            VALUES (@RoundId, @TeamId, @HoleNumber, @Score, NOW(), FALSE, 0.00)
-            ON CONFLICT (round_team_id, hole_number) 
+            SELECT @RoundId,
+                   t.team_id,
+                   t.hole_number::smallint,
+                   t.score::smallint,
+                   NOW(),
+                   FALSE,
+                   0.00
+            FROM UNNEST(@TeamIds, @HoleNumbers, @Scores) AS t(team_id, hole_number, score)
+            ON CONFLICT (round_team_id, hole_number)
             DO UPDATE SET
                 score = EXCLUDED.score,
                 entered_at = NOW(),
-                is_skin_winner = FALSE, 
+                is_skin_winner = FALSE,
                 skin_value_won = 0.00;";
 
-		foreach (var scoreEntry in req.ScoresToSubmit)
-		{
-			var rowsAffected = await connection.ExecuteAsync(upsertScoreSql, new
-			{
-				req.RoundId,
-				scoreEntry.TeamId,
-				scoreEntry.HoleNumber,
-				scoreEntry.Score
-			}, transaction);
-			if (rowsAffected > 0) scoresProcessedCount++;
-		}
+		var teamIds = req.ScoresToSubmit.Select(s => s.TeamId).ToArray();
+		var holeNumbers = req.ScoresToSubmit.Select(s => s.HoleNumber).ToArray();
+		var scores = req.ScoresToSubmit.Select(s => s.Score).ToArray();
+
+		scoresProcessedCount = await connection.ExecuteAsync(
+			new CommandDefinition(
+				upsertScoreSql,
+				new { req.RoundId, TeamIds = teamIds, HoleNumbers = holeNumbers, Scores = scores },
+				transaction,
+				cancellationToken: ct));
 
 		if (roundValidationInfo.Status == "SetupComplete")
 		{
 			await connection.ExecuteAsync(
-				"UPDATE rounds SET status = 'InProgress' WHERE id = @RoundId;",
-				new { req.RoundId },
-				transaction
-			);
+				new CommandDefinition(
+					"UPDATE rounds SET status = 'InProgress' WHERE id = @RoundId;",
+					new { req.RoundId },
+					transaction,
+					cancellationToken: ct));
 			newRoundStatus = "InProgress";
 			logger.LogInformation("Round {RoundId} status updated to InProgress on first score submission.", req.RoundId);
 		}
 
 		// Update round's updated_at timestamp
-		await connection.ExecuteAsync("UPDATE rounds SET updated_at = NOW() WHERE id = @RoundId", new { req.RoundId }, transaction);
+		await connection.ExecuteAsync(
+			new CommandDefinition(
+				"UPDATE rounds SET updated_at = NOW() WHERE id = @RoundId",
+				new { req.RoundId },
+				transaction,
+				cancellationToken: ct));
 
 		// Check for scorecard completeness (reusing teamsInRound loaded above)
 		if (teamsInRound.Count != 0) // Only check completeness if there are teams
 		{
 			var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
-				"SELECT round_team_id AS TeamId, hole_number AS HoleNumber FROM round_scores WHERE round_id = @RoundId;",
-				new { req.RoundId }, transaction)).ToList();
+				new CommandDefinition(
+					"SELECT round_team_id AS TeamId, hole_number AS HoleNumber FROM round_scores WHERE round_id = @RoundId;",
+					new { req.RoundId },
+					transaction,
+					cancellationToken: ct))).ToList();
 
 			var scoresGroupedByTeam = allScoresFromDb
 				.GroupBy(s => s.TeamId)
@@ -193,7 +208,8 @@ public class SubmitScoresEndpoint(
 				const string updateStatusToCompletedSql = @"
                     UPDATE rounds SET status = 'Completed', updated_at = NOW() 
                     WHERE id = @RoundId AND status <> 'Completed' AND status <> 'Finalized';";
-				await connection.ExecuteAsync(updateStatusToCompletedSql, new { req.RoundId }, transaction);
+				await connection.ExecuteAsync(
+					new CommandDefinition(updateStatusToCompletedSql, new { req.RoundId }, transaction, cancellationToken: ct));
 				newRoundStatus = "Completed";
 				logger.LogInformation("All scores entered for round {RoundId}. Status updated to 'Completed'.", req.RoundId);
 			}

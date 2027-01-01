@@ -60,14 +60,12 @@ public class ReportService(NpgsqlDataSource dataSource)
         var teamScores = (await connection.QueryAsync<ReportTeamScoreRow>(
             new CommandDefinition(teamScoresSql, new { RoundIds = roundIds }, cancellationToken: ct))).ToList();
 
-        // Per-player payouts from round_payout_summary (breakdown holds SkinsWinnings per player; summing
-        // round_scores.skin_value_won would double count team skins).
-        // Note: 3-player team skin splits produce 28-digit repeating decimals in breakdown JSON;
-        // ROUND(..., 2)::numeric(12,2) ensures Postgres scales to 2 decimal places before Npgsql converts to .NET decimal.
+        // Per-player payouts from typed round_payout_summary columns (V6) so summing round_scores.skin_value_won
+        // never double-counts team skins and Postgres never parses JSONB text at query time.
         const string payoutsSql = @"
             SELECT golfer_id AS GolferId,
                    ROUND(COALESCE(SUM(total_winnings), 0), 2)::numeric(12, 2) AS TotalWinnings,
-                   ROUND(COALESCE(SUM((breakdown::jsonb ->> 'SkinsWinnings')::numeric), 0), 2)::numeric(12, 2) AS SkinsWinnings
+                   ROUND(COALESCE(SUM(skins_winnings), 0), 2)::numeric(12, 2) AS SkinsWinnings
             FROM round_payout_summary
             WHERE round_id = ANY(@RoundIds)
             GROUP BY golfer_id;";

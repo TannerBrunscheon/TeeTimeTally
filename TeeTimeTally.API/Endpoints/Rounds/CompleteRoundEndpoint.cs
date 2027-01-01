@@ -242,33 +242,52 @@ public class CompleteRoundEndpoint(
 			}
 
 			const string insertPayoutSummarySql = @"
-                INSERT INTO round_payout_summary (round_id, golfer_id, team_id, total_winnings, breakdown, calculated_at)
-                VALUES (@RoundId, @GolferId, @TeamId, @TotalWinnings, @Breakdown::jsonb, NOW());";
+                INSERT INTO round_payout_summary (
+                    round_id, golfer_id, team_id,
+                    total_winnings, skins_winnings, cth_winnings, overall_winnings,
+                    breakdown, calculated_at)
+                VALUES (
+                    @RoundId, @GolferId, @TeamId,
+                    @TotalWinnings, @SkinsWinnings, @CthWinnings, @OverallWinnings,
+                    @Breakdown::jsonb, NOW());";
 			foreach (var participant in participants)
 			{
 				var breakdown = calc.PerPlayerBreakdowns[participant.GolferId];
 				var totalWinnings = calc.PerPlayerTotalWinnings[participant.GolferId];
-				await connection.ExecuteAsync(insertPayoutSummarySql, new
-				{
-					req.RoundId,
-					participant.GolferId,
-					participant.TeamId,
-					TotalWinnings = totalWinnings,
-					Breakdown = JsonSerializer.Serialize(breakdown)
-				}, finalizationTransaction);
+				await connection.ExecuteAsync(
+					new CommandDefinition(
+						insertPayoutSummarySql,
+						new
+						{
+							req.RoundId,
+							participant.GolferId,
+							participant.TeamId,
+							TotalWinnings = totalWinnings,
+							SkinsWinnings = Math.Round(breakdown.SkinsWinnings, 2),
+							CthWinnings = Math.Round(breakdown.CthWinnings, 2),
+							OverallWinnings = Math.Round(breakdown.OverallWinnings, 2),
+							Breakdown = JsonSerializer.Serialize(breakdown)
+						},
+						finalizationTransaction,
+						cancellationToken: ct));
 			}
 
 			const string updateRoundToFinalizedSql = @"
                 UPDATE rounds SET status = 'Finalized'::round_status_enum, cth_winner_golfer_id = @CthWinnerGolferId, final_skin_rollover_amount = @FinalSkinRolloverAmount, final_total_skins_payout = @FinalTotalSkinsPayout, final_overall_winner_payout_amount = @FinalOverallWinnerPayoutAmount, finalized_at = NOW()
                 WHERE id = @RoundId AND status = 'Completed'::round_status_enum;";
-			var rowsAffected = await connection.ExecuteAsync(updateRoundToFinalizedSql, new
-			{
-				req.CthWinnerGolferId,
-				calc.FinalSkinRolloverAmount,
-				FinalTotalSkinsPayout = calc.TotalSkinsPaidOut,
-				FinalOverallWinnerPayoutAmount = calc.TotalOverallWinnerPayoutPaid,
-				req.RoundId
-			}, finalizationTransaction);
+			var rowsAffected = await connection.ExecuteAsync(
+				new CommandDefinition(
+					updateRoundToFinalizedSql,
+					new
+					{
+						req.CthWinnerGolferId,
+						calc.FinalSkinRolloverAmount,
+						FinalTotalSkinsPayout = calc.TotalSkinsPaidOut,
+						FinalOverallWinnerPayoutAmount = calc.TotalOverallWinnerPayoutPaid,
+						req.RoundId
+					},
+					finalizationTransaction,
+					cancellationToken: ct));
 
 			if (rowsAffected == 0)
 			{
@@ -280,11 +299,20 @@ public class CompleteRoundEndpoint(
 			await finalizationTransaction.CommitAsync(ct);
 			transactionCommitted = true;
 
-			const string selectPayoutsSql = "SELECT golfer_id as GolferId, total_winnings as TotalWinnings, breakdown FROM round_payout_summary WHERE round_id = @RoundId;";
-			var payoutSummariesFromDb = await connection.QueryAsync<(Guid GolferId, decimal TotalWinnings, string Breakdown)>(selectPayoutsSql, new { req.RoundId });
+			const string selectPayoutsSql = @"
+                SELECT golfer_id AS GolferId,
+                       total_winnings AS TotalWinnings,
+                       skins_winnings AS SkinsWinnings,
+                       cth_winnings AS CthWinnings,
+                       overall_winnings AS OverallWinnings
+                FROM round_payout_summary
+                WHERE round_id = @RoundId;";
+			var payoutSummariesFromDb = await connection.QueryAsync<(Guid GolferId, decimal TotalWinnings, decimal SkinsWinnings, decimal CthWinnings, decimal OverallWinnings)>(
+				new CommandDefinition(selectPayoutsSql, new { req.RoundId }, cancellationToken: ct));
 
-			var playerPayouts = payoutSummariesFromDb.Select(p => {
-				var breakdown = JsonSerializer.Deserialize<PlayerPayoutBreakdown>(p.Breakdown) ?? new PlayerPayoutBreakdown(0, 0, 0);
+			var playerPayouts = payoutSummariesFromDb.Select(p =>
+			{
+				var breakdown = new PlayerPayoutBreakdown(p.SkinsWinnings, p.CthWinnings, p.OverallWinnings);
 				var participant = participantsById[p.GolferId];
 				var team = teamsInRound[participant.TeamId];
 				return new PlayerPayoutSummaryResponse(p.GolferId, participant.FullName, team.Id, team.TeamNameOrNumber, p.TotalWinnings, breakdown);

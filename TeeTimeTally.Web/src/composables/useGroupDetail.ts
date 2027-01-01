@@ -1,7 +1,6 @@
 import { ref, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import * as groupsApi from '@/api/groups';
-import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
 import type { Group, GroupMember } from '@/models';
 
@@ -32,17 +31,7 @@ export function useGroupDetail(initialGroupId: string) {
       ]);
       group.value = loadedGroup;
       groupMembers.value = members;
-
-      if (loadedGroup.defaultCourseId) {
-        try {
-          const course = await coursesApi.getCourseById(loadedGroup.defaultCourseId);
-          defaultCourseName.value = course.name;
-        } catch {
-          defaultCourseName.value = 'N/A';
-        }
-      } else {
-        defaultCourseName.value = 'N/A';
-      }
+      defaultCourseName.value = loadedGroup.defaultCourseName ?? 'N/A';
     } catch (err) {
       error.value = getErrorMessage(err, 'Failed to load group details.');
       group.value = null;

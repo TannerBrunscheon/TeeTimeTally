@@ -25,7 +25,9 @@ const auth0 = createAuth0({
   cacheLocation: 'localstorage',
 });
 
-registerTokenProvider(() => auth0.getAccessTokenSilently());
+registerTokenProvider((options) =>
+  auth0.getAccessTokenSilently(options?.forceRefresh ? { cacheMode: 'off' } : undefined),
+);
 
 app.use(createPinia());
 app.use(auth0);

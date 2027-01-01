@@ -33,13 +33,13 @@ approved_by_human: true
 - **Type**: AFK
 - **Blocked by**: Slice 2
 - **Acceptance criteria**:
-  - [ ] Flyway migration `V6__typed_payout_columns.sql` adds `skins_winnings`, `cth_winnings`, and `overall_winnings` (`DECIMAL(10, 2) NOT NULL DEFAULT 0.00`) to `round_payout_summary`, backfilling existing rows from `breakdown` JSONB keys `SkinsWinnings`, `CthWinnings`, and `OverallWinnings` rounded to 2 decimal places; `breakdown` JSONB remains populated on writes.
-  - [ ] `TeeTimeTally.Database/seeds/R__local_seed.sql`, `CompleteRoundEndpoint.cs`, `GetRoundByIdEndpoint.cs`, and `ReportService.cs` read/write the typed columns instead of casting JSONB text.
-  - [ ] `SubmitScoresEndpoint.cs` replaces the per-score `foreach` loop with a single `UNNEST` batch upsert inside the transaction.
-  - [ ] Remaining endpoint Dapper calls pass `CancellationToken` via `CommandDefinition`.
-  - [ ] `GroupResponse` includes `defaultCourseName` (via `LEFT JOIN courses`), and `useGroupDetail.ts` no longer makes a waterfall `getCourseById` call.
-  - [ ] `TeeTimeTally.Web/src/lib/api.ts` applies a default 15s timeout via `AbortSignal.timeout(15000)` (combined with caller `init.signal` via `AbortSignal.any` when supplied) and retries `401` once after a forced silent token refresh before throwing `ApiError`.
-  - [ ] Backend build/tests and frontend lint/typecheck/build pass cleanly.
+  - [x] Flyway migration `V6__typed_payout_columns.sql` adds `skins_winnings`, `cth_winnings`, and `overall_winnings` (`DECIMAL(10, 2) NOT NULL DEFAULT 0.00`) to `round_payout_summary`, backfilling existing rows from `breakdown` JSONB keys `SkinsWinnings`, `CthWinnings`, and `OverallWinnings` rounded to 2 decimal places; `breakdown` JSONB remains populated on writes.
+  - [x] `TeeTimeTally.Database/seeds/R__local_seed.sql`, `CompleteRoundEndpoint.cs`, `GetRoundByIdEndpoint.cs`, and `ReportService.cs` read/write the typed columns instead of casting JSONB text.
+  - [x] `SubmitScoresEndpoint.cs` replaces the per-score `foreach` loop with a single `UNNEST` batch upsert inside the transaction.
+  - [x] Remaining endpoint Dapper calls pass `CancellationToken` via `CommandDefinition`.
+  - [x] `GroupResponse` includes `defaultCourseName` (via `LEFT JOIN courses`), and `useGroupDetail.ts` no longer makes a waterfall `getCourseById` call.
+  - [x] `TeeTimeTally.Web/src/lib/api.ts` applies a default 15s timeout via `AbortSignal.timeout(15000)` (combined with caller `init.signal` via `AbortSignal.any` when supplied) and retries `401` once after a forced silent token refresh before throwing `ApiError`.
+  - [x] Backend build/tests and frontend lint/typecheck/build pass cleanly.
 
 ## Slice 4: OpenAPI Build-Time Export & TypeScript Contract Codegen
 - **Type**: AFK
