@@ -1,11 +1,28 @@
 <script setup lang="ts">
-import { watch } from 'vue';
+import { ref, watch } from 'vue';
 import { RouterLink, RouterView } from 'vue-router';
 import { useAuth0 } from '@auth0/auth0-vue';
+import {
+  AlertTriangle,
+  ChevronDown,
+  Flag,
+  Home,
+  LogOut,
+  MapPin,
+  Menu,
+  ShieldCheck,
+  User,
+  Users,
+  X,
+} from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 
 const auth0 = useAuth0();
 const currentUser = useCurrentUserStore();
+
+const mobileMenuOpen = ref(false);
+const userMenuPopoverRef = ref<HTMLElement | null>(null);
+const userMenuTriggerRef = ref<HTMLButtonElement | null>(null);
 
 watch(
   () => [auth0.isLoading.value, auth0.isAuthenticated.value] as const,
@@ -18,136 +35,256 @@ watch(
   },
   { immediate: true },
 );
+
+function positionUserMenu() {
+  const trigger = userMenuTriggerRef.value;
+  const popover = userMenuPopoverRef.value;
+  if (!trigger || !popover) return;
+  const rect = trigger.getBoundingClientRect();
+  popover.style.position = 'fixed';
+  popover.style.top = `${rect.bottom + 8}px`;
+  popover.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+  popover.style.left = 'auto';
+}
+
+function closeMenus() {
+  mobileMenuOpen.value = false;
+  userMenuPopoverRef.value?.hidePopover?.();
+}
+
+function handleLogout() {
+  closeMenus();
+  currentUser.logout();
+}
 </script>
 
 <template>
   <header>
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-augusta" aria-label="Main navigation">
-      <div class="container">
-        <RouterLink class="navbar-brand d-flex align-items-center gap-2" :to="{ name: 'home' }">
-          <img src="/favicon.svg" alt="" width="28" height="28" class="flex-shrink-0" />
-          <span>TeeTimeTally</span>
-        </RouterLink>
-        <button
-          class="navbar-toggler"
-          type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#navbarNav"
-          aria-controls="navbarNav"
-          aria-expanded="false"
-          aria-label="Toggle navigation"
-        >
-          <span class="navbar-toggler-icon"></span>
-        </button>
+    <nav class="navbar-augusta" aria-label="Main navigation">
+      <div class="container-augusta">
+        <div class="flex h-16 items-center justify-between gap-4">
+          <RouterLink
+            class="navbar-brand flex items-center gap-2 no-underline"
+            :to="{ name: 'home' }"
+            @click="closeMenus"
+          >
+            <img src="/favicon.svg" alt="" width="28" height="28" class="shrink-0" />
+            <span>TeeTimeTally</span>
+          </RouterLink>
 
-        <div class="collapse navbar-collapse" id="navbarNav">
-          <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
-            <li class="nav-item">
-              <RouterLink class="nav-link" :to="{ name: 'home' }" exact-active-class="active">
-                <i class="bi bi-house-door me-1"></i>Home
-              </RouterLink>
-            </li>
-            <li class="nav-item" v-if="currentUser.isAuthenticated">
-              <RouterLink class="nav-link" :to="{ name: 'groups-index' }" active-class="active">
-                <i class="bi bi-people me-1"></i>Groups
-              </RouterLink>
-            </li>
-            <li class="nav-item" v-if="currentUser.isAuthenticated">
-              <RouterLink class="nav-link" :to="{ name: 'courses-index' }" active-class="active">
-                <i class="bi bi-geo-alt me-1"></i>Courses
-              </RouterLink>
-            </li>
-            <li class="nav-item" v-if="currentUser.isAdmin">
-              <RouterLink class="nav-link" :to="{ name: 'admin-dashboard' }" active-class="active">
-                <i class="bi bi-shield-check me-1"></i>Admin
-              </RouterLink>
-            </li>
-          </ul>
+          <button
+            type="button"
+            class="inline-flex items-center justify-center rounded-md border border-white/30 p-2 text-white hover:bg-white/10 lg:hidden"
+            :aria-expanded="mobileMenuOpen"
+            aria-controls="main-mobile-nav"
+            aria-label="Toggle navigation"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+          >
+            <X v-if="mobileMenuOpen" class="h-5 w-5" />
+            <Menu v-else class="h-5 w-5" />
+          </button>
 
-          <div v-if="currentUser.isLoading" class="d-flex align-items-center text-white-50 me-2">
-            <div class="spinner-border spinner-border-sm" role="status">
-              <span class="visually-hidden">Loading...</span>
+          <div class="hidden flex-1 items-center justify-between lg:flex">
+            <ul class="m-0 flex list-none items-center gap-1 p-0">
+              <li>
+                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'home' }" exact-active-class="active">
+                  <Home class="h-4 w-4" />
+                  <span>Home</span>
+                </RouterLink>
+              </li>
+              <li v-if="currentUser.isAuthenticated">
+                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'groups-index' }" active-class="active">
+                  <Users class="h-4 w-4" />
+                  <span>Groups</span>
+                </RouterLink>
+              </li>
+              <li v-if="currentUser.isAuthenticated">
+                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'courses-index' }" active-class="active">
+                  <MapPin class="h-4 w-4" />
+                  <span>Courses</span>
+                </RouterLink>
+              </li>
+              <li v-if="currentUser.isAdmin">
+                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'admin-dashboard' }" active-class="active">
+                  <ShieldCheck class="h-4 w-4" />
+                  <span>Admin</span>
+                </RouterLink>
+              </li>
+            </ul>
+
+            <div v-if="currentUser.isLoading" class="flex items-center text-white/70">
+              <span class="spinner-augusta spinner-augusta-sm" role="status" aria-label="Loading"></span>
             </div>
-          </div>
 
-          <template v-else-if="currentUser.isAuthenticated && currentUser.profile">
-            <ul class="navbar-nav ms-auto">
-              <li class="nav-item dropdown">
-                <a
-                  class="nav-link dropdown-toggle d-flex align-items-center"
-                  href="#"
-                  id="navbarDropdownUser"
-                  role="button"
-                  data-bs-toggle="dropdown"
-                  aria-expanded="false"
+            <template v-else-if="currentUser.isAuthenticated && currentUser.profile">
+              <div class="relative">
+                <button
+                  ref="userMenuTriggerRef"
+                  type="button"
+                  popovertarget="user-menu-popover"
+                  class="nav-link inline-flex items-center gap-2 border-0 bg-transparent cursor-pointer"
+                  aria-haspopup="menu"
+                  @click="positionUserMenu"
                 >
                   <img
                     v-if="currentUser.profileImage"
                     :src="currentUser.profileImage"
                     alt="User"
-                    class="rounded-circle me-2"
-                    style="width: 26px; height: 26px; object-fit: cover; border: 1.5px solid var(--masters-gold);"
+                    class="h-7 w-7 rounded-full object-cover"
+                    style="border: 1.5px solid var(--masters-gold);"
                   />
                   <span
                     v-else
-                    class="d-inline-flex align-items-center justify-content-center rounded-circle me-2 badge-gold"
-                    style="width: 26px; height: 26px; font-size: 0.8rem;"
+                    class="badge-gold inline-flex h-7 w-7 items-center justify-center rounded-full p-0 text-xs"
                   >
                     {{ currentUser.profile.fullName.charAt(0).toUpperCase() || '?' }}
                   </span>
                   <span>{{ currentUser.profile.fullName }}</span>
-                </a>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="navbarDropdownUser">
-                  <li class="dropdown-header small text-muted">
-                    {{ currentUser.isAdmin ? 'System Admin' : currentUser.isAnyScorerOrAdmin ? 'Group Scorer' : 'Member' }}
-                  </li>
-                  <li>
-                    <RouterLink :to="{ name: 'profile' }" class="dropdown-item">
-                      <i class="bi bi-person me-2"></i>Profile
-                    </RouterLink>
-                  </li>
-                  <li v-if="currentUser.isAdmin">
-                    <RouterLink :to="{ name: 'admin-dashboard' }" class="dropdown-item">
-                      <i class="bi bi-shield-check me-2"></i>Admin Dashboard
-                    </RouterLink>
-                  </li>
-                  <li><hr class="dropdown-divider" /></li>
-                  <li>
-                    <button class="dropdown-item text-danger" type="button" @click="currentUser.logout()">
-                      <i class="bi bi-box-arrow-right me-2"></i>Logout
-                    </button>
-                  </li>
-                </ul>
-              </li>
-            </ul>
-          </template>
+                  <ChevronDown class="h-4 w-4 opacity-80" />
+                </button>
 
-          <template v-else>
-            <div class="d-flex gap-2 ms-auto">
-              <button class="btn btn-outline-light btn-sm px-3 rounded-pill" @click="currentUser.login()">
+                <div
+                  id="user-menu-popover"
+                  ref="userMenuPopoverRef"
+                  popover="auto"
+                  class="popover-menu-augusta"
+                  role="menu"
+                  @beforetoggle="positionUserMenu"
+                >
+                  <div class="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {{ currentUser.isAdmin ? 'System Admin' : currentUser.isAnyScorerOrAdmin ? 'Group Scorer' : 'Member' }}
+                  </div>
+                  <RouterLink
+                    :to="{ name: 'profile' }"
+                    class="flex items-center gap-2 px-4 py-2 text-sm text-[var(--clubhouse-ink)] no-underline hover:bg-[var(--augusta-sage)]"
+                    role="menuitem"
+                    @click="closeMenus"
+                  >
+                    <User class="h-4 w-4 text-[var(--augusta-green)]" />
+                    <span>Profile</span>
+                  </RouterLink>
+                  <RouterLink
+                    v-if="currentUser.isAdmin"
+                    :to="{ name: 'admin-dashboard' }"
+                    class="flex items-center gap-2 px-4 py-2 text-sm text-[var(--clubhouse-ink)] no-underline hover:bg-[var(--augusta-sage)]"
+                    role="menuitem"
+                    @click="closeMenus"
+                  >
+                    <ShieldCheck class="h-4 w-4 text-[var(--augusta-green)]" />
+                    <span>Admin Dashboard</span>
+                  </RouterLink>
+                  <hr class="my-1 border-0 border-t border-[var(--clubhouse-border)]" />
+                  <button
+                    type="button"
+                    class="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
+                    role="menuitem"
+                    @click="handleLogout"
+                  >
+                    <LogOut class="h-4 w-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <div v-else class="flex items-center gap-2">
+              <button
+                type="button"
+                class="btn-augusta-light-outline rounded-full px-4"
+                @click="currentUser.login()"
+              >
                 Login
               </button>
-              <button class="btn btn-gold btn-sm px-3 rounded-pill" @click="currentUser.register()">
+              <button
+                type="button"
+                class="btn-gold btn-augusta-sm rounded-full px-4"
+                @click="currentUser.register()"
+              >
                 Sign Up
               </button>
             </div>
-          </template>
+          </div>
+        </div>
+
+        <!-- Mobile navigation drawer -->
+        <div
+          v-show="mobileMenuOpen"
+          id="main-mobile-nav"
+          class="border-t border-white/15 pb-4 pt-2 lg:hidden"
+        >
+          <ul class="m-0 flex list-none flex-col gap-1 p-0">
+            <li>
+              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'home' }" exact-active-class="active" @click="closeMenus">
+                <Home class="h-4 w-4" />
+                <span>Home</span>
+              </RouterLink>
+            </li>
+            <li v-if="currentUser.isAuthenticated">
+              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'groups-index' }" active-class="active" @click="closeMenus">
+                <Users class="h-4 w-4" />
+                <span>Groups</span>
+              </RouterLink>
+            </li>
+            <li v-if="currentUser.isAuthenticated">
+              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'courses-index' }" active-class="active" @click="closeMenus">
+                <MapPin class="h-4 w-4" />
+                <span>Courses</span>
+              </RouterLink>
+            </li>
+            <li v-if="currentUser.isAdmin">
+              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'admin-dashboard' }" active-class="active" @click="closeMenus">
+                <ShieldCheck class="h-4 w-4" />
+                <span>Admin</span>
+              </RouterLink>
+            </li>
+          </ul>
+
+          <div v-if="currentUser.isAuthenticated && currentUser.profile" class="mt-3 border-t border-white/15 pt-3 flex flex-col gap-1">
+            <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'profile' }" @click="closeMenus">
+              <User class="h-4 w-4" />
+              <span>{{ currentUser.profile.fullName }} (Profile)</span>
+            </RouterLink>
+            <button
+              type="button"
+              class="nav-link flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent text-left text-amber-200"
+              @click="handleLogout"
+            >
+              <LogOut class="h-4 w-4" />
+              <span>Logout</span>
+            </button>
+          </div>
+          <div v-else-if="!currentUser.isLoading" class="mt-3 flex gap-2 border-t border-white/15 pt-3">
+            <button type="button" class="btn-augusta-light-outline flex-1 rounded-full" @click="currentUser.login()">
+              Login
+            </button>
+            <button type="button" class="btn-gold btn-augusta-sm flex-1 rounded-full" @click="currentUser.register()">
+              Sign Up
+            </button>
+          </div>
         </div>
       </div>
     </nav>
   </header>
 
-  <main class="container py-4 flex-grow-1">
-    <div v-if="currentUser.profileError && auth0.isAuthenticated.value" class="alert alert-danger d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ currentUser.profileError }}</span>
-      <button class="btn btn-sm btn-outline-danger" @click="currentUser.logout()">Logout</button>
+  <main class="container-augusta flex-1 py-6">
+    <div
+      v-if="currentUser.profileError && auth0.isAuthenticated.value"
+      class="alert-augusta-danger mb-4 flex items-center justify-between gap-3"
+    >
+      <span class="flex items-center gap-2">
+        <AlertTriangle class="h-4 w-4 shrink-0" />
+        <span>{{ currentUser.profileError }}</span>
+      </span>
+      <button type="button" class="btn-augusta-danger-outline btn-augusta-sm" @click="currentUser.logout()">
+        Logout
+      </button>
     </div>
     <RouterView />
   </main>
 
   <footer class="footer-augusta mt-auto py-3">
-    <div class="container text-center">
-      <i class="bi bi-flag-fill me-1" style="color: var(--augusta-green);"></i>
+    <div class="container-augusta flex items-center justify-center gap-1.5 text-center">
+      <Flag class="h-4 w-4 text-[var(--augusta-green)]" />
       <span>&copy; {{ new Date().getFullYear() }} TeeTimeTally</span>
     </div>
   </footer>

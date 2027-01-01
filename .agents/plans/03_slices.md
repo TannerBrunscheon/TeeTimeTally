@@ -22,10 +22,10 @@ approved_by_human: true
 - **Type**: AFK
 - **Blocked by**: Slice 1
 - **Acceptance criteria**:
-  - [ ] `App.vue` uses a native HTML Popover user menu and Vue-state responsive mobile nav with zero `data-bs-*` attributes and `@lucide/vue` icons.
-  - [ ] `PaginationFooter.vue`, `ReportTableHeader.vue`, `HomeView.vue`, `ProfileView.vue`, `AdminDashboardView.vue`, `CoursesIndexView.vue`, `CreateCourseView.vue`, and `CourseOverviewView.vue` are migrated to Tailwind v4 + `@lucide/vue`.
-  - [ ] Zero `bi-` icon classes or `data-bs-` attributes remain in the migrated files.
-  - [ ] `test`, `check:types`, `lint:oxlint`, and `build` pass cleanly.
+  - [x] `App.vue` uses a native HTML Popover user menu and Vue-state responsive mobile nav with zero `data-bs-*` attributes and `@lucide/vue` icons.
+  - [x] `PaginationFooter.vue`, `ReportTableHeader.vue`, `HomeView.vue`, `ProfileView.vue`, `AdminDashboardView.vue`, `CoursesIndexView.vue`, `CreateCourseView.vue`, and `CourseOverviewView.vue` are migrated to Tailwind v4 + `@lucide/vue`.
+  - [x] Zero `bi-` icon classes or `data-bs-` attributes remain in the migrated files.
+  - [x] `test`, `check:types`, `lint:oxlint`, and `build` pass cleanly.
 
 ## Slice 3: Groups, GroupDetail & Native <dialog> Modals
 - **Type**: AFK

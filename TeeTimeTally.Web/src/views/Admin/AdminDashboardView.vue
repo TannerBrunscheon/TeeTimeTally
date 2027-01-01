@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
+import { Search, Users } from '@lucide/vue';
 import * as adminApi from '@/api/admin';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
@@ -28,11 +29,7 @@ async function loadGolfers() {
 
 async function toggleAdmin(golfer: AdminGolferItem) {
   const nextAdmin = !golfer.isSystemAdmin;
-  if (
-    !window.confirm(
-      `${nextAdmin ? 'Promote' : 'Remove System Admin from'} ${golfer.fullName}?`,
-    )
-  ) {
+  if (!window.confirm(`${nextAdmin ? 'Promote' : 'Remove System Admin from'} ${golfer.fullName}?`)) {
     return;
   }
   busyId.value = golfer.id;
@@ -80,58 +77,57 @@ onMounted(loadGolfers);
 </script>
 
 <template>
-  <div class="mb-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <div>
-        <h1 class="mb-1">Admin Dashboard</h1>
-        <p class="text-muted small mb-0">
-          Manage System Admin access and active golfer accounts. Per-group Scorer roles are managed inside each group.
-        </p>
-      </div>
+  <div class="mb-8">
+    <div class="mb-4">
+      <h1 class="m-0 mb-1 text-3xl font-bold text-[var(--clubhouse-ink)]">Admin Dashboard</h1>
+      <p class="m-0 text-sm text-slate-600">
+        Manage System Admin access and active golfer accounts. Per-group Scorer roles are managed inside each group.
+      </p>
     </div>
 
-    <div class="card shadow-sm">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-people-fill me-2"></i>All Golfers ({{ golfers.length }})</span>
-        <div class="form-check form-switch mb-0">
+    <div class="card-augusta">
+      <div class="card-augusta-header">
+        <span class="flex items-center gap-2">
+          <Users class="h-4 w-4" />
+          <span>All Golfers ({{ golfers.length }})</span>
+        </span>
+        <label class="flex cursor-pointer items-center gap-2 text-sm font-normal text-white">
           <input
-            id="includeDeletedSwitch"
             v-model="includeDeleted"
-            class="form-check-input"
             type="checkbox"
+            class="h-4 w-4 accent-[var(--masters-gold)]"
             @change="loadGolfers"
           />
-          <label class="form-check-label small" for="includeDeletedSwitch">Show deactivated</label>
-        </div>
+          <span>Show deactivated</span>
+        </label>
       </div>
 
-      <div class="card-body">
-        <form @submit.prevent="loadGolfers" class="mb-3">
-          <div class="input-group">
-            <input
-              v-model="searchTerm"
-              type="text"
-              class="form-control"
-              placeholder="Search golfers by name or email..."
-            />
-            <button class="btn btn-outline-primary" type="submit">
-              <i class="bi bi-search me-1"></i>Search
-            </button>
-          </div>
+      <div class="card-augusta-body">
+        <form class="mb-4 flex gap-2" @submit.prevent="loadGolfers">
+          <input
+            v-model="searchTerm"
+            type="text"
+            class="input-augusta flex-1"
+            placeholder="Search golfers by name or email..."
+          />
+          <button type="submit" class="btn-augusta-outline">
+            <Search class="h-4 w-4" />
+            <span>Search</span>
+          </button>
         </form>
 
-        <div v-if="error" class="alert alert-danger py-2 small">{{ error }}</div>
+        <div v-if="error" class="alert-augusta-danger mb-4">{{ error }}</div>
 
-        <div v-if="isLoading" class="text-center py-5">
-          <div class="spinner-border text-primary" role="status"></div>
+        <div v-if="isLoading" class="flex justify-center py-10">
+          <span class="spinner-augusta" role="status"></span>
         </div>
 
-        <div v-else-if="golfers.length === 0" class="alert alert-light border text-center mb-0">
+        <div v-else-if="golfers.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-slate-600">
           No golfers match your filter.
         </div>
 
-        <div v-else class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
+        <div v-else class="overflow-x-auto">
+          <table class="table-augusta">
             <thead>
               <tr>
                 <th>Golfer</th>
@@ -139,39 +135,40 @@ onMounted(loadGolfers);
                 <th class="text-center">Groups / Scorer</th>
                 <th class="text-center">Role</th>
                 <th class="text-center">Status</th>
-                <th class="text-end">Actions</th>
+                <th class="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="g in golfers" :key="g.id" :class="{ 'table-secondary text-muted': g.isDeleted }">
+              <tr v-for="g in golfers" :key="g.id" :class="{ 'bg-slate-50 text-slate-500': g.isDeleted }">
                 <td>
-                  <div class="fw-semibold">{{ g.fullName }}</div>
-                  <div class="small text-muted">{{ g.email || 'No email' }}</div>
+                  <div class="font-semibold">{{ g.fullName }}</div>
+                  <div class="text-xs text-slate-500">{{ g.email || 'No email' }}</div>
                 </td>
                 <td>
                   <span v-if="g.auth0UserId">Linked</span>
-                  <span v-else class="text-muted">Pending signup</span>
+                  <span v-else class="text-slate-500">Pending signup</span>
                 </td>
                 <td class="text-center tabular-nums">
                   <span>{{ g.groupCount }}</span>
-                  <span v-if="g.scorerGroupCount > 0" class="text-muted small ms-1">
+                  <span v-if="g.scorerGroupCount > 0" class="ml-1 text-xs text-slate-500">
                     ({{ g.scorerGroupCount }} scorer)
                   </span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isSystemAdmin" class="fw-semibold">Admin</span>
-                  <span v-else class="text-muted">User</span>
+                  <span v-if="g.isSystemAdmin" class="font-semibold text-[var(--augusta-green)]">Admin</span>
+                  <span v-else class="text-slate-500">User</span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isDeleted" class="text-danger">Deactivated</span>
-                  <span v-else>Active</span>
+                  <span v-if="g.isDeleted" class="text-red-700">Deactivated</span>
+                  <span v-else class="text-emerald-800">Active</span>
                 </td>
-                <td class="text-end">
-                  <div class="d-inline-flex gap-2">
+                <td class="text-right">
+                  <div class="inline-flex gap-2">
                     <button
                       v-if="!g.isDeleted"
-                      class="btn btn-sm rounded-pill"
-                      :class="g.isSystemAdmin ? 'btn-outline-secondary' : 'btn-outline-primary'"
+                      type="button"
+                      class="btn-augusta-sm rounded-full"
+                      :class="g.isSystemAdmin ? 'btn-augusta-secondary' : 'btn-augusta-outline'"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       :title="g.id === currentUser.profile?.id ? 'You cannot demote yourself' : ''"
                       @click="toggleAdmin(g)"
@@ -181,7 +178,8 @@ onMounted(loadGolfers);
 
                     <button
                       v-if="!g.isDeleted"
-                      class="btn btn-sm btn-outline-danger rounded-pill"
+                      type="button"
+                      class="btn-augusta-danger-outline btn-augusta-sm rounded-full"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       @click="deactivate(g)"
                     >
@@ -190,7 +188,8 @@ onMounted(loadGolfers);
 
                     <button
                       v-else
-                      class="btn btn-sm btn-primary rounded-pill"
+                      type="button"
+                      class="btn-augusta btn-augusta-sm rounded-full"
                       :disabled="busyId === g.id"
                       @click="restore(g)"
                     >

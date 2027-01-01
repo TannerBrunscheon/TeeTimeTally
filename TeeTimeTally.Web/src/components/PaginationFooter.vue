@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
+
 defineProps<{
   currentPage: number;
   totalPages: number;
@@ -13,28 +15,30 @@ const emit = defineEmits<{ (e: 'update:currentPage', page: number): void }>();
 <template>
   <div
     v-if="totalPages > 1"
-    class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-2 border-top small text-muted"
+    class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--clubhouse-border)] pt-3 text-sm text-slate-600"
   >
     <span class="tabular-nums">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalItems }}</span>
-    <div class="d-flex align-items-center gap-2">
+    <div class="flex items-center gap-2">
       <button
         type="button"
-        class="btn btn-sm btn-outline-primary"
+        class="btn-augusta-outline btn-augusta-sm"
         :disabled="currentPage <= 1"
         @click="emit('update:currentPage', currentPage - 1)"
       >
-        <i class="bi bi-chevron-left"></i> Prev
+        <ChevronLeft class="h-4 w-4" />
+        <span>Prev</span>
       </button>
-      <span class="px-2 fw-medium text-dark tabular-nums">
+      <span class="px-2 font-medium text-[var(--clubhouse-ink)] tabular-nums">
         Page {{ currentPage }} of {{ totalPages }}
       </span>
       <button
         type="button"
-        class="btn btn-sm btn-outline-primary"
+        class="btn-augusta-outline btn-augusta-sm"
         :disabled="currentPage >= totalPages"
         @click="emit('update:currentPage', currentPage + 1)"
       >
-        Next <i class="bi bi-chevron-right"></i>
+        <span>Next</span>
+        <ChevronRight class="h-4 w-4" />
       </button>
     </div>
   </div>

@@ -38,56 +38,56 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-      <div class="card shadow-sm">
-        <div class="card-header py-3">
-          <h4 class="mb-0">Create New Golf Course</h4>
-        </div>
-        <div class="card-body p-4">
-          <form @submit.prevent="handleSubmit">
-            <div class="mb-3">
-              <label for="courseName" class="form-label fw-semibold">Course Name <span class="text-danger">*</span></label>
-              <input
-                id="courseName"
-                v-model.trim="courseName"
-                type="text"
-                class="form-control"
-                required
-                placeholder="e.g., Augusta National Golf Club"
-              />
-            </div>
+  <div class="mx-auto max-w-xl">
+    <div class="card-augusta">
+      <div class="card-augusta-header py-3.5">
+        <h1 class="m-0 text-xl font-bold text-white">Create New Golf Course</h1>
+      </div>
+      <div class="card-augusta-body p-6">
+        <form @submit.prevent="handleSubmit">
+          <div class="mb-4">
+            <label for="courseName" class="label-augusta">
+              Course Name <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="courseName"
+              v-model.trim="courseName"
+              type="text"
+              class="input-augusta"
+              required
+              placeholder="e.g., Augusta National Golf Club"
+            />
+          </div>
 
-            <div class="mb-3">
-              <label for="cthHoleNumber" class="form-label fw-semibold">
-                Closest to the Hole (CTH) # <span class="text-danger">*</span>
-              </label>
-              <input
-                id="cthHoleNumber"
-                v-model.number="cthHoleNumber"
-                type="number"
-                class="form-control"
-                required
-                min="1"
-                max="18"
-                placeholder="1–18"
-              />
-              <div class="form-text">The designated par-3 hole number for the CTH contest.</div>
-            </div>
+          <div class="mb-4">
+            <label for="cthHoleNumber" class="label-augusta">
+              Closest to the Hole (CTH) # <span class="text-red-600">*</span>
+            </label>
+            <input
+              id="cthHoleNumber"
+              v-model.number="cthHoleNumber"
+              type="number"
+              class="input-augusta"
+              required
+              min="1"
+              max="18"
+              placeholder="1–18"
+            />
+            <p class="mt-1 text-xs text-slate-500">The designated par-3 hole number for the CTH contest.</p>
+          </div>
 
-            <div v-if="error" class="alert alert-danger">{{ error }}</div>
+          <div v-if="error" class="alert-augusta-danger mb-4">{{ error }}</div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-              <button type="button" class="btn btn-outline-secondary rounded-pill px-4" @click="router.back()">
-                Cancel
-              </button>
-              <button type="submit" class="btn btn-primary rounded-pill px-4" :disabled="!isFormValid || isSubmitting">
-                <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-2"></span>
-                {{ isSubmitting ? 'Creating...' : 'Create Course' }}
-              </button>
-            </div>
-          </form>
-        </div>
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" class="btn-augusta-secondary rounded-full px-5" @click="router.back()">
+              Cancel
+            </button>
+            <button type="submit" class="btn-augusta rounded-full px-5" :disabled="!isFormValid || isSubmitting">
+              <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
+              <span>{{ isSubmitting ? 'Creating...' : 'Create Course' }}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
