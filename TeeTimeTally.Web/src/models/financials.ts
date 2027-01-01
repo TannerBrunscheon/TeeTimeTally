@@ -1,16 +1,6 @@
-export interface FinancialSimulationRow {
-  playerCount: number;
-  totalPot: number;
-  calculatedSkinValue: number;
-  totalPotentialSkins: number;
-  calculatedCthPayout: number;
-  remainingForWinner: number;
-  isValid: boolean;
-  errorMessage?: string | null;
-}
+import type { components } from './generated/api-schema';
 
-export interface FinancialSimulationResult {
-  isValid: boolean;
-  errors: string[];
-  simulations: FinancialSimulationRow[];
-}
+type Schemas = components['schemas'];
+
+export type FinancialSimulationRow = Schemas['FinancialSimulationRow'];
+export type FinancialSimulationResult = Schemas['FinancialSimulationResult'];

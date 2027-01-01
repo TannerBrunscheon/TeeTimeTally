@@ -1,69 +1,13 @@
-export interface GroupFinancialConfiguration {
-  id: string;
-  groupId: string;
-  buyInAmount: number;
-  skinValueFormula: string;
-  cthPayoutFormula: string;
-  isValidated: boolean;
-  createdAt: string;
-  validatedAt: string | null;
-  isDeleted?: boolean;
-  deletedAt?: string | null;
-}
+import type { components } from './generated/api-schema';
 
-export interface GroupMember {
-  golferId: string;
-  fullName: string;
-  email: string;
-  isScorer: boolean;
-  joinedAt: string;
-}
+type Schemas = components['schemas'];
 
-export interface Group {
-  id: string;
-  name: string;
-  defaultCourseId: string | null;
-  defaultCourseName: string | null;
-  activeFinancialConfiguration: GroupFinancialConfiguration | null;
-  createdByGolferId: string | null;
-  createdAt: string;
-  updatedAt: string;
-  isDeleted: boolean;
-  deletedAt: string | null;
-}
-
-export interface CreateGroupFinancialConfigurationInputDTO {
-  buyInAmount: number;
-  skinValueFormula: string;
-  cthPayoutFormula: string;
-}
-
-export interface CreateGroupRequest {
-  name: string;
-  defaultCourseId?: string | null;
-  optionalInitialFinancials?: CreateGroupFinancialConfigurationInputDTO | null;
-}
-
-export interface UpdateGroupRequest {
-  name?: string;
-  defaultCourseId?: string | null;
-  existingActiveFinancialConfigurationId?: string | null;
-  newFinancials?: CreateGroupFinancialConfigurationInputDTO;
-}
-
-export interface AddGolfersToGroupResponse {
-  message: string;
-  groupId: string;
-  golfersRequestedCount: number;
-  golfersSuccessfullyAddedCount: number;
-  golfersAlreadyMembers: string[];
-}
-
-export interface RemoveGolfersFromGroupResponse {
-  message: string;
-  groupId: string;
-  requestedToRemoveCount: number;
-  successfullyRemovedCount: number;
-}
-
-export type SetGroupMemberScorerStatusResponse = GroupMember;
+export type GroupFinancialConfiguration = Schemas['GroupFinancialConfigurationResponse'];
+export type GroupMember = Schemas['ListGroupMembersResponse'];
+export type Group = Schemas['GroupResponse'];
+export type CreateGroupFinancialConfigurationInputDTO = Schemas['CreateGroupFinancialConfigurationInputDTO'];
+export type CreateGroupRequest = Schemas['CreateGroupRequest'];
+export type UpdateGroupRequest = Omit<Schemas['UpdateGroupRequest'], 'groupId'>;
+export type AddGolfersToGroupResponse = Schemas['AddGolfersToGroupResponse'];
+export type RemoveGolfersFromGroupResponse = Schemas['RemoveGolfersFromGroupResponse'];
+export type SetGroupMemberScorerStatusResponse = Schemas['SetGroupMemberScorerStatusResponse'];

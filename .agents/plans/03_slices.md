@@ -45,11 +45,11 @@ approved_by_human: true
 - **Type**: AFK
 - **Blocked by**: Slice 3
 - **Acceptance criteria**:
-  - [ ] The `.NET 10` OpenAPI document is exported to `TeeTimeTally.Web/openapi.json` via a documented build/script command.
-  - [ ] `openapi-typescript` generates `TeeTimeTally.Web/src/models/generated/api-schema.d.ts` from `openapi.json`.
-  - [ ] Existing `TeeTimeTally.Web/src/models/*.ts` files act as thin typed re-exports/aliases over the generated schema types with minimal churn across Vue components.
-  - [ ] Frontend build / CI verifies generated types stay in sync with the schema so API/UI DTO drift fails at build time.
-  - [ ] Frontend lint, typecheck, and production build pass cleanly.
+  - [x] The `.NET 10` OpenAPI document is exported to `TeeTimeTally.Web/openapi.json` via a documented build/script command.
+  - [x] `openapi-typescript` generates `TeeTimeTally.Web/src/models/generated/api-schema.d.ts` from `openapi.json`.
+  - [x] Existing `TeeTimeTally.Web/src/models/*.ts` files act as thin typed re-exports/aliases over the generated schema types with minimal churn across Vue components.
+  - [x] Frontend build / CI verifies generated types stay in sync with the schema so API/UI DTO drift fails at build time.
+  - [x] Frontend lint, typecheck, and production build pass cleanly.
 
 ## Slice 5: Integration Test Suite (Testcontainers + Flyway), Frontend Vitest & Docs Sync
 - **Type**: AFK

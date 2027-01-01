@@ -12,7 +12,9 @@
     "lint:oxlint": "oxlint . --fix -D correctness --ignore-path .gitignore",
     "lint:eslint": "eslint . --fix",
     "lint": "run-s lint:*",
-    "format": "prettier --write src/"
+    "format": "prettier --write src/",
+    "generate:types": "openapi-typescript openapi.json -o src/models/generated/api-schema.d.ts",
+    "check:types": "openapi-typescript openapi.json -o /tmp/teetimetally-api-schema.check.d.ts && diff -u src/models/generated/api-schema.d.ts /tmp/teetimetally-api-schema.check.d.ts && rm -f /tmp/teetimetally-api-schema.check.d.ts"
   },
   "dependencies": {
     "@auth0/auth0-vue": "^2.16.0",
@@ -34,6 +36,7 @@
     "eslint-plugin-vue": "~10.14.0",
     "jiti": "^2.7.0",
     "npm-run-all2": "^9.1.0",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "^1.98.0",
     "prettier": "3.10.3",
     "typescript": "~5.8.0",
