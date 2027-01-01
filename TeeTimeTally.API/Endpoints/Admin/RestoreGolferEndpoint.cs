@@ -25,7 +25,6 @@ public sealed record RestoreGolferResponse(
 [FastEndpoints.HttpPut("/admin/golfers/{Id:guid}/restore"), Authorize(Policy = AuthPolicies.AdminOnly)]
 public class RestoreGolferEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<RestoreGolferEndpoint> logger)
 	: Endpoint<RestoreGolferRequest, RestoreGolferResponse>
 {
@@ -42,7 +41,8 @@ public class RestoreGolferEndpoint(
 		try
 		{
 			await using var connection = await dataSource.OpenConnectionAsync(ct);
-			var restored = await connection.QuerySingleOrDefaultAsync<RestoreGolferResponse>(sql, new { req.Id });
+			var restored = await connection.QuerySingleOrDefaultAsync<RestoreGolferResponse>(
+				new CommandDefinition(sql, new { req.Id }, cancellationToken: ct));
 
 			if (restored is null)
 			{
@@ -50,8 +50,8 @@ public class RestoreGolferEndpoint(
 				return;
 			}
 
-			var admin = await currentGolferService.GetCurrentGolferAsync(ct);
-			logger.LogInformation("Admin {AdminId} restored golfer {GolferId}.", admin?.Id, req.Id);
+			var admin = HttpContext.GetCurrentGolfer();
+			logger.LogInformation("Admin {AdminId} restored golfer {GolferId}.", admin.Id, req.Id);
 			await Send.OkAsync(restored, ct);
 		}
 		catch (PostgresException ex) when (ex.SqlState == "23505")
@@ -61,14 +61,6 @@ public class RestoreGolferEndpoint(
 				title: "Conflict",
 				detail: "Cannot restore this golfer because another active account already uses the same email or Auth0 ID.",
 				statusCode: StatusCodes.Status409Conflict));
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error restoring golfer {GolferId}.", req.Id);
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Database Error",
-				detail: "An error occurred while restoring the golfer.",
-				statusCode: StatusCodes.Status500InternalServerError));
 		}
 	}
 }

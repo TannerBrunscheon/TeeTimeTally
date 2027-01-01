@@ -65,17 +65,11 @@ public class SubmitScoresRequestValidator : Validator<SubmitScoresRequest>
 [FastEndpoints.HttpPost("/rounds/{RoundId:guid}/scores"), Authorize]
 public class SubmitScoresEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<SubmitScoresEndpoint> logger) : Endpoint<SubmitScoresRequest, SubmitScoresResponse>
 {
 	public override async Task HandleAsync(SubmitScoresRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 
@@ -106,122 +100,110 @@ public class SubmitScoresEndpoint(
 		string newRoundStatus = roundValidationInfo.Status; // Start with current status
 
 		await using var transaction = await connection.BeginTransactionAsync(ct);
-		try
-		{
-			var teamsInRound = (await connection.QueryAsync<TeamInRoundInfo>(
-				new CommandDefinition(
-					"SELECT id AS TeamId, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
-					new { req.RoundId },
-					transaction,
-					cancellationToken: ct))).ToList();
+		var teamsInRound = (await connection.QueryAsync<TeamInRoundInfo>(
+			new CommandDefinition(
+				"SELECT id AS TeamId, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
+				new { req.RoundId },
+				transaction,
+				cancellationToken: ct))).ToList();
 
-			if (teamsInRound.Count == 0)
-			{
-				await transaction.RollbackAsync(ct);
-				await Send.ResultAsync(TypedResults.Problem(
-					title: "Bad Request",
-					detail: "No teams found for the specified round, cannot submit scores.",
-					statusCode: StatusCodes.Status400BadRequest));
-				return;
-			}
-
-			var validTeamIds = teamsInRound.Select(t => t.TeamId).ToHashSet();
-			var invalidTeamId = req.ScoresToSubmit.Select(s => s.TeamId).FirstOrDefault(id => !validTeamIds.Contains(id));
-			if (invalidTeamId != Guid.Empty)
-			{
-				await transaction.RollbackAsync(ct);
-				await Send.ResultAsync(TypedResults.Problem(
-					title: "Bad Request",
-					detail: $"Team ID '{invalidTeamId}' in scores list is not a valid team for round '{req.RoundId}'.",
-					statusCode: StatusCodes.Status400BadRequest));
-				return;
-			}
-
-			const string upsertScoreSql = @"
-                INSERT INTO round_scores (round_id, round_team_id, hole_number, score, entered_at, is_skin_winner, skin_value_won)
-                VALUES (@RoundId, @TeamId, @HoleNumber, @Score, NOW(), FALSE, 0.00)
-                ON CONFLICT (round_team_id, hole_number) 
-                DO UPDATE SET
-                    score = EXCLUDED.score,
-                    entered_at = NOW(),
-                    is_skin_winner = FALSE, 
-                    skin_value_won = 0.00;";
-
-			foreach (var scoreEntry in req.ScoresToSubmit)
-			{
-				var rowsAffected = await connection.ExecuteAsync(upsertScoreSql, new
-				{
-					req.RoundId,
-					scoreEntry.TeamId,
-					scoreEntry.HoleNumber,
-					scoreEntry.Score
-				}, transaction);
-				if (rowsAffected > 0) scoresProcessedCount++;
-			}
-
-			if (roundValidationInfo.Status == "SetupComplete")
-			{
-				await connection.ExecuteAsync(
-					"UPDATE rounds SET status = 'InProgress' WHERE id = @RoundId;",
-					new { req.RoundId },
-					transaction
-				);
-				newRoundStatus = "InProgress";
-				logger.LogInformation("Round {RoundId} status updated to InProgress on first score submission.", req.RoundId);
-			}
-
-			// Update round's updated_at timestamp
-			await connection.ExecuteAsync("UPDATE rounds SET updated_at = NOW() WHERE id = @RoundId", new { req.RoundId }, transaction);
-
-			// Check for scorecard completeness (reusing teamsInRound loaded above)
-			if (teamsInRound.Count != 0) // Only check completeness if there are teams
-			{
-				var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
-					"SELECT round_team_id AS TeamId, hole_number AS HoleNumber FROM round_scores WHERE round_id = @RoundId;",
-					new { req.RoundId }, transaction)).ToList();
-
-				var scoresGroupedByTeam = allScoresFromDb
-					.GroupBy(s => s.TeamId)
-					.ToDictionary(g => g.Key, g => g.Select(s => s.HoleNumber).ToHashSet());
-
-				bool allTeamsComplete = true;
-				foreach (var team in teamsInRound)
-				{
-					if (!scoresGroupedByTeam.TryGetValue(team.TeamId, out var holesScored) || holesScored.Count != 18)
-					{
-						allTeamsComplete = false;
-						logger.LogInformation("Scorecard for team {TeamName} (ID: {TeamId}) in round {RoundId} is incomplete ({HoleCount}/18).",
-							team.TeamNameOrNumber, team.TeamId, req.RoundId, holesScored?.Count ?? 0);
-						break;
-					}
-				}
-
-				if (allTeamsComplete && roundValidationInfo.Status != "Completed" && roundValidationInfo.Status != "Finalized")
-				{
-					const string updateStatusToCompletedSql = @"
-                        UPDATE rounds SET status = 'Completed', updated_at = NOW() 
-                        WHERE id = @RoundId AND status <> 'Completed' AND status <> 'Finalized';";
-					await connection.ExecuteAsync(updateStatusToCompletedSql, new { req.RoundId }, transaction);
-					newRoundStatus = "Completed";
-					logger.LogInformation("All scores entered for round {RoundId}. Status updated to 'Completed'.", req.RoundId);
-				}
-			}
-			else
-			{
-				logger.LogInformation("No teams found for round {RoundId}, skipping completeness check.", req.RoundId);
-			}
-
-
-			await transaction.CommitAsync(ct);
-		}
-		catch (Exception ex)
+		if (teamsInRound.Count == 0)
 		{
 			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Error submitting/updating scores for round {RoundId}.", req.RoundId);
-			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while saving scores.", statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Bad Request",
+				detail: "No teams found for the specified round, cannot submit scores.",
+				statusCode: StatusCodes.Status400BadRequest));
 			return;
 		}
+
+		var validTeamIds = teamsInRound.Select(t => t.TeamId).ToHashSet();
+		var invalidTeamId = req.ScoresToSubmit.Select(s => s.TeamId).FirstOrDefault(id => !validTeamIds.Contains(id));
+		if (invalidTeamId != Guid.Empty)
+		{
+			await transaction.RollbackAsync(ct);
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Bad Request",
+				detail: $"Team ID '{invalidTeamId}' in scores list is not a valid team for round '{req.RoundId}'.",
+				statusCode: StatusCodes.Status400BadRequest));
+			return;
+		}
+
+		const string upsertScoreSql = @"
+            INSERT INTO round_scores (round_id, round_team_id, hole_number, score, entered_at, is_skin_winner, skin_value_won)
+            VALUES (@RoundId, @TeamId, @HoleNumber, @Score, NOW(), FALSE, 0.00)
+            ON CONFLICT (round_team_id, hole_number) 
+            DO UPDATE SET
+                score = EXCLUDED.score,
+                entered_at = NOW(),
+                is_skin_winner = FALSE, 
+                skin_value_won = 0.00;";
+
+		foreach (var scoreEntry in req.ScoresToSubmit)
+		{
+			var rowsAffected = await connection.ExecuteAsync(upsertScoreSql, new
+			{
+				req.RoundId,
+				scoreEntry.TeamId,
+				scoreEntry.HoleNumber,
+				scoreEntry.Score
+			}, transaction);
+			if (rowsAffected > 0) scoresProcessedCount++;
+		}
+
+		if (roundValidationInfo.Status == "SetupComplete")
+		{
+			await connection.ExecuteAsync(
+				"UPDATE rounds SET status = 'InProgress' WHERE id = @RoundId;",
+				new { req.RoundId },
+				transaction
+			);
+			newRoundStatus = "InProgress";
+			logger.LogInformation("Round {RoundId} status updated to InProgress on first score submission.", req.RoundId);
+		}
+
+		// Update round's updated_at timestamp
+		await connection.ExecuteAsync("UPDATE rounds SET updated_at = NOW() WHERE id = @RoundId", new { req.RoundId }, transaction);
+
+		// Check for scorecard completeness (reusing teamsInRound loaded above)
+		if (teamsInRound.Count != 0) // Only check completeness if there are teams
+		{
+			var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
+				"SELECT round_team_id AS TeamId, hole_number AS HoleNumber FROM round_scores WHERE round_id = @RoundId;",
+				new { req.RoundId }, transaction)).ToList();
+
+			var scoresGroupedByTeam = allScoresFromDb
+				.GroupBy(s => s.TeamId)
+				.ToDictionary(g => g.Key, g => g.Select(s => s.HoleNumber).ToHashSet());
+
+			bool allTeamsComplete = true;
+			foreach (var team in teamsInRound)
+			{
+				if (!scoresGroupedByTeam.TryGetValue(team.TeamId, out var holesScored) || holesScored.Count != 18)
+				{
+					allTeamsComplete = false;
+					logger.LogInformation("Scorecard for team {TeamName} (ID: {TeamId}) in round {RoundId} is incomplete ({HoleCount}/18).",
+						team.TeamNameOrNumber, team.TeamId, req.RoundId, holesScored?.Count ?? 0);
+					break;
+				}
+			}
+
+			if (allTeamsComplete && roundValidationInfo.Status != "Completed" && roundValidationInfo.Status != "Finalized")
+			{
+				const string updateStatusToCompletedSql = @"
+                    UPDATE rounds SET status = 'Completed', updated_at = NOW() 
+                    WHERE id = @RoundId AND status <> 'Completed' AND status <> 'Finalized';";
+				await connection.ExecuteAsync(updateStatusToCompletedSql, new { req.RoundId }, transaction);
+				newRoundStatus = "Completed";
+				logger.LogInformation("All scores entered for round {RoundId}. Status updated to 'Completed'.", req.RoundId);
+			}
+		}
+		else
+		{
+			logger.LogInformation("No teams found for round {RoundId}, skipping completeness check.", req.RoundId);
+		}
+
+		await transaction.CommitAsync(ct);
 
 		var response = new SubmitScoresResponse(
 			Message: $"{scoresProcessedCount} score(s) processed successfully for round {req.RoundId}. Round status: {newRoundStatus}.",

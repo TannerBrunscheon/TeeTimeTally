@@ -2,9 +2,9 @@
 phase: architect
 step: plan_critique
 status: complete
-timestamp: 2027-01-01T16:47:30-06:00
+timestamp: 2027-01-01T16:51:00-06:00
 source: .agents/plans/active_plan.md
-slice: 1
+slice: 2
 verdict: PASS
 revision: 1
 brain_confirmation: null
@@ -13,28 +13,28 @@ brain_confirmation: null
 ## Verdict: PASS
 
 ## Lens 1 — Acceptance Criteria Scrutiny
-- All acceptance criteria are falsifiable, unambiguous, and directly traceable to `.agents/plans/02_prd.md` (User Story #1: pure validation boundary and authZ-before-status ordering) and `.agents/plans/03_slices.md` (Slice 1).
+- All criteria are falsifiable, unambiguous, and traceable to `.agents/plans/02_prd.md` (User Stories #1, #7) and `.agents/plans/03_slices.md` (Slice 2).
 
 ## Lens 2 — Test Feasibility
-- `TeeTimeTally.Tests/PureValidatorsTests.cs` tests all 8 parameterless validators directly without mocks, containers, or DB access.
-- `dotnet build TeeTimeTally.sln` (`TreatWarningsAsErrors`) and `dotnet test TeeTimeTally.sln` provide deterministic verification.
+- `GlobalExceptionHandlerTests.cs` and `CurrentGolferContextTests.cs` test observable HTTP `ProblemDetails` status/redaction/`traceId` and `HttpContext.GetCurrentGolfer()` directly using `DefaultHttpContext` with no DB or container dependencies.
 
 ## Lens 3 — Domain Alignment
-- Plan stays strictly within documented boundaries in `docs/architecture/security-and-auth.md` §1 (PostgreSQL `CanScoreGroup` authorization returns `403 Forbidden` before entity-status or payload-reference checks leak state) and `docs/domain/http-endpoints.md` (HTTP verbs, route prefixes, and domain payout formulas remain untouched).
+- Preserves AuthN vs. AuthZ split in `docs/architecture/security-and-auth.md` §1–2: Auth0 JWT authenticates, PostgreSQL enforces authorization, and first-login Auth0 sync still executes once per request via `CurrentGolferService`.
+- Anonymous `/health` and `/api/health` Minimal APIs remain unaffected by the FastEndpoints pre-processor.
 
 ## Lens 4 — Structural Impact
-- Cleanly decouples FluentValidation from `NpgsqlDataSource` and removes `ValidationQueries.cs` (all 5 caller files are updated in this slice).
-- Scope stays strictly within Slice 1 (does not prematurely touch `CurrentGolferService`, `Program.cs`, migrations, or frontend).
+- Cleanly centralizes cross-cutting auth context resolution and unhandled exception mapping without altering HTTP routes, DTO contracts, or database schema.
+- Note for Builder: `await using var transaction` rolls back automatically when an uncommitted transaction exits via exception, so removing pure log-and-return-`500` `catch` blocks is safe; keep `catch (PostgresException ex)` blocks where domain-specific `409`/`400` messages are returned.
 
 ## Lens 5 — Coherence Simulation
-- Builder should remove or update stale inline comments inside the 8 modified endpoints that say "Validator already checked..." / "Validator has already confirmed..." once DB checks move into the handlers.
-- No orphaned file or symbol references remain after deleting `ValidationQueries.cs`.
+- Verify `CurrentGolferService` remains registered in DI because `CurrentGolferPreProcessor` and `AdminAuthorizationHandler` both depend on it.
+- Verify no endpoint still references `GetOrSyncCurrentGolferAsync` or `GetCurrentGolferAsync` after migration.
 
 ## Mechanical Pre-Pass Findings (Step 1.5)
-- `glob-count`: No glob-count ACs; all 8 validator files are enumerated explicitly and verified via `grep`.
-- `test-path`: Direct path check on `TeeTimeTally.API/Endpoints/ValidationQueries.cs` — clean.
+- `glob-count`: No glob-count ACs; exact 23 endpoint call sites verified via `grep`.
+- `test-path`: Direct file checks only — clean.
 - `line-count`: No line-count ACs — clean.
-- `orphan-word`: All references ("keep existing `23505`", "existing `rowsAffected == 0`", "already-loaded `participantsById`") verified accurate against current source files — clean.
+- `orphan-word`: Checked preserved references (`AdminAuthorizationHandler`, `/health`, `/api/health`, `23505`/`23503`) — all remain accurate.
 
 ## Recommended Actions
-- None — proceed to `/lfe-builder`. While editing the 8 endpoints, clean up stale "Validator already checked" comments.
+- None — proceed to `/lfe-builder`.

@@ -47,14 +47,13 @@ public class SetGroupMemberScorerStatusRequestValidator : Validator<SetGroupMemb
 [FastEndpoints.HttpPut("/groups/{GroupId:guid}/members/{MemberGolferId:guid}/scorer-status"), Authorize]
 public class SetGroupMemberScorerStatusEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<SetGroupMemberScorerStatusEndpoint> logger)
 	: Endpoint<SetGroupMemberScorerStatusRequest, SetGroupMemberScorerStatusResponse>
 {
 	public override async Task HandleAsync(SetGroupMemberScorerStatusRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
+		if (!currentUserInfo.CanScoreGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to manage scorer status for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
@@ -98,36 +97,22 @@ public class SetGroupMemberScorerStatusEndpoint(
 
 		// --- Database Operation (Update is_scorer flag) ---
 		await using var transaction = await connection.BeginTransactionAsync(ct);
-		int rowsAffected;
-		try
+		const string updateScorerSql = @"
+            UPDATE group_members
+            SET is_scorer = @IsScorer
+            WHERE group_id = @GroupId AND golfer_id = @MemberGolferId;";
+
+		var rowsAffected = await connection.ExecuteAsync(
+			new CommandDefinition(updateScorerSql, new { req.IsScorer, req.GroupId, req.MemberGolferId }, transaction, cancellationToken: ct));
+
+		if (rowsAffected > 0)
 		{
-			const string updateScorerSql = @"
-                UPDATE group_members
-                SET is_scorer = @IsScorer
-                WHERE group_id = @GroupId AND golfer_id = @MemberGolferId;";
-
-			rowsAffected = await connection.ExecuteAsync(updateScorerSql,
-				new { req.IsScorer, req.GroupId, req.MemberGolferId },
-				transaction);
-
-			if (rowsAffected > 0)
-			{
-				// Also update the group's updated_at timestamp as its roles/memberships have changed
-				await connection.ExecuteAsync(
-					"UPDATE groups SET updated_at = NOW() WHERE id = @GroupId;",
-					new { req.GroupId }, transaction);
-			}
-
-			await transaction.CommitAsync(ct);
+			// Also update the group's updated_at timestamp as its roles/memberships have changed
+			await connection.ExecuteAsync(
+				new CommandDefinition("UPDATE groups SET updated_at = NOW() WHERE id = @GroupId;", new { req.GroupId }, transaction, cancellationToken: ct));
 		}
-		catch (Exception ex)
-		{
-			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Error updating scorer status for member {MemberGolferId} in group {GroupId}.", req.MemberGolferId, req.GroupId);
-			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while updating scorer status.", statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+
+		await transaction.CommitAsync(ct);
 
 		if (rowsAffected == 0)
 		{

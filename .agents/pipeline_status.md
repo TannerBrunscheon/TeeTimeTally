@@ -7,17 +7,17 @@
 | **Integrity Score** | 🟢 [Integrity: 100%] |
 | **Mission State** | [ACTIVE] |
 | **Active Persona** | Builder |
-| **Active Mission** | `#115` — Architecture Improvements (Slice 1: Pure Validation Boundaries) |
-| **Pipeline Phase** | 2 — Builder (Slice 1 Implementation) |
+| **Active Mission** | `#115` — Architecture Improvements (Slice 2: Auth PreProcessor, Single-Query Context & Global ProblemDetails) |
+| **Pipeline Phase** | 2 — Builder (Slice 2 Implementation) |
 | **Coordination Files** | `branch_prep ✅` · `01_grill ✅` · `02_prd ✅` · `03_slices ✅` · `plan ✅` · `plan_critique ✅` · `builder ⏳` · `tdd ⬜` |
 | **Session Count** | 2 |
 | **Last Architecture Sweep** | 0 |
-| **Authorized Scope** | `TeeTimeTally.API/Endpoints/**`, `TeeTimeTally.Tests/PureValidatorsTests.cs`, `.agents/plans/**` |
+| **Authorized Scope** | `TeeTimeTally.API/**`, `TeeTimeTally.Tests/**`, `.agents/plans/**` |
 
 ---
 
 ## Current Mission
-> *"**#115 — Slice 1: Pure Validation Boundaries.** `plan_critique.md` passed (Revision 1). Implementing pure FluentValidation validators and authZ-before-status checks in endpoint handlers."*
+> *"**#115 — Slice 2: Auth PreProcessor, Single-Query Context & Global ProblemDetails.** `plan_critique.md` passed (Revision 1). Implementing global exception handler, single-query `CurrentGolferService`, and `CurrentGolferPreProcessor`."*
 
 ### Active Constraints
 1. **Docs-First:** `docs/` and `docs/glossary.md` are the Single Source of Truth.

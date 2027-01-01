@@ -9,6 +9,7 @@ using Scalar.AspNetCore;
 using System.Globalization;
 using System.Security.Claims;
 using TeeTimeTally.API.Auth;
+using TeeTimeTally.API.Middleware;
 using TeeTimeTally.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,6 +31,8 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 	options.KnownProxies.Clear();
 });
 
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddFastEndpoints();
 builder.Services.AddRateLimiter(RateLimitPolicies.ConfigureRateLimiter);
@@ -116,6 +119,7 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
@@ -142,6 +146,7 @@ app.MapGet("/api/health", HandleHealthAsync).AllowAnonymous().RequireRateLimitin
 app.UseFastEndpoints(config =>
 {
 	config.Endpoints.RoutePrefix = "api";
+	config.Endpoints.Configurator = ep => ep.PreProcessor<CurrentGolferPreProcessor>(Order.Before);
 });
 
 app.Run();

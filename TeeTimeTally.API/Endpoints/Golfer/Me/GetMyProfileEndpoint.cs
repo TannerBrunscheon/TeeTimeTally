@@ -19,21 +19,11 @@ public record GetMyGolferProfileResponse(
 );
 
 [HttpGet("/golfers/me"), Authorize]
-public class GetMyProfileEndpoint(ICurrentGolferService currentGolferService)
-	: EndpointWithoutRequest<GetMyGolferProfileResponse>
+public class GetMyProfileEndpoint : EndpointWithoutRequest<GetMyGolferProfileResponse>
 {
 	public override async Task HandleAsync(CancellationToken ct)
 	{
-		var golfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-
-		if (golfer is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Forbidden",
-				detail: "Your golfer profile could not be resolved or is currently inactive.",
-				statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
+		var golfer = HttpContext.GetCurrentGolfer();
 
 		await Send.OkAsync(new GetMyGolferProfileResponse(
 			Id: golfer.Id,

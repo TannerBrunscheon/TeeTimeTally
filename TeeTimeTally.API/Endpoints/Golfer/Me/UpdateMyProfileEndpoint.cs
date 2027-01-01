@@ -43,19 +43,12 @@ public class UpdateMyProfileRequestValidator : Validator<UpdateMyProfileRequest>
 [HttpPut("/golfers/me"), Authorize]
 public class UpdateMyProfileEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<UpdateMyProfileEndpoint> logger)
 	: Endpoint<UpdateMyProfileRequest, UpdateMyProfileResponse>
 {
 	public override async Task HandleAsync(UpdateMyProfileRequest req, CancellationToken ct)
 	{
-		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentGolfer is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
-
+		var currentGolfer = HttpContext.GetCurrentGolfer();
 		var auth0UserIdFromClaims = currentGolfer.Auth0UserId;
 
 		// SQL to update the golfer's full_name based on their Auth0 User ID
@@ -76,24 +69,9 @@ public class UpdateMyProfileEndpoint(
                 is_deleted AS IsDeleted,
                 deleted_at AS DeletedAt;";
 
-		UpdateMyProfileResponse? updatedProfile;
-
-		try
-		{
-			await using var connection = await dataSource.OpenConnectionAsync(ct);
-			updatedProfile = await connection.QuerySingleOrDefaultAsync<UpdateMyProfileResponse>(updateProfileSql,
-				new { req.FullName, Auth0UserId = auth0UserIdFromClaims });
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error updating golfer profile for Auth0 User ID {Auth0UserId}.", auth0UserIdFromClaims);
-			var errorProblem = TypedResults.Problem(
-				title: "Database Error",
-				detail: "An error occurred while updating your profile.",
-				statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
+		var updatedProfile = await connection.QuerySingleOrDefaultAsync<UpdateMyProfileResponse>(
+			new CommandDefinition(updateProfileSql, new { req.FullName, Auth0UserId = auth0UserIdFromClaims }, cancellationToken: ct));
 
 		if (updatedProfile == null)
 		{

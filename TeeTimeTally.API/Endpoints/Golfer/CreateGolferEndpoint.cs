@@ -52,7 +52,6 @@ public class CreateGolferRequestValidator : Validator<CreateGolferRequest>
 [HttpPost("/golfers"), Authorize]
 public class CreateGolferEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<CreateGolferEndpoint> logger) : Endpoint<CreateGolferRequest, CreateGolferResponse>
 {
 	private readonly NpgsqlDataSource _dataSource = dataSource;
@@ -60,8 +59,8 @@ public class CreateGolferEndpoint(
 
 	public override async Task HandleAsync(CreateGolferRequest req, CancellationToken ct)
 	{
-		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentGolfer is null || !currentGolfer.IsAnyScorerOrAdmin)
+		var currentGolfer = HttpContext.GetCurrentGolfer();
+		if (!currentGolfer.IsAnyScorerOrAdmin)
 		{
 			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
@@ -94,12 +93,16 @@ public class CreateGolferEndpoint(
 		try
 		{
 			await using var connection = await _dataSource.OpenConnectionAsync(ct);
-			newGolferProfile = await connection.QuerySingleAsync<CreateGolferResponse>(insertSql, new
-			{
-				FullName = req.FullName.Trim(),
-				Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim().ToLowerInvariant(),
-				Auth0UserId = string.IsNullOrWhiteSpace(req.Auth0UserId) ? null : req.Auth0UserId.Trim() // Ensure NULL if empty/whitespace
-			});
+			newGolferProfile = await connection.QuerySingleAsync<CreateGolferResponse>(
+				new CommandDefinition(
+					insertSql,
+					new
+					{
+						FullName = req.FullName.Trim(),
+						Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim().ToLowerInvariant(),
+						Auth0UserId = string.IsNullOrWhiteSpace(req.Auth0UserId) ? null : req.Auth0UserId.Trim()
+					},
+					cancellationToken: ct));
 		}
 		catch (PostgresException ex) when (ex.SqlState == "23505") // Unique_violation
 		{
@@ -129,16 +132,6 @@ public class CreateGolferEndpoint(
 				extensions: new Dictionary<string, object?> { { "conflictingField", conflictingField } }
 			);
 			await Send.ResultAsync(conflictProblem);
-			return;
-		}
-		catch (Exception ex)
-		{
-			_logger.LogError(ex, "Error creating new golfer by {CreatingUser}. Request: {@Request}", creatingUserId, req);
-			var errorProblem = TypedResults.Problem(
-				title: "Internal Server Error",
-				detail: "An unexpected error occurred while creating the golfer profile.",
-				statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
 			return;
 		}
 

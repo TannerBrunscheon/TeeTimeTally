@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using TeeTimeTally.API.Auth;
 
 namespace TeeTimeTally.Tests;
@@ -57,5 +58,24 @@ public class CurrentGolferContextTests
         Assert.True(user.CanScoreGroup(GroupA));
         Assert.True(user.CanViewGroup(GroupB));
         Assert.False(user.CanScoreGroup(GroupB));
+    }
+
+    [Fact]
+    public void HttpContext_SetAndGetCurrentGolfer_RoundTrips()
+    {
+        var ctx = new DefaultHttpContext();
+        var golfer = Make(member: [GroupA]);
+
+        ctx.SetCurrentGolfer(golfer);
+
+        Assert.Same(golfer, ctx.GetCurrentGolfer());
+    }
+
+    [Fact]
+    public void HttpContext_GetCurrentGolfer_ThrowsWhenMissing()
+    {
+        var ctx = new DefaultHttpContext();
+
+        Assert.Throws<InvalidOperationException>(() => ctx.GetCurrentGolfer());
     }
 }

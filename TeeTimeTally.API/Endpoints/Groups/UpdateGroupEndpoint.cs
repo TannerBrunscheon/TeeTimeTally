@@ -65,16 +65,15 @@ public class UpdateGroupRequestValidator : Validator<UpdateGroupRequest>
 [FastEndpoints.HttpPut("/groups/{GroupId:guid}"), Authorize]
 public class UpdateGroupEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<UpdateGroupEndpoint> logger)
 	: Endpoint<UpdateGroupRequest, GroupResponse>
 {
 	public override async Task HandleAsync(UpdateGroupRequest req, CancellationToken ct)
 	{
 		var groupIdFromRoute = req.GroupId;
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
-		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(groupIdFromRoute))
+		if (!currentUserInfo.CanScoreGroup(groupIdFromRoute))
 		{
 			await Send.ResultAsync(TypedResults.Problem(
 				title: "Forbidden",
@@ -205,27 +204,16 @@ public class UpdateGroupEndpoint(
 
 			await transaction.CommitAsync(ct);
 		}
-		catch (PostgresException ex)
+		catch (PostgresException ex) when (ex.SqlState is "23505" or "23503")
 		{
 			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Database error updating group {GroupId}. SQLState: {SqlState}", groupIdFromRoute, ex.SqlState);
+			logger.LogWarning(ex, "Constraint error updating group {GroupId}. SQLState: {SqlState}", groupIdFromRoute, ex.SqlState);
 			var (title, detail, status) = ex.SqlState switch
 			{
 				"23505" => ("Conflict", $"A group with the name '{req.Name}' already exists, or another unique constraint was violated.", StatusCodes.Status409Conflict),
-				"23503" => ("Bad Request", "Invalid DefaultCourseId or ActiveFinancialConfigurationId. Referenced entity does not exist or is invalid.", StatusCodes.Status400BadRequest),
-				_ => ("Database Error", "An unexpected database error occurred while updating the group.", StatusCodes.Status500InternalServerError),
+				_ => ("Bad Request", "Invalid DefaultCourseId or ActiveFinancialConfigurationId. Referenced entity does not exist or is invalid.", StatusCodes.Status400BadRequest),
 			};
 			await Send.ResultAsync(TypedResults.Problem(title: title, detail: detail, statusCode: status));
-			return;
-		}
-		catch (Exception ex)
-		{
-			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Unexpected error updating group {GroupId}.", groupIdFromRoute);
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Internal Server Error",
-				detail: "An unexpected error occurred.",
-				statusCode: StatusCodes.Status500InternalServerError));
 			return;
 		}
 

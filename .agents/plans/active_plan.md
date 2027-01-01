@@ -2,59 +2,63 @@
 phase: architect
 step: 4_active_plan
 status: complete
-timestamp: 2027-01-01T16:47:00-06:00
+timestamp: 2027-01-01T16:50:00-06:00
 source: .agents/plans/03_slices.md
 issue: 115
-slice: 1
+slice: 2
 ---
 
 ## Problem Statement
-Eight FluentValidation validators in `TeeTimeTally.API/Endpoints/` currently inject `NpgsqlDataSource` (and call `ValidationQueries.cs` or inline SQL) to perform existence, state-machine, and uniqueness checks before endpoint handlers execute. This creates duplicate DB round-trips, TOCTOU races, and `400` validation responses that leak entity existence/status before `CanScoreGroup` authorization checks run. Additionally, `SubmitScoresEndpoint` and `CompleteRoundEndpoint` currently check round status (`409`) before checking `CanScoreGroup` (`403`).
+Authenticated endpoints repeat `currentGolferService.GetOrSyncCurrentGolferAsync(ct)` plus `403` null-guard boilerplate (23 call sites), `CurrentGolferService` makes two separate DB round-trips per authenticated request (`FetchGolferByAuth0IdAsync` + `BuildContextAsync`) and omits `CancellationToken` on Dapper calls, and endpoints duplicate generic `try/catch` `500` blocks instead of relying on centralized RFC 7807 `ProblemDetails` exception handling.
 
 ## Proposed Solution
-1. Refactor all 8 DB-touching FluentValidation validators into **pure, parameterless input-shape validators** (removing `NpgsqlDataSource` and all async DB rules).
-2. Delete `TeeTimeTally.API/Endpoints/ValidationQueries.cs`.
-3. Move existence, active-status, membership, team-validity, and uniqueness checks into each endpoint handler/transaction, ensuring **authorization (`CanScoreGroup` / active profile) always runs before status (`409`) or payload-reference checks (`400`/`404`)**:
-   - **Groups:**
-     - `CreateGroupEndpoint`: Check `DefaultCourseId` active in DB if supplied (`400 Bad Request` if missing/deleted); keep existing `PostgresException` `23505` → `409 Conflict` handling for unique active group name.
-     - `UpdateGroupEndpoint`: After `CanScoreGroup` (`403`) and group lookup (`404`), validate `DefaultCourseId` active (`400`) and `ExistingActiveFinancialConfigurationId` exists/validated/belongs to group (`400`) before updating; keep `23505` → `409 Conflict`.
-     - `AddGolfersToGroupEndpoint`: After `CanScoreGroup` (`403`), check group active (`404`) and verify all distinct `GolferIds` exist and are active (`400`) before inserting.
-     - `RemoveGolfersFromGroupEndpoint`: After `CanScoreGroup` (`403`), check group active (`404`) before deleting memberships.
-     - `SetGroupMemberScorerStatusEndpoint`: After `CanScoreGroup` (`403`), check group active (`404`) and target golfer active (`404`) before updating `group_members` (existing `rowsAffected == 0` returns `404`).
-   - **Rounds:**
-     - `StartRoundEndpoint`: After `CanScoreGroup` (`403`) and group/financial-config checks (`404`/`400`), verify `CourseId` exists and is active (`400`) and all `AllParticipatingGolferIds` are active members of the group (`400`).
-     - `SubmitScoresEndpoint`: After profile check (`403`) and round lookup (`404`), move `CanScoreGroup` **before** the `Finalized` (`409`) check. Inside the transaction, verify `teamsInRound` is non-empty and contains every submitted `TeamId` (returning `400` after rollback if invalid).
-     - `CompleteRoundEndpoint`: After profile check (`403`) and round `FOR UPDATE` lookup (`404`), move `CanScoreGroup` **before** the `Status != "Completed"` (`409`) check. Reuse the already-loaded `participantsById` dictionary to verify `CthWinnerGolferId` is an active participant in the round (returning `400` after rollback if not).
-4. Add `TeeTimeTally.Tests/PureValidatorsTests.cs` verifying that all 8 refactored validators construct parameterlessly and accurately enforce input-shape rules (empty GUIDs, hole `1..18`, score `> 0`, max lengths, duplicate items, team sizes `2..3`, minimum 6 golfers, mutual exclusion).
+1. **Global `ProblemDetails` + `GlobalExceptionHandler` (`IExceptionHandler`):**
+   - Add `TeeTimeTally.API/Middleware/GlobalExceptionHandler.cs` implementing `IExceptionHandler`:
+     - Maps unmapped `PostgresException` with `SqlState == "23505"` to `409 Conflict` `ProblemDetails`.
+     - Maps all other unhandled exceptions to `500 Internal Server Error` `ProblemDetails` (generic detail outside `Development`; exception message in `Development`; never leaks stack traces or SQL outside `Development`).
+     - Always attaches `traceId` (`httpContext.TraceIdentifier`) and logs the exception.
+   - Register `AddProblemDetails()` + `AddExceptionHandler<GlobalExceptionHandler>()` and call `app.UseExceptionHandler()` right after `app.UseForwardedHeaders()` in `TeeTimeTally.API/Program.cs`.
+2. **Single-Query `CurrentGolferService` + `CancellationToken` Propagation:**
+   - Replace the 2-query lookup (`FetchGolferByAuth0IdAsync` + `BuildContextAsync`) on the hot path with a single `QueryMultipleAsync` SQL batch returning both the `golfers` row and active `group_members` rows.
+   - Pass `cancellationToken: ct` via `CommandDefinition` to all Dapper calls in `TeeTimeTally.API/Auth/CurrentGolferService.cs`.
+3. **`CurrentGolferPreProcessor` + Typed `HttpContext.GetCurrentGolfer()` Accessor:**
+   - Add `TeeTimeTally.API/Auth/CurrentGolferPreProcessor.cs` implementing `IGlobalPreProcessor` and `HttpContextExtensions.GetCurrentGolfer(this HttpContext)`.
+   - Skip anonymous / unauthenticated requests; otherwise resolve `ICurrentGolferService.GetOrSyncCurrentGolferAsync(ct)`, short-circuit with `403 ProblemDetails` if `null`, and store `CurrentGolferContext` in `HttpContext.Items`.
+   - Register globally on FastEndpoints via `config.Endpoints.Configurator` inside `app.UseFastEndpoints(...)` in `TeeTimeTally.API/Program.cs`.
+   - Refactor the 23 endpoint call sites to read `HttpContext.GetCurrentGolfer()`, dropping redundant `ICurrentGolferService` constructor injections and null-guards.
+4. **Remove Redundant Generic `try/catch` `500` Blocks:**
+   - Remove pure log-and-return-`500` `try/catch` wrappers across endpoints (allowing `GlobalExceptionHandler` to handle unexpected exceptions and `await using var transaction` to auto-rollback uncommitted transactions).
+   - Preserve explicit domain-specific `catch (PostgresException ex)` blocks where endpoints emit contextual `409`/`400` messages (e.g., `CreateGroupEndpoint`, `UpdateGroupEndpoint`).
+5. **Unit Tests:**
+   - Add `TeeTimeTally.Tests/GlobalExceptionHandlerTests.cs` verifying `500` redaction outside Development, `23505` → `409` mapping, and `traceId` presence.
+   - Add `HttpContext.GetCurrentGolfer()` round-trip & missing-context tests in `TeeTimeTally.Tests/CurrentGolferContextTests.cs`.
 
 ## Affected Documents
-- None in Slice 1 (API/auth docs sync runs in Slice 5 per `03_slices.md`).
+- None in Slice 2 (API/auth docs sync runs in Slice 5 per `03_slices.md`).
 
 ## Affected Code Files
-- Delete: `TeeTimeTally.API/Endpoints/ValidationQueries.cs`
-- Modify:
-  - `TeeTimeTally.API/Endpoints/Groups/CreateGroupEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Groups/UpdateGroupEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Groups/GroupManagement/AddGolfersToGroupEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Groups/GroupManagement/RemoveGolfersFromGroupEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Groups/GroupManagement/SetGroupMemberScorerStatusEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Rounds/StartRoundEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Rounds/SubmitScoresEndpoint.cs`
-  - `TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs`
 - Add:
-  - `TeeTimeTally.Tests/PureValidatorsTests.cs`
+  - `TeeTimeTally.API/Middleware/GlobalExceptionHandler.cs`
+  - `TeeTimeTally.API/Auth/CurrentGolferPreProcessor.cs`
+  - `TeeTimeTally.Tests/GlobalExceptionHandlerTests.cs`
+- Modify:
+  - `TeeTimeTally.API/Program.cs`
+  - `TeeTimeTally.API/Auth/CurrentGolferService.cs`
+  - `TeeTimeTally.Tests/CurrentGolferContextTests.cs`
+  - Endpoints using `GetOrSyncCurrentGolferAsync` / `GetCurrentGolferAsync` (23 files) and/or generic `try/catch` `500` blocks (`Admin/`, `Courses/`, `Golfer/`, `Groups/`, `Reports/`, `Rounds/`).
 
 ## Step-by-Step Implementation
-1. Cut stacked branch `refactor/115-s1-pure-validators` from `refactor/115-architecture-improvements` (matching `origin/develop`).
-2. Delete `TeeTimeTally.API/Endpoints/ValidationQueries.cs`.
-3. Update the 5 Group / GroupManagement validators and handlers as specified above.
-4. Update the 3 Round validators and handlers as specified above (including moving `CanScoreGroup` ahead of round-status `409` checks in `SubmitScoresEndpoint` and `CompleteRoundEndpoint`).
-5. Create `TeeTimeTally.Tests/PureValidatorsTests.cs` covering all 8 parameterless validators.
-6. Run `dotnet build TeeTimeTally.sln` and `dotnet test TeeTimeTally.sln` to verify zero warnings and all unit tests pass.
+1. Cut branch `refactor/115-s2-auth-problem-details` (already checked out, stacked on Slice 1).
+2. Add `GlobalExceptionHandler.cs` and wire `AddProblemDetails` / `AddExceptionHandler` / `UseExceptionHandler` in `Program.cs`.
+3. Update `CurrentGolferService.cs` to collapse the hot-path lookup into `QueryMultipleAsync` and propagate `CancellationToken` via `CommandDefinition` throughout.
+4. Add `CurrentGolferPreProcessor.cs` + `HttpContext.GetCurrentGolfer()` and register it in `app.UseFastEndpoints` in `Program.cs`.
+5. Migrate endpoints to `HttpContext.GetCurrentGolfer()` and remove redundant generic `try/catch` `500` blocks (keeping contextual `23505`/`23503` handlers).
+6. Add unit tests for `GlobalExceptionHandler` and `HttpContext.GetCurrentGolfer()`.
+7. Run `dotnet build TeeTimeTally.sln --no-restore` and `dotnet test TeeTimeTally.sln --no-build`.
 
 ## Verification Strategy
-- Confirm zero references to `NpgsqlDataSource` inside any `*Validator` class in `TeeTimeTally.API/`.
-- Confirm `TeeTimeTally.API/Endpoints/ValidationQueries.cs` does not exist and zero references remain.
-- `dotnet build TeeTimeTally.sln` passes with `0 Warning(s)` and `0 Error(s)`.
-- `dotnet test TeeTimeTally.sln` passes (including all new tests in `PureValidatorsTests.cs`).
-- Code review / Inspector verifies `CanScoreGroup` runs before `409` status checks in `SubmitScoresEndpoint` and `CompleteRoundEndpoint`, and before DB payload checks in all 8 endpoints.
+- Zero remaining endpoint calls to `GetOrSyncCurrentGolferAsync` or `GetCurrentGolferAsync` under `TeeTimeTally.API/Endpoints/`.
+- Zero `QuerySingleOrDefaultAsync`/`QueryAsync`/`ExecuteScalarAsync` calls in `CurrentGolferService.cs` missing `CommandDefinition(..., cancellationToken: ct)`.
+- `dotnet build TeeTimeTally.sln --no-restore` succeeds with `0 Warning(s)`, `0 Error(s)`.
+- `dotnet test TeeTimeTally.sln --no-build` passes with all existing + new tests green.
+- Anonymous `/health` and `/api/health` Minimal API routes remain untouched and unaffected by `CurrentGolferPreProcessor`.

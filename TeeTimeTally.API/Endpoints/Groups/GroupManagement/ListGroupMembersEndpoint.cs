@@ -29,7 +29,6 @@ public record ListGroupMembersResponse(
 [FastEndpoints.HttpGet("/groups/{GroupId:guid}/members"), Authorize]
 public class ListGroupMembersEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<ListGroupMembersEndpoint> logger) : Endpoint<ListGroupMembersRequest, IEnumerable<ListGroupMembersResponse>>
 {
 	private readonly NpgsqlDataSource _dataSource = dataSource;
@@ -37,8 +36,8 @@ public class ListGroupMembersEndpoint(
 
 	public override async Task HandleAsync(ListGroupMembersRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null || !currentUserInfo.CanViewGroup(req.GroupId))
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
+		if (!currentUserInfo.CanViewGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view members of this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
@@ -49,8 +48,10 @@ public class ListGroupMembersEndpoint(
 
 		// Check if the group itself exists and is active
 		var groupExists = await connection.QuerySingleOrDefaultAsync<bool>(
-			"SELECT TRUE FROM groups WHERE id = @GroupId AND is_deleted = FALSE;",
-			new { req.GroupId });
+			new CommandDefinition(
+				"SELECT TRUE FROM groups WHERE id = @GroupId AND is_deleted = FALSE;",
+				new { req.GroupId },
+				cancellationToken: ct));
 
 		if (!groupExists)
 		{
@@ -74,22 +75,8 @@ public class ListGroupMembersEndpoint(
               AND g.is_deleted = FALSE -- Only include active golfers in the member list
             ORDER BY g.full_name;";
 
-		IEnumerable<ListGroupMembersResponse> members;
-
-		try
-		{
-			members = await connection.QueryAsync<ListGroupMembersResponse>(sql, new { req.GroupId });
-		}
-		catch (Exception ex)
-		{
-			_logger.LogError(ex, "Error fetching members for group {GroupId}.", req.GroupId);
-			var errorProblem = TypedResults.Problem(
-				title: "Database Error",
-				detail: "An error occurred while fetching group members.",
-				statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+		var members = await connection.QueryAsync<ListGroupMembersResponse>(
+			new CommandDefinition(sql, new { req.GroupId }, cancellationToken: ct));
 
 		await Send.OkAsync(members ?? Enumerable.Empty<ListGroupMembersResponse>(), ct);
 	}

@@ -22,14 +22,13 @@ public class DeleteGolferRequest
 [FastEndpoints.HttpDelete("/golfers/{Id:guid}"), Authorize(Policy = AuthPolicies.AdminOnly)]
 public class DeleteGolferEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<DeleteGolferEndpoint> logger) : Endpoint<DeleteGolferRequest>
 {
 	public override async Task HandleAsync(DeleteGolferRequest req, CancellationToken ct)
 	{
 		var golferIdToDelete = req.Id;
-		var currentGolfer = await currentGolferService.GetCurrentGolferAsync(ct);
-		if (currentGolfer is not null && currentGolfer.Id == golferIdToDelete)
+		var currentGolfer = HttpContext.GetCurrentGolfer();
+		if (currentGolfer.Id == golferIdToDelete)
 		{
 			await Send.ResultAsync(TypedResults.Problem(
 				title: "Conflict",
@@ -46,24 +45,9 @@ public class DeleteGolferEndpoint(
                 updated_at = NOW() -- Also update the 'updated_at' timestamp
             WHERE id = @Id AND is_deleted = FALSE;"; // Only soft delete if currently active
 
-		int rowsAffected;
-
-		try
-		{
-			await using var connection = await dataSource.OpenConnectionAsync(ct);
-			rowsAffected = await connection.ExecuteAsync(softDeleteSql, new { Id = golferIdToDelete });
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error soft deleting golfer with ID {GolferId}", golferIdToDelete);
-			var errorProblem = TypedResults.Problem(
-				title: "Internal Server Error",
-				detail: "An unexpected error occurred while attempting to delete the golfer.",
-				statusCode: StatusCodes.Status500InternalServerError
-			);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
+		var rowsAffected = await connection.ExecuteAsync(
+			new CommandDefinition(softDeleteSql, new { Id = golferIdToDelete }, cancellationToken: ct));
 
 		if (rowsAffected == 0)
 		{

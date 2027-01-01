@@ -69,13 +69,12 @@ file record GolferDetail(Guid Id, string FullName); // For fetching golfer names
 [FastEndpoints.HttpPost("/groups/{GroupId:guid}/rounds"), Authorize]
 public class StartRoundEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<StartRoundEndpoint> logger) : Endpoint<StartRoundRequest, StartRoundResponse>
 {
 	public override async Task HandleAsync(StartRoundRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
+		if (!currentUserInfo.CanScoreGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to start rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
@@ -168,71 +167,60 @@ public class StartRoundEndpoint(
 		var teamResponses = new List<RoundTeamResponse>();
 
 		await using var transaction = await connection.BeginTransactionAsync(ct);
-		try
+		// 1. Create Round
+		const string insertRoundSql = @"
+            INSERT INTO rounds (group_id, course_id, financial_configuration_id, round_date, status, 
+                                num_players, total_pot, calculated_skin_value_per_hole, calculated_cth_payout, 
+                                created_by_golfer_id, is_deleted, deleted_at)
+            VALUES (@GroupId, @CourseId, @FinancialConfigurationId, @RoundDate, @Status::round_status_enum, 
+                    @NumPlayers, @TotalPot, @CalculatedSkinValuePerHole, @CalculatedCthPayout, 
+                    @CreatedByGolferId, FALSE, NULL)
+            RETURNING id, created_at;";
+		(newRoundId, createdAt) = await connection.QuerySingleAsync<(Guid, DateTime)>(insertRoundSql, new
 		{
-			// 1. Create Round
-			const string insertRoundSql = @"
-                INSERT INTO rounds (group_id, course_id, financial_configuration_id, round_date, status, 
-                                    num_players, total_pot, calculated_skin_value_per_hole, calculated_cth_payout, 
-                                    created_by_golfer_id, is_deleted, deleted_at)
-                VALUES (@GroupId, @CourseId, @FinancialConfigurationId, @RoundDate, @Status::round_status_enum, 
-                        @NumPlayers, @TotalPot, @CalculatedSkinValuePerHole, @CalculatedCthPayout, 
-                        @CreatedByGolferId, FALSE, NULL)
-                RETURNING id, created_at;";
-			(newRoundId, createdAt) = await connection.QuerySingleAsync<(Guid, DateTime)>(insertRoundSql, new
+			req.GroupId,
+			req.CourseId,
+			FinancialConfigurationId = groupData.ActiveFinancialConfigurationId,
+			RoundDate = req.RoundDate ?? DateTime.UtcNow.Date,
+			Status = "SetupComplete",
+			NumPlayers = numPlayers,
+			TotalPot = totalPot,
+			CalculatedSkinValuePerHole = skinValuePerHole,
+			CalculatedCthPayout = cthPayoutValue,
+			CreatedByGolferId = currentUserInfo.Id
+		}, transaction);
+
+		// 2. Create Teams and Participants
+		foreach (var teamDef in req.Teams)
+		{
+			const string insertTeamSql = @"
+                INSERT INTO round_teams (round_id, team_name_or_number, is_overall_winner, is_deleted, deleted_at)
+                VALUES (@RoundId, @TeamNameOrNumber, FALSE, FALSE, NULL)
+                RETURNING id;";
+			var newTeamId = await connection.ExecuteScalarAsync<Guid>(insertTeamSql, new
 			{
-				req.GroupId,
-				req.CourseId,
-				FinancialConfigurationId = groupData.ActiveFinancialConfigurationId,
-				RoundDate = req.RoundDate ?? DateTime.UtcNow.Date,
-				Status = "SetupComplete",
-				NumPlayers = numPlayers,
-				TotalPot = totalPot,
-				CalculatedSkinValuePerHole = skinValuePerHole,
-				CalculatedCthPayout = cthPayoutValue,
-				CreatedByGolferId = currentUserInfo.Id
+				RoundId = newRoundId,
+				teamDef.TeamNameOrNumber
 			}, transaction);
 
-			// 2. Create Teams and Participants
-			foreach (var teamDef in req.Teams)
+			var teamMembersForResponse = new List<GolferBasicResponse>();
+			foreach (var golferIdInTeam in teamDef.GolferIdsInTeam)
 			{
-				const string insertTeamSql = @"
-                    INSERT INTO round_teams (round_id, team_name_or_number, is_overall_winner, is_deleted, deleted_at)
-                    VALUES (@RoundId, @TeamNameOrNumber, FALSE, FALSE, NULL)
-                    RETURNING id;";
-				var newTeamId = await connection.ExecuteScalarAsync<Guid>(insertTeamSql, new
+				const string insertParticipantSql = @"
+                    INSERT INTO round_participants (round_id, golfer_id, round_team_id, buy_in_paid)
+                    VALUES (@RoundId, @GolferId, @RoundTeamId, TRUE);";
+				await connection.ExecuteAsync(insertParticipantSql, new
 				{
 					RoundId = newRoundId,
-					teamDef.TeamNameOrNumber
+					GolferId = golferIdInTeam,
+					RoundTeamId = newTeamId
 				}, transaction);
-
-				var teamMembersForResponse = new List<GolferBasicResponse>();
-				foreach (var golferIdInTeam in teamDef.GolferIdsInTeam)
-				{
-					const string insertParticipantSql = @"
-                        INSERT INTO round_participants (round_id, golfer_id, round_team_id, buy_in_paid)
-                        VALUES (@RoundId, @GolferId, @RoundTeamId, TRUE);";
-					await connection.ExecuteAsync(insertParticipantSql, new
-					{
-						RoundId = newRoundId,
-						GolferId = golferIdInTeam,
-						RoundTeamId = newTeamId
-					}, transaction);
-					teamMembersForResponse.Add(new GolferBasicResponse(golferIdInTeam, golferDetails.TryGetValue(golferIdInTeam, out var detail) ? detail.FullName : "Unknown Golfer"));
-				}
-				teamResponses.Add(new RoundTeamResponse(newTeamId, teamDef.TeamNameOrNumber, teamMembersForResponse));
+				teamMembersForResponse.Add(new GolferBasicResponse(golferIdInTeam, golferDetails.TryGetValue(golferIdInTeam, out var detail) ? detail.FullName : "Unknown Golfer"));
 			}
+			teamResponses.Add(new RoundTeamResponse(newTeamId, teamDef.TeamNameOrNumber, teamMembersForResponse));
+		}
 
-			await transaction.CommitAsync(ct);
-		}
-		catch (Exception ex)
-		{
-			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Error during database transaction for starting round in group {GroupId}.", req.GroupId);
-			var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while saving round details.", statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+		await transaction.CommitAsync(ct);
 
 
 		var response = new StartRoundResponse(

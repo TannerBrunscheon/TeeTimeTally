@@ -49,20 +49,11 @@ public class CreateGroupRequestValidator : Validator<CreateGroupRequest>
 [HttpPost("/groups"), Authorize]
 public class CreateGroupEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<CreateGroupEndpoint> logger) : Endpoint<CreateGroupRequest, GroupResponse>
 {
 	public override async Task HandleAsync(CreateGroupRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Forbidden",
-				detail: "User profile not found or inactive.",
-				statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
 		Guid newGroupId = Guid.NewGuid();
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
@@ -175,26 +166,16 @@ public class CreateGroupEndpoint(
 				responseBody: createdGroup,
 				cancellation: ct);
 		}
-		catch (PostgresException ex)
+		catch (PostgresException ex) when (ex.SqlState is "23505" or "23503")
 		{
 			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Database error during group creation transaction. SQLState: {SqlState}", ex.SqlState);
+			logger.LogWarning(ex, "Constraint error during group creation transaction. SQLState: {SqlState}", ex.SqlState);
 			var (title, detail, status) = ex.SqlState switch
 			{
 				"23505" => ("Conflict", $"A group with the name '{req.Name}' already exists or another unique constraint was violated.", StatusCodes.Status409Conflict),
-				"23503" => ("Bad Request", "Referenced default course or golfer does not exist.", StatusCodes.Status400BadRequest),
-				_ => ("Database Error", "An unexpected database error occurred.", StatusCodes.Status500InternalServerError)
+				_ => ("Bad Request", "Referenced default course or golfer does not exist.", StatusCodes.Status400BadRequest),
 			};
 			await Send.ResultAsync(TypedResults.Problem(title: title, detail: detail, statusCode: status));
-		}
-		catch (Exception ex)
-		{
-			await transaction.RollbackAsync(ct);
-			logger.LogError(ex, "Unexpected error during group creation transaction.");
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Internal Server Error",
-				detail: "An unexpected error occurred.",
-				statusCode: StatusCodes.Status500InternalServerError));
 		}
 	}
 }

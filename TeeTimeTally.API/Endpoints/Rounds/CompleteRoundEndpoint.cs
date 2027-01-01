@@ -84,18 +84,12 @@ public class CompleteRoundRequestValidator : Validator<CompleteRoundRequest>
 [FastEndpoints.HttpPost("/rounds/{RoundId:guid}/complete"), Authorize]
 public class CompleteRoundEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<CompleteRoundEndpoint> logger)
 	: Endpoint<CompleteRoundRequest, CompleteRoundResponse>
 {
 	public override async Task HandleAsync(CompleteRoundRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found or inactive.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 		await using var finalizationTransaction = await connection.BeginTransactionAsync(ct);

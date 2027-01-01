@@ -21,20 +21,12 @@ public record GetAllOpenRoundsResponse(
 [HttpGet("/rounds/open"), Authorize]
 public class GetAllOpenRoundsEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<GetAllOpenRoundsEndpoint> logger)
 	: EndpointWithoutRequest<IEnumerable<GetAllOpenRoundsResponse>>
 {
 	public override async Task HandleAsync(CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null)
-		{
-			await Send.OkAsync(Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
-			return;
-		}
-
-		var auth0UserId = currentUserInfo.Auth0UserId;
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 
 		string sql;
@@ -92,23 +84,8 @@ public class GetAllOpenRoundsEndpoint(
 			queryParams = new { CurrentGolferId = currentUserInfo.Id, OpenStatuses = openStatuses };
 		}
 
-		IEnumerable<GetAllOpenRoundsResponse> openRounds;
-
-		try
-		{
-			openRounds = await connection.QueryAsync<GetAllOpenRoundsResponse>(sql, queryParams);
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error fetching open rounds for user {Auth0UserId} (GolferId: {GolferId}, IsAdmin: {IsAdmin}). SQL: {SQLQuery}",
-				auth0UserId, currentUserInfo.Id, currentUserInfo.IsSystemAdmin, sql); // Log the query for debugging
-			var errorProblem = TypedResults.Problem(
-				title: "Database Error",
-				detail: "An error occurred while fetching open rounds data.",
-				statusCode: StatusCodes.Status500InternalServerError);
-			await Send.ResultAsync(errorProblem);
-			return;
-		}
+		var openRounds = await connection.QueryAsync<GetAllOpenRoundsResponse>(
+			new CommandDefinition(sql, queryParams, cancellationToken: ct));
 
 		await Send.OkAsync(openRounds ?? Enumerable.Empty<GetAllOpenRoundsResponse>(), ct);
 	}
