@@ -70,43 +70,13 @@ file record TeamTotalScore(Guid TeamId, string TeamNameOrNumber, int TotalScore)
 // --- Fluent Validator for CompleteRoundRequest ---
 public class CompleteRoundRequestValidator : Validator<CompleteRoundRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public CompleteRoundRequestValidator(NpgsqlDataSource dataSource)
+	public CompleteRoundRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.RoundId)
-			.NotEmpty().WithMessage("RoundId is required.")
-			.MustAsync(async (roundId, cancellationToken) => await RoundExistsAndIsReadyForFinalizationAsync(roundId, cancellationToken))
-			.WithMessage(req => $"Round with ID '{req.RoundId}' not found, not in 'Completed' status, or is deleted.");
+			.NotEmpty().WithMessage("RoundId is required.");
 
 		RuleFor(x => x.CthWinnerGolferId)
-			.NotEmpty().WithMessage("CTH Winner Golfer ID is required.")
-			.MustAsync(async (req, cthWinnerId, context, cancellationToken) =>
-				await IsGolferParticipantInRoundAsync(req.RoundId, cthWinnerId, cancellationToken))
-			.WithMessage("CTH winner is not a valid participant in this round.");
-	}
-
-	private async Task<bool> RoundExistsAndIsReadyForFinalizationAsync(Guid roundId, CancellationToken token)
-	{
-		if (roundId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		var roundStatus = await connection.QuerySingleOrDefaultAsync<string>(
-			"SELECT status::TEXT FROM rounds WHERE id = @RoundId AND is_deleted = FALSE",
-			new { RoundId = roundId });
-
-		if (roundStatus == null) return false;
-		return roundStatus == "Completed";
-	}
-
-	private async Task<bool> IsGolferParticipantInRoundAsync(Guid roundId, Guid golferId, CancellationToken token)
-	{
-		if (golferId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM round_participants rp JOIN golfers g ON rp.golfer_id = g.id WHERE rp.round_id = @RoundId AND rp.golfer_id = @GolferId AND g.is_deleted = FALSE);",
-			new { RoundId = roundId, GolferId = golferId });
+			.NotEmpty().WithMessage("CTH Winner Golfer ID is required.");
 	}
 }
 
@@ -150,18 +120,19 @@ public class CompleteRoundEndpoint(
 				return;
 			}
 
+			// Check authorization BEFORE round status to prevent leaking status to unauthorized callers.
+			if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
+			{
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
+				return;
+			}
+
 			if (roundDetails.Status != "Completed")
 			{
 				logger.LogWarning("Attempt to finalize round {RoundId} which is not in 'Completed' status. Current status: {Status}", req.RoundId, roundDetails.Status);
 				await finalizationTransaction.RollbackAsync(ct);
 				await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Round must be in 'Completed' status to be finalized. Current status: {roundDetails.Status}.", statusCode: StatusCodes.Status409Conflict));
-				return;
-			}
-
-			if (!currentUserInfo.CanScoreGroup(roundDetails.GroupId))
-			{
-				await finalizationTransaction.RollbackAsync(ct);
-				await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to complete this round.", statusCode: StatusCodes.Status403Forbidden));
 				return;
 			}
 
@@ -176,6 +147,16 @@ public class CompleteRoundEndpoint(
 				new { req.RoundId },
 				finalizationTransaction)).ToList();
 			var participantsById = participants.ToDictionary(p => p.GolferId);
+
+			if (!participantsById.ContainsKey(req.CthWinnerGolferId))
+			{
+				await finalizationTransaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: "CTH winner is not a valid participant in this round.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
 
 			var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(
 				"SELECT round_team_id AS TeamId, hole_number AS HoleNumber, score AS Score FROM round_scores WHERE round_id = @RoundId;",

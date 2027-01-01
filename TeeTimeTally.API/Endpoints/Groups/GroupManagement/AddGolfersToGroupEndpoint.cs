@@ -29,38 +29,17 @@ public record AddGolfersToGroupResponse(
 // --- Fluent Validator for AddGolfersToGroupRequest ---
 public class AddGolfersToGroupRequestValidator : Validator<AddGolfersToGroupRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public AddGolfersToGroupRequestValidator(NpgsqlDataSource dataSource)
+	public AddGolfersToGroupRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.GroupId)
-			.NotEmpty().WithMessage("GroupId is required.")
-			.MustAsync(async (groupId, cancellationToken) => await GroupExistsAndIsActiveAsync(groupId, cancellationToken))
-			.WithMessage(x => $"Group with ID '{x.GroupId}' not found or is inactive.");
+			.NotEmpty().WithMessage("GroupId is required.");
 
 		RuleFor(x => x.GolferIds)
 			.NotEmpty().WithMessage("At least one GolferId must be provided.")
-			.Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("GolferIds list contains duplicates.")
-			.MustAsync(async (golferIds, cancellationToken) => await AllGolfersExistAndAreActiveAsync(golferIds, cancellationToken))
-			.WithMessage("One or more provided GolferIds do not correspond to existing, active golfers.");
-	}
+			.Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("GolferIds list contains duplicates.");
 
-	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
-		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
-
-	private async Task<bool> AllGolfersExistAndAreActiveAsync(List<Guid> golferIds, CancellationToken token)
-	{
-		if (golferIds == null || golferIds.Count == 0) return true; // Handled by NotEmpty rule for the list itself
-		var distinctIds = golferIds.Distinct().ToList();
-		if (distinctIds.Count == 0) return true;
-
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		var existingActiveCount = await connection.ExecuteScalarAsync<int>(
-			"SELECT COUNT(DISTINCT id) FROM golfers WHERE id = ANY(@GolferIds) AND is_deleted = FALSE;",
-			new { GolferIds = distinctIds });
-		return existingActiveCount == distinctIds.Count;
+		RuleForEach(x => x.GolferIds)
+			.NotEmpty().WithMessage("Each GolferId must be a valid non-empty GUID.");
 	}
 }
 
@@ -84,6 +63,37 @@ public class AddGolfersToGroupEndpoint(
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+		var groupExists = await connection.ExecuteScalarAsync<bool>(
+			new CommandDefinition(
+				"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE);",
+				new { req.GroupId },
+				cancellationToken: ct));
+
+		if (!groupExists)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Not Found",
+				detail: $"Group with ID '{req.GroupId}' not found or is inactive.",
+				statusCode: StatusCodes.Status404NotFound));
+			return;
+		}
+
+		var existingActiveCount = await connection.ExecuteScalarAsync<int>(
+			new CommandDefinition(
+				"SELECT COUNT(DISTINCT id) FROM golfers WHERE id = ANY(@GolferIds) AND is_deleted = FALSE;",
+				new { GolferIds = distinctGolferIds },
+				cancellationToken: ct));
+
+		if (existingActiveCount != distinctGolferIds.Count)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Bad Request",
+				detail: "One or more provided GolferIds do not correspond to existing, active golfers.",
+				statusCode: StatusCodes.Status400BadRequest));
+			return;
+		}
+
 		logger.LogInformation("User {UserId} (GolferId: {GolferId}, IsAdmin: {IsAdmin}) authorized to add members to group {GroupId}.",
 			currentUserInfo.Auth0UserId, currentUserInfo.Id, currentUserInfo.IsSystemAdmin, req.GroupId);
 

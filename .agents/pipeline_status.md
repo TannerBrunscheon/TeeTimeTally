@@ -5,19 +5,19 @@
 | Category | Status / Value |
 | :--- | :--- |
 | **Integrity Score** | 🟢 [Integrity: 100%] |
-| **Mission State** | [MISSION COMPLETE] |
-| **Active Persona** | None |
-| **Active Mission** | (none) |
-| **Pipeline Phase** | Idle |
-| **Coordination Files** | (none) |
+| **Mission State** | [ACTIVE] |
+| **Active Persona** | Builder |
+| **Active Mission** | `#115` — Architecture Improvements (Slice 1: Pure Validation Boundaries) |
+| **Pipeline Phase** | 2 — Builder (Slice 1 Implementation) |
+| **Coordination Files** | `branch_prep ✅` · `01_grill ✅` · `02_prd ✅` · `03_slices ✅` · `plan ✅` · `plan_critique ✅` · `builder ⏳` · `tdd ⬜` |
 | **Session Count** | 2 |
 | **Last Architecture Sweep** | 0 |
-| **Authorized Scope** | `(none)` |
+| **Authorized Scope** | `TeeTimeTally.API/Endpoints/**`, `TeeTimeTally.Tests/PureValidatorsTests.cs`, `.agents/plans/**` |
 
 ---
 
 ## Current Mission
-> *"**TeeTimeTally LFE Framework Active.** Product specs, HTTP/Auth contracts, ADRs, roadmap proposals, and Railway/local runbooks live in `docs/`, and GitHub Issue Board tracking is wired via `.agents/scripts/gh_project.py`. Start your next session with `/lfe-boot`."*
+> *"**#115 — Slice 1: Pure Validation Boundaries.** `plan_critique.md` passed (Revision 1). Implementing pure FluentValidation validators and authZ-before-status checks in endpoint handlers."*
 
 ### Active Constraints
 1. **Docs-First:** `docs/` and `docs/glossary.md` are the Single Source of Truth.
@@ -27,7 +27,7 @@
 5. **Skill Authority:** Brain types `/lfe-boot`, `/lfe-whats-next`, `/lfe-scout`, `/lfe-extract-domain`, or `LFE-FORCE`.
 
 ## Recent Missions (max 3 — full history: [docs/quality/CHANGELOG.md](../docs/quality/CHANGELOG.md) → [docs/archive/changelog-history.md](../docs/archive/changelog-history.md))
-- `#113` — Infrastructure Hardening: Docker, PG 18, Caddy CSP/Rate-Limiting, Railway IaC, CI/CD & Docs (stacked PRs `#121`, `#122`, Slice 3 PR, 2026-12-31)
+- `#113` — Infrastructure Hardening: Docker, PG 18, Caddy CSP/Rate-Limiting, Railway IaC, CI/CD & Docs (stacked PRs `#121`, `#122`, `#124`; prod release `#131`, 2027-01-01)
 - `LFE` — Adopted Library-First Engineering (LFE) framework, Kilo config, GitHub Issue Board CLI & lifecycle workflow, and full `docs/` library; retired `docs/kanban/` (2026-12-31)
 - `016` — Rename `Vue` to `UI` & Manage `API_INTERNAL_URL` in `.railway/railway.ts` (PR #54, 2026-12-01)
 

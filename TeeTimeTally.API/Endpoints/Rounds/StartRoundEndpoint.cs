@@ -84,12 +84,11 @@ public class StartRoundEndpoint(
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 		logger.LogInformation("User {UserId} (GolferId: {GolferId}) authorized for starting round in group {GroupId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.GroupId);
 
-		// Fetch Group's Active Financial Config (Validator already checked Course existence)
-		var groupData = await connection.QuerySingleOrDefaultAsync<GroupDataForRoundStart>( // Assuming GroupDataForRoundStart DTO is defined
+		// Fetch Group's Active Financial Config
+		var groupData = await connection.QuerySingleOrDefaultAsync<GroupDataForRoundStart>(
 			"SELECT active_financial_configuration_id AS ActiveFinancialConfigurationId FROM groups WHERE id = @GroupId AND is_deleted = FALSE;",
 			new { req.GroupId });
 
-		// Validator should make group existence less of an issue here, but a direct check after auth is still good.
 		if (groupData == null)
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Not Found", detail: "Group not found or is inactive.", statusCode: StatusCodes.Status404NotFound));
@@ -98,6 +97,40 @@ public class StartRoundEndpoint(
 		if (groupData.ActiveFinancialConfigurationId == Guid.Empty)
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Bad Request", detail: "The selected group does not have an active financial configuration set up.", statusCode: StatusCodes.Status400BadRequest));
+			return;
+		}
+
+		var courseExists = await connection.ExecuteScalarAsync<bool>(
+			new CommandDefinition(
+				"SELECT EXISTS (SELECT 1 FROM courses WHERE id = @CourseId AND is_deleted = FALSE);",
+				new { req.CourseId },
+				cancellationToken: ct));
+
+		if (!courseExists)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Bad Request",
+				detail: "The specified course does not exist or is not active.",
+				statusCode: StatusCodes.Status400BadRequest));
+			return;
+		}
+
+		var distinctGolferIds = req.AllParticipatingGolferIds.Distinct().ToList();
+		var validMemberCount = await connection.ExecuteScalarAsync<int>(
+			new CommandDefinition(@"
+                SELECT COUNT(DISTINCT g.id)
+                FROM golfers g
+                INNER JOIN group_members gm ON g.id = gm.golfer_id
+                WHERE g.id = ANY(@GolferIds) AND g.is_deleted = FALSE AND gm.group_id = @GroupId;",
+				new { GolferIds = distinctGolferIds, req.GroupId },
+				cancellationToken: ct));
+
+		if (validMemberCount != distinctGolferIds.Count)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Bad Request",
+				detail: "One or more selected golfers are not valid, not active, or not members of this group. Please check the list.",
+				statusCode: StatusCodes.Status400BadRequest));
 			return;
 		}
 
@@ -112,8 +145,8 @@ public class StartRoundEndpoint(
 			return;
 		}
 
-		// Fetch golfer names for response construction (Validator confirmed they are valid group members)
-		var golferDetails = (await connection.QueryAsync<GolferDetail>( // Assuming GolferDetail DTO is defined
+		// Fetch golfer names for response construction
+		var golferDetails = (await connection.QueryAsync<GolferDetail>(
 			"SELECT id AS Id, full_name AS FullName FROM golfers WHERE id = ANY(@GolferIds);",
 			new { GolferIds = req.AllParticipatingGolferIds })).ToDictionary(g => g.Id);
 
@@ -223,35 +256,29 @@ public class StartRoundEndpoint(
 
 public class StartRoundRequestValidator : Validator<StartRoundRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public StartRoundRequestValidator(NpgsqlDataSource dataSource) // Inject NpgsqlDataSource for DB checks
+	public StartRoundRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.GroupId)
 			.NotEmpty().WithMessage("GroupId is required.");
 
 		RuleFor(x => x.CourseId)
-			.NotEmpty().WithMessage("CourseId is required.")
-			.MustAsync(async (courseId, cancellation) => await DoesCourseExistAndIsActiveAsync(courseId, cancellation))
-			.WithMessage("The specified course does not exist or is not active.");
+			.NotEmpty().WithMessage("CourseId is required.");
 
 		RuleFor(x => x.AllParticipatingGolferIds)
 			.NotEmpty().WithMessage("At least one golfer must be selected.")
 			.Must(ids => ids.Count >= 6).WithMessage("A minimum of 6 golfers are required for a round (REQ-RS-008).")
-			.Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Golfer list contains duplicates.")
-			.MustAsync(async (req, golferIds, context, cancellation) =>
-				await AreAllGolfersValidAndMembersAsync(golferIds, req.GroupId, cancellation))
-			.WithMessage("One or more selected golfers are not valid, not active, or not members of this group. Please check the list.");
+			.Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("Golfer list contains duplicates.");
+
+		RuleForEach(x => x.AllParticipatingGolferIds)
+			.NotEmpty().WithMessage("Each participating golfer ID must be a valid non-empty GUID.");
 
 		RuleFor(x => x.Teams)
 			.NotEmpty().WithMessage("Team definitions are required.")
-			.Must((req, teams) => // Custom rule to check overall team structure against AllParticipatingGolferIds
+			.Must((req, teams) =>
 			{
 				var allGolfersInTeamsFlattened = teams.SelectMany(t => t.GolferIdsInTeam).ToList();
 				if (allGolfersInTeamsFlattened.Count != req.AllParticipatingGolferIds.Count) return false;
-				if (allGolfersInTeamsFlattened.Distinct().Count() != allGolfersInTeamsFlattened.Count) return false; // duplicates within/across teams
+				if (allGolfersInTeamsFlattened.Distinct().Count() != allGolfersInTeamsFlattened.Count) return false;
 				return new HashSet<Guid>(req.AllParticipatingGolferIds).SetEquals(new HashSet<Guid>(allGolfersInTeamsFlattened));
 			}).WithMessage("Mismatch between all participating golfers and golfers assigned to teams, or duplicate assignments. Ensure every selected golfer is in exactly one team.");
 
@@ -264,23 +291,5 @@ public class StartRoundRequestValidator : Validator<StartRoundRequest>
 				.Must(ids => ids.Count >= 2 && ids.Count <= 3)
 				.WithMessage(t => $"Team '{t.TeamNameOrNumber}' has an invalid size ({t.GolferIdsInTeam.Count}). Teams must have 2 or 3 players.");
 		});
-	}
-
-	private Task<bool> DoesCourseExistAndIsActiveAsync(Guid courseId, CancellationToken token) =>
-		ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId, token);
-
-	private async Task<bool> AreAllGolfersValidAndMembersAsync(List<Guid> golferIds, Guid groupId, CancellationToken token)
-	{
-		if (golferIds == null || golferIds.Count == 0) return true; // Handled by NotEmpty rule
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-
-		var validMemberCount = await connection.ExecuteScalarAsync<int>(@"
-            SELECT COUNT(DISTINCT g.id) 
-            FROM golfers g
-            INNER JOIN group_members gm ON g.id = gm.golfer_id
-            WHERE g.id = ANY(@GolferIds) AND g.is_deleted = FALSE AND gm.group_id = @GroupId;",
-			new { GolferIds = golferIds, GroupId = groupId });
-
-		return validMemberCount == golferIds.Distinct().Count();
 	}
 }

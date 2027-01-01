@@ -34,34 +34,15 @@ file record CurrentGroupData(
 
 public class UpdateGroupRequestValidator : Validator<UpdateGroupRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public UpdateGroupRequestValidator(NpgsqlDataSource dataSource)
+	public UpdateGroupRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.GroupId)
 			.NotEmpty().WithMessage("GroupId is required.");
 
 		RuleFor(x => x.Name)
 			.NotEmpty().WithMessage("Group name cannot be empty if provided.")
 			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.")
-			.MustAsync(async (req, newName, _, cancellationToken) =>
-				await IsGroupNameUniqueAsync(newName!, req.GroupId, cancellationToken))
-			.WithMessage((_, name) => $"A group with the name '{name}' already exists.")
 			.When(x => x.Name != null);
-
-		RuleFor(x => x.DefaultCourseId)
-			.MustAsync(async (courseId, cancellationToken) =>
-				courseId == null || courseId == Guid.Empty || await CourseExistsAndIsActiveAsync(courseId.Value, cancellationToken))
-			.WithMessage("Specified DefaultCourseId does not exist or is not active.")
-			.When(x => x.DefaultCourseId.HasValue && x.DefaultCourseId.Value != Guid.Empty);
-
-		RuleFor(x => x.ExistingActiveFinancialConfigurationId)
-			.MustAsync(async (req, configId, cancellationToken) =>
-				configId == null || configId == Guid.Empty || await FinancialConfigExistsAndIsValidatedForGroupAsync(configId.Value, req.GroupId, cancellationToken))
-			.WithMessage("Specified ExistingActiveFinancialConfigurationId does not exist, is not validated, or does not belong to this group.")
-			.When(x => x.ExistingActiveFinancialConfigurationId.HasValue && x.ExistingActiveFinancialConfigurationId.Value != Guid.Empty);
 
 		RuleFor(x => x)
 			.Must(x => !(x.ExistingActiveFinancialConfigurationId.HasValue && x.NewFinancials != null))
@@ -78,29 +59,6 @@ public class UpdateGroupRequestValidator : Validator<UpdateGroupRequest>
 				.NotEmpty().WithMessage("CTH payout formula cannot be empty.")
 				.MaximumLength(255).WithMessage("CTH payout formula is too long.");
 		});
-	}
-
-	private Task<bool> CourseExistsAndIsActiveAsync(Guid courseId, CancellationToken token) =>
-		ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId, token);
-
-	private async Task<bool> FinancialConfigExistsAndIsValidatedForGroupAsync(Guid configId, Guid groupId, CancellationToken token)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(@"
-            SELECT EXISTS (
-                SELECT 1 FROM group_financial_configurations
-                WHERE id = @ConfigId AND group_id = @GroupId AND is_validated = TRUE AND is_deleted = FALSE
-            )", new { ConfigId = configId, GroupId = groupId });
-	}
-
-	private async Task<bool> IsGroupNameUniqueAsync(string newName, Guid currentGroupId, CancellationToken token)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(@"
-            SELECT NOT EXISTS (
-                SELECT 1 FROM groups
-                WHERE LOWER(name) = LOWER(@NewName) AND id <> @CurrentGroupId AND is_deleted = FALSE
-            )", new { NewName = newName, CurrentGroupId = currentGroupId });
 	}
 }
 
@@ -135,6 +93,45 @@ public class UpdateGroupEndpoint(
 		{
 			await Send.NotFoundAsync(ct);
 			return;
+		}
+
+		if (req.DefaultCourseId.HasValue && req.DefaultCourseId.Value != Guid.Empty)
+		{
+			var courseExists = await connection.ExecuteScalarAsync<bool>(
+				new CommandDefinition(
+					"SELECT EXISTS (SELECT 1 FROM courses WHERE id = @CourseId AND is_deleted = FALSE);",
+					new { CourseId = req.DefaultCourseId.Value },
+					cancellationToken: ct));
+
+			if (!courseExists)
+			{
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: "Specified DefaultCourseId does not exist or is not active.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
+		}
+
+		if (req.ExistingActiveFinancialConfigurationId.HasValue && req.ExistingActiveFinancialConfigurationId.Value != Guid.Empty)
+		{
+			var configExists = await connection.ExecuteScalarAsync<bool>(
+				new CommandDefinition(@"
+                    SELECT EXISTS (
+                        SELECT 1 FROM group_financial_configurations
+                        WHERE id = @ConfigId AND group_id = @GroupId AND is_validated = TRUE AND is_deleted = FALSE
+                    );",
+					new { ConfigId = req.ExistingActiveFinancialConfigurationId.Value, GroupId = groupIdFromRoute },
+					cancellationToken: ct));
+
+			if (!configExists)
+			{
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: "Specified ExistingActiveFinancialConfigurationId does not exist, is not validated, or does not belong to this group.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
 		}
 
 		Guid? targetFinancialConfigId = currentGroupData.CurrentActiveFinancialConfigurationId;
