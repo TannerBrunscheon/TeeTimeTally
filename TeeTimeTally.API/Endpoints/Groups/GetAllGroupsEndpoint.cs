@@ -8,9 +8,7 @@ namespace TeeTimeTally.API.Endpoints.Groups;
 
 [HttpGet("/groups"), Authorize]
 public class GetAllGroupsEndpoint(
-	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
-	ILogger<GetAllGroupsEndpoint> logger) : EndpointWithoutRequest<IEnumerable<GroupResponse>>
+	NpgsqlDataSource dataSource) : EndpointWithoutRequest<IEnumerable<GroupResponse>>
 {
 	private static readonly string AdminSql = $@"
         SELECT {GroupQueries.SelectColumns}
@@ -31,30 +29,13 @@ public class GetAllGroupsEndpoint(
 
 	public override async Task HandleAsync(CancellationToken ct)
 	{
-		var currentGolfer = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentGolfer is null)
-		{
-			await Send.OkAsync([], ct);
-			return;
-		}
-
+		var currentGolfer = HttpContext.GetCurrentGolfer();
 		var sql = currentGolfer.IsSystemAdmin ? AdminSql : MemberSql;
 		var parameters = currentGolfer.IsSystemAdmin ? null : new { CurrentGolferId = currentGolfer.Id };
 
-		try
-		{
-			await using var connection = await dataSource.OpenConnectionAsync(ct);
-			var rows = await connection.QueryAsync<GroupFlatRow>(
-				new CommandDefinition(sql, parameters, cancellationToken: ct));
-			await Send.OkAsync(rows.Select(r => r.ToResponse()).ToList(), ct);
-		}
-		catch (Exception ex)
-		{
-			logger.LogError(ex, "Error fetching groups. Admin query: {IsAdmin}", currentGolfer.IsSystemAdmin);
-			await Send.ResultAsync(TypedResults.Problem(
-				title: "Database Error",
-				detail: "An error occurred while fetching groups data.",
-				statusCode: StatusCodes.Status500InternalServerError));
-		}
+		await using var connection = await dataSource.OpenConnectionAsync(ct);
+		var rows = await connection.QueryAsync<GroupFlatRow>(
+			new CommandDefinition(sql, parameters, cancellationToken: ct));
+		await Send.OkAsync(rows.Select(r => r.ToResponse()).ToList(), ct);
 	}
 }

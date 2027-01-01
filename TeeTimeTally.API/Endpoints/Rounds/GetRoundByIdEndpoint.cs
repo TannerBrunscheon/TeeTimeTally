@@ -82,17 +82,11 @@ file record RoundPayoutSummaryRow(Guid GolferId, string FullName, Guid TeamId, s
 [FastEndpoints.HttpGet("/rounds/{RoundId:guid}"), Authorize]
 public class GetRoundByIdEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<GetRoundByIdEndpoint> logger) : Endpoint<GetRoundByIdRequest, GetRoundByIdResponse>
 {
 	public override async Task HandleAsync(GetRoundByIdRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null)
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User profile not found.", statusCode: StatusCodes.Status403Forbidden));
-			return;
-		}
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 		const int dbCommandTimeoutSeconds = 60;

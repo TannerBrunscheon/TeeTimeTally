@@ -23,11 +23,11 @@ approved_by_human: true
 - **Type**: AFK
 - **Blocked by**: Slice 1
 - **Acceptance criteria**:
-  - [ ] A FastEndpoints `CurrentGolferPreProcessor` resolves `ICurrentGolferService.GetOrSyncCurrentGolferAsync(ct)`, short-circuits with `403 ProblemDetails` when missing/inactive, and stores `CurrentGolferContext` in `HttpContext.Items` via a typed `HttpContext.GetCurrentGolfer()` accessor.
-  - [ ] `CurrentGolferService` collapses golfer lookup and active group membership lookup into a single `QueryMultipleAsync` round-trip per authenticated request and passes `CancellationToken` via `CommandDefinition`.
-  - [ ] `Program.cs` registers `AddProblemDetails()` and `UseExceptionHandler()` with a custom `IExceptionHandler` returning RFC 7807 `ProblemDetails` (`title`, `status`, redacted `detail` outside Development, `traceId`), mapping unexpected exceptions to `500` and unmapped PostgreSQL `23505` unique violations to `409 Conflict`.
-  - [ ] Repetitive per-endpoint `GetOrSyncCurrentGolferAsync` null-guards and generic `try/catch` `500` wrappers are removed; anonymous `/health` and `/api/health` endpoints remain unaffected.
-  - [ ] Backend build and unit tests pass with zero warnings.
+  - [x] A FastEndpoints `CurrentGolferPreProcessor` resolves `ICurrentGolferService.GetOrSyncCurrentGolferAsync(ct)`, short-circuits with `403 ProblemDetails` when missing/inactive, and stores `CurrentGolferContext` in `HttpContext.Items` via a typed `HttpContext.GetCurrentGolfer()` accessor.
+  - [x] `CurrentGolferService` collapses golfer lookup and active group membership lookup into a single `QueryMultipleAsync` round-trip per authenticated request and passes `CancellationToken` via `CommandDefinition`.
+  - [x] `Program.cs` registers `AddProblemDetails()` and `UseExceptionHandler()` with a custom `IExceptionHandler` returning RFC 7807 `ProblemDetails` (`title`, `status`, redacted `detail` outside Development, `traceId`), mapping unexpected exceptions to `500` and unmapped PostgreSQL `23505` unique violations to `409 Conflict`.
+  - [x] Repetitive per-endpoint `GetOrSyncCurrentGolferAsync` null-guards and generic `try/catch` `500` wrappers are removed; anonymous `/health` and `/api/health` endpoints remain unaffected.
+  - [x] Backend build and unit tests pass with zero warnings.
 
 ## Slice 3: Typed Payout Columns (V6), UNNEST Upserts & Client Ergonomics
 - **Type**: AFK

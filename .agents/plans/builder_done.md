@@ -2,26 +2,22 @@
 phase: builder
 step: builder
 status: complete
-timestamp: 2027-01-01T16:48:30-06:00
+timestamp: 2027-01-01T16:54:00-06:00
 source: .agents/plans/active_plan.md
-slice: 1
+slice: 2
 ---
 
 ## Files Touched
-- Deleted `TeeTimeTally.API/Endpoints/ValidationQueries.cs`
-- `TeeTimeTally.API/Endpoints/Groups/CreateGroupEndpoint.cs`: Removed DB rules from `CreateGroupRequestValidator`; added active-course DB check in handler before transaction.
-- `TeeTimeTally.API/Endpoints/Groups/UpdateGroupEndpoint.cs`: Removed DB rules from `UpdateGroupRequestValidator`; added active-course and validated-financial-config checks after `CanScoreGroup` (`403`) and group lookup (`404`).
-- `TeeTimeTally.API/Endpoints/Groups/GroupManagement/AddGolfersToGroupEndpoint.cs`: Removed DB rules from validator; added group-active (`404`) and golfers-active (`400`) checks after `CanScoreGroup` (`403`).
-- `TeeTimeTally.API/Endpoints/Groups/GroupManagement/RemoveGolfersFromGroupEndpoint.cs`: Removed DB rules from validator; added group-active (`404`) check after `CanScoreGroup` (`403`).
-- `TeeTimeTally.API/Endpoints/Groups/GroupManagement/SetGroupMemberScorerStatusEndpoint.cs`: Removed DB rules from validator; added group-active (`404`) and golfer-active (`404`) checks after `CanScoreGroup` (`403`); kept `rowsAffected == 0` → `404`.
-- `TeeTimeTally.API/Endpoints/Rounds/StartRoundEndpoint.cs`: Removed DB rules from validator; added active-course (`400`) and active-member (`400`) checks after `CanScoreGroup` (`403`) and group/config checks.
-- `TeeTimeTally.API/Endpoints/Rounds/SubmitScoresEndpoint.cs`: Removed DB rules from validator; moved `CanScoreGroup` (`403`) before status `409` check; validated teams in round inside transaction (`400`) and reused `teamsInRound` for completeness check.
-- `TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs`: Removed DB rules from validator; moved `CanScoreGroup` (`403`) before status `409` check; reused `participantsById` to verify `CthWinnerGolferId` (`400`).
-- Added `TeeTimeTally.Tests/PureValidatorsTests.cs` (10 unit tests covering all 8 parameterless validators).
+- Added `TeeTimeTally.API/Middleware/GlobalExceptionHandler.cs` (`IExceptionHandler` returning RFC 7807 `application/problem+json` with `traceId`, redacted `500` detail outside Development, fallback `409 Conflict` for unmapped `PostgresException` `23505`).
+- Added `TeeTimeTally.API/Auth/CurrentGolferPreProcessor.cs` (`IGlobalPreProcessor` + `HttpContext.GetCurrentGolfer()` / `SetCurrentGolfer()`).
+- Modified `TeeTimeTally.API/Auth/CurrentGolferService.cs`: Collapsed golfer + active group membership lookup into a single `QueryMultipleAsync` round-trip and propagated `CancellationToken` via `CommandDefinition` across all Dapper calls.
+- Modified `TeeTimeTally.API/Program.cs`: Registered `AddProblemDetails()`, `AddExceptionHandler<GlobalExceptionHandler>()`, `app.UseExceptionHandler()`, and `CurrentGolferPreProcessor` via `config.Endpoints.Configurator`.
+- Migrated all 23 endpoint call sites across `Admin/`, `Courses/`, `Golfer/`, `Groups/`, `Reports/`, and `Rounds/` to `HttpContext.GetCurrentGolfer()` and removed redundant generic `try/catch` `500` wrappers (preserving contextual `23505`/`23503` handlers).
+- Added `TeeTimeTally.Tests/GlobalExceptionHandlerTests.cs` (3 tests) and extended `TeeTimeTally.Tests/CurrentGolferContextTests.cs` (2 tests).
 
 ## Plan Adherence
 - All `active_plan.md` items implemented? Yes.
 
 ## Notes for TDD
-- `PureValidatorsTests.cs` covers parameterless instantiation and shape rules for all 8 refactored validators.
-- All 49 tests pass (`dotnet test TeeTimeTally.sln --no-build`), `0 Warning(s)`, `0 Error(s)`.
+- Caught and fixed `WriteAsJsonAsync` overwriting `Content-Type` to `application/json` by explicitly passing `contentType: "application/problem+json"`.
+- Build: `0 Warning(s)`, `0 Error(s)`. Tests: `54 passed, 0 failed, 0 skipped`.

@@ -45,16 +45,15 @@ public class RemoveGolfersFromGroupRequestValidator : Validator<RemoveGolfersFro
 [FastEndpoints.HttpDelete("/groups/{GroupId:guid}/members"), Authorize]
 public class RemoveGolfersFromGroupEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<RemoveGolfersFromGroupEndpoint> logger)
 	: Endpoint<RemoveGolfersFromGroupRequest, RemoveGolfersFromGroupResponse>
 {
 	public override async Task HandleAsync(RemoveGolfersFromGroupRequest req, CancellationToken ct)
 	{
 		var distinctGolferIdsToRemove = req.GolferIds.Distinct().ToList();
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
-		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
+		if (!currentUserInfo.CanScoreGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to remove members from this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
@@ -85,27 +84,15 @@ public class RemoveGolfersFromGroupEndpoint(
 		if (distinctGolferIdsToRemove.Count != 0)
 		{
 			await using var transaction = await connection.BeginTransactionAsync(ct);
-			try
-			{
-				// Hard delete from the group_members table
-				const string deleteMembersSql = @"
-                    DELETE FROM group_members
-                    WHERE group_id = @GroupId AND golfer_id = ANY(@GolferIds);";
+			// Hard delete from the group_members table
+			const string deleteMembersSql = @"
+                DELETE FROM group_members
+                WHERE group_id = @GroupId AND golfer_id = ANY(@GolferIds);";
 
-				successfullyRemovedCount = await connection.ExecuteAsync(deleteMembersSql,
-					new { req.GroupId, GolferIds = distinctGolferIdsToRemove },
-					transaction);
+			successfullyRemovedCount = await connection.ExecuteAsync(
+				new CommandDefinition(deleteMembersSql, new { req.GroupId, GolferIds = distinctGolferIdsToRemove }, transaction, cancellationToken: ct));
 
-				await transaction.CommitAsync(ct);
-			}
-			catch (Exception ex)
-			{
-				await transaction.RollbackAsync(ct);
-				logger.LogError(ex, "Error during transaction while removing golfers from group {GroupId}.", req.GroupId);
-				var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while removing golfers from the group.", statusCode: StatusCodes.Status500InternalServerError);
-				await Send.ResultAsync(errorProblem);
-				return;
-			}
+			await transaction.CommitAsync(ct);
 		}
 
 		var message = $"{successfullyRemovedCount} out of {distinctGolferIdsToRemove.Count} requested golfer(s) were removed from the group.";

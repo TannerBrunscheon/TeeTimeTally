@@ -41,13 +41,12 @@ public class GetGroupRoundHistoryRequestValidator : Validator<GetGroupRoundHisto
 [FastEndpoints.HttpGet("/groups/{GroupId:guid}/rounds/history"), Authorize]
 public class GetGroupRoundHistoryEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<GetGroupRoundHistoryEndpoint> logger) : Endpoint<GetGroupRoundHistoryRequest, GetGroupRoundHistoryResponse>
 {
 	public override async Task HandleAsync(GetGroupRoundHistoryRequest req, CancellationToken ct)
 	{
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
-		if (currentUserInfo is null || !currentUserInfo.CanViewGroup(req.GroupId))
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
+		if (!currentUserInfo.CanViewGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to view rounds for this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;

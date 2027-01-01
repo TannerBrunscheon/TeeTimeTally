@@ -52,7 +52,7 @@ public sealed class CurrentGolferService(
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
-		var golfer = await FetchGolferByAuth0IdAsync(connection, auth0UserId);
+		var (golfer, memberships) = await FetchGolferWithMembershipsByAuth0IdAsync(connection, auth0UserId, ct);
 
 		if (golfer is null || golfer.IsDeleted)
 		{
@@ -61,8 +61,8 @@ public sealed class CurrentGolferService(
 			return null;
 		}
 
-		golfer = await ApplyBootstrapAdminIfConfiguredAsync(connection, golfer);
-		_cached = await BuildContextAsync(connection, golfer);
+		golfer = await ApplyBootstrapAdminIfConfiguredAsync(connection, golfer, ct);
+		_cached = BuildContext(golfer, memberships);
 		_hasLoaded = true;
 		return _cached;
 	}
@@ -85,7 +85,7 @@ public sealed class CurrentGolferService(
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
 
 		// Check if a soft-deleted account exists for this Auth0 user — do NOT auto-reactivate deactivated accounts.
-		var existingAny = await FetchGolferByAuth0IdAsync(connection, auth0UserId);
+		var (existingAny, existingMemberships) = await FetchGolferWithMembershipsByAuth0IdAsync(connection, auth0UserId, ct);
 		if (existingAny is not null)
 		{
 			if (existingAny.IsDeleted)
@@ -94,8 +94,8 @@ public sealed class CurrentGolferService(
 				return null;
 			}
 
-			existingAny = await ApplyBootstrapAdminIfConfiguredAsync(connection, existingAny);
-			_cached = await BuildContextAsync(connection, existingAny);
+			existingAny = await ApplyBootstrapAdminIfConfiguredAsync(connection, existingAny, ct);
+			_cached = BuildContext(existingAny, existingMemberships);
 			_hasLoaded = true;
 			return _cached;
 		}
@@ -133,9 +133,11 @@ public sealed class CurrentGolferService(
                           created_at AS CreatedAt, updated_at AS UpdatedAt;";
 
 			var syncedGolfer = await connection.QuerySingleOrDefaultAsync<GolferRow>(
-				linkByEmailSql,
-				new { Auth0UserId = auth0UserId, Email = normalizedEmail, PromoteAdmin = isBootstrapAdmin },
-				transaction);
+				new CommandDefinition(
+					linkByEmailSql,
+					new { Auth0UserId = auth0UserId, Email = normalizedEmail, PromoteAdmin = isBootstrapAdmin },
+					transaction,
+					cancellationToken: ct));
 
 			if (syncedGolfer is null)
 			{
@@ -148,15 +150,17 @@ public sealed class CurrentGolferService(
                               created_at AS CreatedAt, updated_at AS UpdatedAt;";
 
 				syncedGolfer = await connection.QuerySingleAsync<GolferRow>(
-					insertGolferSql,
-					new
-					{
-						Auth0UserId = auth0UserId,
-						FullName = normalizedFullName,
-						Email = normalizedEmail,
-						IsSystemAdmin = isBootstrapAdmin
-					},
-					transaction);
+					new CommandDefinition(
+						insertGolferSql,
+						new
+						{
+							Auth0UserId = auth0UserId,
+							FullName = normalizedFullName,
+							Email = normalizedEmail,
+							IsSystemAdmin = isBootstrapAdmin
+						},
+						transaction,
+						cancellationToken: ct));
 
 				logger.LogInformation("Created new golfer profile {GolferId} for first-time Auth0 user {Auth0UserId}.", syncedGolfer.Id, auth0UserId);
 			}
@@ -167,7 +171,7 @@ public sealed class CurrentGolferService(
 
 			await transaction.CommitAsync(ct);
 
-			_cached = await BuildContextAsync(connection, syncedGolfer);
+			_cached = await BuildContextAsync(connection, syncedGolfer, ct);
 			_hasLoaded = true;
 			return _cached;
 		}
@@ -175,10 +179,10 @@ public sealed class CurrentGolferService(
 		{
 			// Concurrent first-login request already created/linked the row — roll back and re-read.
 			await transaction.RollbackAsync(ct);
-			var raced = await FetchGolferByAuth0IdAsync(connection, auth0UserId);
+			var (raced, racedMemberships) = await FetchGolferWithMembershipsByAuth0IdAsync(connection, auth0UserId, ct);
 			if (raced is not null && !raced.IsDeleted)
 			{
-				_cached = await BuildContextAsync(connection, raced);
+				_cached = BuildContext(raced, racedMemberships);
 				_hasLoaded = true;
 				return _cached;
 			}
@@ -188,19 +192,36 @@ public sealed class CurrentGolferService(
 		}
 	}
 
-	private async Task<GolferRow?> FetchGolferByAuth0IdAsync(NpgsqlConnection connection, string auth0UserId)
+	private static async Task<(GolferRow? Golfer, List<GroupMembershipRow> Memberships)> FetchGolferWithMembershipsByAuth0IdAsync(
+		NpgsqlConnection connection,
+		string auth0UserId,
+		CancellationToken ct)
 	{
 		const string sql = @"
             SELECT id AS Id, auth0_user_id AS Auth0UserId, full_name AS FullName, email AS Email,
                    is_system_admin AS IsSystemAdmin, is_deleted AS IsDeleted,
                    created_at AS CreatedAt, updated_at AS UpdatedAt
             FROM golfers
-            WHERE auth0_user_id = @Auth0UserId;";
+            WHERE auth0_user_id = @Auth0UserId;
 
-		return await connection.QuerySingleOrDefaultAsync<GolferRow>(sql, new { Auth0UserId = auth0UserId });
+            SELECT gm.group_id AS GroupId, gm.is_scorer AS IsScorer
+            FROM group_members gm
+            INNER JOIN groups g ON gm.group_id = g.id
+            INNER JOIN golfers go ON gm.golfer_id = go.id
+            WHERE go.auth0_user_id = @Auth0UserId AND g.is_deleted = FALSE;";
+
+		await using var grid = await connection.QueryMultipleAsync(
+			new CommandDefinition(sql, new { Auth0UserId = auth0UserId }, cancellationToken: ct));
+
+		var golfer = await grid.ReadSingleOrDefaultAsync<GolferRow>();
+		var memberships = golfer is null
+			? []
+			: (await grid.ReadAsync<GroupMembershipRow>()).ToList();
+
+		return (golfer, memberships);
 	}
 
-	private async Task<GolferRow> ApplyBootstrapAdminIfConfiguredAsync(NpgsqlConnection connection, GolferRow golfer)
+	private async Task<GolferRow> ApplyBootstrapAdminIfConfiguredAsync(NpgsqlConnection connection, GolferRow golfer, CancellationToken ct)
 	{
 		if (golfer.IsSystemAdmin || !MatchesBootstrapAdminEmail(golfer.Email))
 		{
@@ -215,7 +236,8 @@ public sealed class CurrentGolferService(
                       is_system_admin AS IsSystemAdmin, is_deleted AS IsDeleted,
                       created_at AS CreatedAt, updated_at AS UpdatedAt;";
 
-		var updated = await connection.QuerySingleOrDefaultAsync<GolferRow>(promoteSql, new { golfer.Id });
+		var updated = await connection.QuerySingleOrDefaultAsync<GolferRow>(
+			new CommandDefinition(promoteSql, new { golfer.Id }, cancellationToken: ct));
 		if (updated is not null)
 		{
 			logger.LogInformation("Promoted golfer {GolferId} to System Admin via Auth:BootstrapAdminEmail.", golfer.Id);
@@ -233,7 +255,7 @@ public sealed class CurrentGolferService(
 			&& string.Equals(bootstrapEmail.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase);
 	}
 
-	private static async Task<CurrentGolferContext> BuildContextAsync(NpgsqlConnection connection, GolferRow golfer)
+	private static async Task<CurrentGolferContext> BuildContextAsync(NpgsqlConnection connection, GolferRow golfer, CancellationToken ct)
 	{
 		const string membershipsSql = @"
             SELECT gm.group_id AS GroupId, gm.is_scorer AS IsScorer
@@ -241,8 +263,14 @@ public sealed class CurrentGolferService(
             INNER JOIN groups g ON gm.group_id = g.id
             WHERE gm.golfer_id = @GolferId AND g.is_deleted = FALSE;";
 
-		var memberships = (await connection.QueryAsync<GroupMembershipRow>(membershipsSql, new { GolferId = golfer.Id })).ToList();
+		var memberships = (await connection.QueryAsync<GroupMembershipRow>(
+			new CommandDefinition(membershipsSql, new { GolferId = golfer.Id }, cancellationToken: ct))).ToList();
 
+		return BuildContext(golfer, memberships);
+	}
+
+	private static CurrentGolferContext BuildContext(GolferRow golfer, List<GroupMembershipRow> memberships)
+	{
 		var memberGroupIds = memberships.Select(m => m.GroupId).ToHashSet();
 		var scorerGroupIds = memberships.Where(m => m.IsScorer).Select(m => m.GroupId).ToHashSet();
 

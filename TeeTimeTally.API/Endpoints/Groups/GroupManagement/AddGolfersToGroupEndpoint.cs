@@ -47,16 +47,15 @@ public class AddGolfersToGroupRequestValidator : Validator<AddGolfersToGroupRequ
 [FastEndpoints.HttpPost("/groups/{GroupId:guid}/members"), Authorize]
 public class AddGolfersToGroupEndpoint(
 	NpgsqlDataSource dataSource,
-	ICurrentGolferService currentGolferService,
 	ILogger<AddGolfersToGroupEndpoint> logger)
 	: Endpoint<AddGolfersToGroupRequest, AddGolfersToGroupResponse>
 {
 	public override async Task HandleAsync(AddGolfersToGroupRequest req, CancellationToken ct)
 	{
 		var distinctGolferIds = req.GolferIds.Distinct().ToList();
-		var currentUserInfo = await currentGolferService.GetOrSyncCurrentGolferAsync(ct);
+		var currentUserInfo = HttpContext.GetCurrentGolfer();
 
-		if (currentUserInfo is null || !currentUserInfo.CanScoreGroup(req.GroupId))
+		if (!currentUserInfo.CanScoreGroup(req.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to add members to this group.", statusCode: StatusCodes.Status403Forbidden));
 			return;
@@ -103,38 +102,26 @@ public class AddGolfersToGroupEndpoint(
 		if (distinctGolferIds.Count != 0)
 		{
 			await using var transaction = await connection.BeginTransactionAsync(ct);
-			try
-			{
-				const string insertMemberSql = @"
-                    INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at)
-                    VALUES (@GroupId, @GolferId, FALSE, NOW()) 
-                    ON CONFLICT (group_id, golfer_id) DO NOTHING;";
+			const string insertMemberSql = @"
+                INSERT INTO group_members (group_id, golfer_id, is_scorer, joined_at)
+                VALUES (@GroupId, @GolferId, FALSE, NOW()) 
+                ON CONFLICT (group_id, golfer_id) DO NOTHING;";
 
-				foreach (var golferId in distinctGolferIds)
+			foreach (var golferId in distinctGolferIds)
+			{
+				var rowsAffected = await connection.ExecuteAsync(
+					new CommandDefinition(insertMemberSql, new { req.GroupId, GolferId = golferId }, transaction, cancellationToken: ct));
+
+				if (rowsAffected > 0)
 				{
-					var rowsAffected = await connection.ExecuteAsync(insertMemberSql,
-						new { req.GroupId, GolferId = golferId },
-						transaction);
-
-					if (rowsAffected > 0)
-					{
-						golfersSuccessfullyAddedCount++;
-					}
-					else
-					{
-						golfersAlreadyMembers.Add(golferId);
-					}
+					golfersSuccessfullyAddedCount++;
 				}
-				await transaction.CommitAsync(ct);
+				else
+				{
+					golfersAlreadyMembers.Add(golferId);
+				}
 			}
-			catch (Exception ex)
-			{
-				await transaction.RollbackAsync(ct);
-				logger.LogError(ex, "Error during transaction while adding golfers to group {GroupId}.", req.GroupId);
-				var errorProblem = TypedResults.Problem(title: "Database Error", detail: "An error occurred while adding golfers to the group.", statusCode: StatusCodes.Status500InternalServerError);
-				await Send.ResultAsync(errorProblem);
-				return;
-			}
+			await transaction.CommitAsync(ct);
 		}
 
 		var message = $"Processed {distinctGolferIds.Count} unique golfer IDs. {golfersSuccessfullyAddedCount} added.";
