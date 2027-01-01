@@ -22,22 +22,15 @@ public record CreateGroupRequest(
 
 public class CreateGroupRequestValidator : Validator<CreateGroupRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public CreateGroupRequestValidator(NpgsqlDataSource dataSource)
+	public CreateGroupRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.Name)
 			.NotEmpty().WithMessage("Group name is required.")
-			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.")
-			.MustAsync(async (name, ct) => string.IsNullOrWhiteSpace(name) || await IsGroupNameUniqueAsync(name, ct))
-			.WithMessage("A group with this name already exists.");
+			.MaximumLength(100).WithMessage("Group name cannot exceed 100 characters.");
 
 		RuleFor(x => x.DefaultCourseId)
-			.MustAsync(async (courseId, ct) =>
-				!courseId.HasValue || await ValidationQueries.CourseExistsAndIsActiveAsync(_dataSource, courseId.Value, ct))
-			.WithMessage("Selected default course does not exist or is deleted.");
+			.Must(id => !id.HasValue || id.Value != Guid.Empty)
+			.WithMessage("DefaultCourseId must be a valid non-empty GUID when provided.");
 
 		When(x => x.OptionalInitialFinancials != null, () =>
 		{
@@ -50,16 +43,6 @@ public class CreateGroupRequestValidator : Validator<CreateGroupRequest>
 				.NotEmpty().WithMessage("CTH payout formula cannot be empty.")
 				.MaximumLength(255).WithMessage("CTH payout formula is too long.");
 		});
-	}
-
-	private async Task<bool> IsGroupNameUniqueAsync(string name, CancellationToken ct)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(ct);
-		return await connection.ExecuteScalarAsync<bool>(@"
-            SELECT NOT EXISTS (
-                SELECT 1 FROM groups
-                WHERE LOWER(name) = LOWER(@Name) AND is_deleted = FALSE
-            )", new { Name = name.Trim() });
 	}
 }
 
@@ -83,6 +66,25 @@ public class CreateGroupEndpoint(
 
 		Guid newGroupId = Guid.NewGuid();
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+		if (req.DefaultCourseId.HasValue)
+		{
+			var courseExists = await connection.ExecuteScalarAsync<bool>(
+				new CommandDefinition(
+					"SELECT EXISTS (SELECT 1 FROM courses WHERE id = @CourseId AND is_deleted = FALSE);",
+					new { CourseId = req.DefaultCourseId.Value },
+					cancellationToken: ct));
+
+			if (!courseExists)
+			{
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: "Selected default course does not exist or is deleted.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
+		}
+
 		await using var transaction = await connection.BeginTransactionAsync(ct);
 
 		try

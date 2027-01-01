@@ -33,40 +33,13 @@ public record SetGroupMemberScorerStatusResponse(
 // --- Fluent Validator for SetGroupMemberScorerStatusRequest ---
 public class SetGroupMemberScorerStatusRequestValidator : Validator<SetGroupMemberScorerStatusRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public SetGroupMemberScorerStatusRequestValidator(NpgsqlDataSource dataSource)
+	public SetGroupMemberScorerStatusRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.GroupId)
-			.NotEmpty().WithMessage("GroupId is required.")
-			.MustAsync(async (groupId, cancellationToken) => await GroupExistsAndIsActiveAsync(groupId, cancellationToken))
-			.WithMessage(x => $"Target group with ID '{x.GroupId}' not found or is inactive.");
+			.NotEmpty().WithMessage("GroupId is required.");
 
 		RuleFor(x => x.MemberGolferId)
-			.NotEmpty().WithMessage("MemberGolferId is required.")
-			.MustAsync(async (memberGolferId, cancellationToken) => await GolferExistsAndIsActiveAsync(memberGolferId, cancellationToken))
-			.WithMessage(x => $"Target golfer with ID '{x.MemberGolferId}' not found or is inactive.");
-
-		RuleFor(x => x) // Validate combination
-			.MustAsync(async (req, cancellationToken) => await IsGolferMemberOfGroupAsync(req.GroupId, req.MemberGolferId, cancellationToken))
-			.WithMessage(req => $"Golfer ID '{req.MemberGolferId}' is not a member of group ID '{req.GroupId}'.")
-			.When(req => req.GroupId != Guid.Empty && req.MemberGolferId != Guid.Empty); // Only if IDs are valid
-	}
-
-	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
-		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
-
-	private Task<bool> GolferExistsAndIsActiveAsync(Guid golferId, CancellationToken token) =>
-		ValidationQueries.GolferExistsAndIsActiveAsync(_dataSource, golferId, token);
-
-	private async Task<bool> IsGolferMemberOfGroupAsync(Guid groupId, Guid memberGolferId, CancellationToken token)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.ExecuteScalarAsync<bool>(
-			"SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = @GroupId AND golfer_id = @MemberGolferId)",
-			new { GroupId = groupId, MemberGolferId = memberGolferId });
+			.NotEmpty().WithMessage("MemberGolferId is required.");
 	}
 }
 
@@ -89,11 +62,41 @@ public class SetGroupMemberScorerStatusEndpoint(
 
 		var auth0UserId = currentUserInfo.Auth0UserId;
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+		var groupExists = await connection.ExecuteScalarAsync<bool>(
+			new CommandDefinition(
+				"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE);",
+				new { req.GroupId },
+				cancellationToken: ct));
+
+		if (!groupExists)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Not Found",
+				detail: $"Target group with ID '{req.GroupId}' not found or is inactive.",
+				statusCode: StatusCodes.Status404NotFound));
+			return;
+		}
+
+		var golferExists = await connection.ExecuteScalarAsync<bool>(
+			new CommandDefinition(
+				"SELECT EXISTS (SELECT 1 FROM golfers WHERE id = @MemberGolferId AND is_deleted = FALSE);",
+				new { req.MemberGolferId },
+				cancellationToken: ct));
+
+		if (!golferExists)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Not Found",
+				detail: $"Target golfer with ID '{req.MemberGolferId}' not found or is inactive.",
+				statusCode: StatusCodes.Status404NotFound));
+			return;
+		}
+
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to manage scorer status for group {GroupId}, member {MemberGolferId}.",
 			auth0UserId, currentUserInfo.Id, req.GroupId, req.MemberGolferId);
 
 		// --- Database Operation (Update is_scorer flag) ---
-		// Validator has already confirmed group, member, and membership exist.
 		await using var transaction = await connection.BeginTransactionAsync(ct);
 		int rowsAffected;
 		try
@@ -128,10 +131,8 @@ public class SetGroupMemberScorerStatusEndpoint(
 
 		if (rowsAffected == 0)
 		{
-			// This case should ideally be caught by the validator ensuring the member exists in the group.
-			// If reached, it means the record was deleted between validation and update, or validator logic issue.
-			logger.LogWarning("No group member record found for Golfer {MemberGolferId} in Group {GroupId} during update, though validator passed.", req.MemberGolferId, req.GroupId);
-			var notFoundProblem = TypedResults.Problem(title: "Not Found", detail: "Group member not found for update. The member might have been removed.", statusCode: StatusCodes.Status404NotFound);
+			logger.LogWarning("No group member record found for Golfer {MemberGolferId} in Group {GroupId} during update.", req.MemberGolferId, req.GroupId);
+			var notFoundProblem = TypedResults.Problem(title: "Not Found", detail: $"Golfer ID '{req.MemberGolferId}' is not a member of group ID '{req.GroupId}'.", statusCode: StatusCodes.Status404NotFound);
 			await Send.ResultAsync(notFoundProblem);
 			return;
 		}

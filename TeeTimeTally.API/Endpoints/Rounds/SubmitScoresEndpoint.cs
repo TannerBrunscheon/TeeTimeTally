@@ -38,16 +38,10 @@ file record StoredScoreInfo(Guid TeamId, short HoleNumber);
 // --- Fluent Validator for SubmitScoresRequest ---
 public class SubmitScoresRequestValidator : Validator<SubmitScoresRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public SubmitScoresRequestValidator(NpgsqlDataSource dataSource)
+	public SubmitScoresRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.RoundId)
-			.NotEmpty().WithMessage("RoundId is required.")
-			.MustAsync(async (roundId, cancellationToken) => await RoundExistsAndIsOpenForScoringAsync(roundId, cancellationToken))
-			.WithMessage(req => $"Round with ID '{req.RoundId}' not found, not in a state for score entry (must be SetupComplete, InProgress, or Completed), or is deleted.");
+			.NotEmpty().WithMessage("RoundId is required.");
 
 		RuleFor(x => x.ScoresToSubmit)
 			.NotEmpty().WithMessage("At least one score entry must be provided.")
@@ -64,50 +58,6 @@ public class SubmitScoresRequestValidator : Validator<SubmitScoresRequest>
 			scoreEntry.RuleFor(s => s.HoleNumber).InclusiveBetween(1, 18);
 			scoreEntry.RuleFor(s => s.Score).GreaterThan(0).WithMessage("Score must be a positive value.");
 		});
-
-		RuleFor(x => x)
-			.CustomAsync(async (req, context, cancellationToken) =>
-			{
-				if (req.RoundId == Guid.Empty || req.ScoresToSubmit == null || req.ScoresToSubmit.Count == 0)
-				{
-					return;
-				}
-
-				var teamsInRound = (await GetTeamsInRoundAsync(req.RoundId, cancellationToken)).ToHashSet();
-				if (teamsInRound.Count == 0 && req.ScoresToSubmit.Count != 0)
-				{
-					context.AddFailure(nameof(req.RoundId), "No teams found for the specified round, cannot submit scores.");
-					return;
-				}
-
-				foreach (var scoreEntry in req.ScoresToSubmit)
-				{
-					if (!teamsInRound.Contains(scoreEntry.TeamId))
-					{
-						context.AddFailure(nameof(scoreEntry.TeamId), $"Team ID '{scoreEntry.TeamId}' in scores list is not a valid team for round '{req.RoundId}'.");
-					}
-				}
-			});
-	}
-
-	private async Task<bool> RoundExistsAndIsOpenForScoringAsync(Guid roundId, CancellationToken token)
-	{
-		if (roundId == Guid.Empty) return false;
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		var roundStatus = await connection.QuerySingleOrDefaultAsync<string>(
-			"SELECT status::TEXT FROM rounds WHERE id = @RoundId AND is_deleted = FALSE",
-			new { RoundId = roundId });
-
-		if (roundStatus == null) return false;
-		return roundStatus == "SetupComplete" || roundStatus == "InProgress" || roundStatus == "Completed";
-	}
-
-	private async Task<IEnumerable<Guid>> GetTeamsInRoundAsync(Guid roundId, CancellationToken token)
-	{
-		await using var connection = await _dataSource.OpenConnectionAsync(token);
-		return await connection.QueryAsync<Guid>(
-			"SELECT id FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
-			new { RoundId = roundId });
 	}
 }
 
@@ -137,15 +87,17 @@ public class SubmitScoresEndpoint(
 			await Send.NotFoundAsync(ct);
 			return;
 		}
-		if (roundValidationInfo.Status == "Finalized")
-		{
-			await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Scores cannot be submitted for a round that is already '{roundValidationInfo.Status}'.", statusCode: StatusCodes.Status409Conflict));
-			return;
-		}
 
+		// Check authorization BEFORE round status to prevent leaking status to unauthorized callers.
 		if (!currentUserInfo.CanScoreGroup(roundValidationInfo.GroupId))
 		{
 			await Send.ResultAsync(TypedResults.Problem(title: "Forbidden", detail: "User is not authorized to submit scores for this round.", statusCode: StatusCodes.Status403Forbidden));
+			return;
+		}
+
+		if (roundValidationInfo.Status != "SetupComplete" && roundValidationInfo.Status != "InProgress" && roundValidationInfo.Status != "Completed")
+		{
+			await Send.ResultAsync(TypedResults.Problem(title: "Conflict", detail: $"Scores cannot be submitted for a round in status '{roundValidationInfo.Status}'.", statusCode: StatusCodes.Status409Conflict));
 			return;
 		}
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to submit scores for round {RoundId}.", currentUserInfo.Auth0UserId, currentUserInfo.Id, req.RoundId);
@@ -156,6 +108,35 @@ public class SubmitScoresEndpoint(
 		await using var transaction = await connection.BeginTransactionAsync(ct);
 		try
 		{
+			var teamsInRound = (await connection.QueryAsync<TeamInRoundInfo>(
+				new CommandDefinition(
+					"SELECT id AS TeamId, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
+					new { req.RoundId },
+					transaction,
+					cancellationToken: ct))).ToList();
+
+			if (teamsInRound.Count == 0)
+			{
+				await transaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: "No teams found for the specified round, cannot submit scores.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
+
+			var validTeamIds = teamsInRound.Select(t => t.TeamId).ToHashSet();
+			var invalidTeamId = req.ScoresToSubmit.Select(s => s.TeamId).FirstOrDefault(id => !validTeamIds.Contains(id));
+			if (invalidTeamId != Guid.Empty)
+			{
+				await transaction.RollbackAsync(ct);
+				await Send.ResultAsync(TypedResults.Problem(
+					title: "Bad Request",
+					detail: $"Team ID '{invalidTeamId}' in scores list is not a valid team for round '{req.RoundId}'.",
+					statusCode: StatusCodes.Status400BadRequest));
+				return;
+			}
+
 			const string upsertScoreSql = @"
                 INSERT INTO round_scores (round_id, round_team_id, hole_number, score, entered_at, is_skin_winner, skin_value_won)
                 VALUES (@RoundId, @TeamId, @HoleNumber, @Score, NOW(), FALSE, 0.00)
@@ -192,11 +173,7 @@ public class SubmitScoresEndpoint(
 			// Update round's updated_at timestamp
 			await connection.ExecuteAsync("UPDATE rounds SET updated_at = NOW() WHERE id = @RoundId", new { req.RoundId }, transaction);
 
-			// Check for scorecard completeness
-			var teamsInRound = (await connection.QueryAsync<TeamInRoundInfo>(
-				"SELECT id AS TeamId, team_name_or_number AS TeamNameOrNumber FROM round_teams WHERE round_id = @RoundId AND is_deleted = FALSE;",
-				new { req.RoundId }, transaction)).ToList();
-
+			// Check for scorecard completeness (reusing teamsInRound loaded above)
 			if (teamsInRound.Count != 0) // Only check completeness if there are teams
 			{
 				var allScoresFromDb = (await connection.QueryAsync<StoredScoreInfo>(

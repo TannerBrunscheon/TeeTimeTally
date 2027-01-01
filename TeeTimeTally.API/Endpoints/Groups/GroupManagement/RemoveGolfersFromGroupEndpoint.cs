@@ -27,27 +27,18 @@ public record RemoveGolfersFromGroupResponse(
 // --- Fluent Validator for RemoveGolfersFromGroupRequest ---
 public class RemoveGolfersFromGroupRequestValidator : Validator<RemoveGolfersFromGroupRequest>
 {
-	private readonly NpgsqlDataSource _dataSource;
-
-	public RemoveGolfersFromGroupRequestValidator(NpgsqlDataSource dataSource)
+	public RemoveGolfersFromGroupRequestValidator()
 	{
-		_dataSource = dataSource;
-
 		RuleFor(x => x.GroupId)
-			.NotEmpty().WithMessage("GroupId is required.")
-			.MustAsync(async (groupId, cancellationToken) => await GroupExistsAndIsActiveAsync(groupId, cancellationToken))
-			.WithMessage(x => $"Group with ID '{x.GroupId}' not found or is inactive.");
+			.NotEmpty().WithMessage("GroupId is required.");
 
 		RuleFor(x => x.GolferIds)
 			.NotEmpty().WithMessage("At least one GolferId must be provided to remove.")
 			.Must(ids => ids.Distinct().Count() == ids.Count).WithMessage("GolferIds list contains duplicates.");
-		// Note: We don't necessarily need to validate if each golfer ID exists in the 'golfers' table here,
-		// as the DELETE operation on 'group_members' will simply not affect rows if the golfer_id isn't a member.
-		// However, if specific feedback per golfer ID was needed, that check could be added.
-	}
 
-	private Task<bool> GroupExistsAndIsActiveAsync(Guid groupId, CancellationToken token) =>
-		ValidationQueries.GroupExistsAndIsActiveAsync(_dataSource, groupId, token);
+		RuleForEach(x => x.GolferIds)
+			.NotEmpty().WithMessage("Each GolferId must be a valid non-empty GUID.");
+	}
 }
 
 
@@ -70,10 +61,24 @@ public class RemoveGolfersFromGroupEndpoint(
 		}
 
 		await using var connection = await dataSource.OpenConnectionAsync(ct);
+
+		var groupExists = await connection.ExecuteScalarAsync<bool>(
+			new CommandDefinition(
+				"SELECT EXISTS (SELECT 1 FROM groups WHERE id = @GroupId AND is_deleted = FALSE);",
+				new { req.GroupId },
+				cancellationToken: ct));
+
+		if (!groupExists)
+		{
+			await Send.ResultAsync(TypedResults.Problem(
+				title: "Not Found",
+				detail: $"Group with ID '{req.GroupId}' not found or is inactive.",
+				statusCode: StatusCodes.Status404NotFound));
+			return;
+		}
+
 		logger.LogInformation("User {Auth0UserId} (GolferId: {GolferId}) authorized to remove members from group {GroupId}.",
 			currentUserInfo.Auth0UserId, currentUserInfo.Id, req.GroupId);
-
-		// Note: Group existence was already checked by the validator.
 
 		int successfullyRemovedCount = 0;
 
