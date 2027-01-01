@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { AlertTriangle, Banknote, CheckCircle2, Coins, Repeat } from '@lucide/vue';
 import { formatCurrency } from '@/lib/format';
 import type { GetRoundByIdResponse } from '@/models';
 
@@ -39,90 +40,90 @@ const isBalanced = computed(
 </script>
 
 <template>
-  <div class="card shadow-sm">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <span><i class="bi bi-cash-stack me-2"></i>Payout Summary</span>
-      <span class="small opacity-90 tabular-nums">
-        <i
-          :class="
+  <div class="card-augusta">
+    <div class="card-augusta-header flex-wrap">
+      <span class="flex items-center gap-2">
+        <Banknote class="h-4 w-4" />
+        <span>Payout Summary</span>
+      </span>
+      <span class="flex items-center gap-1.5 text-xs font-normal text-white/95 tabular-nums">
+        <CheckCircle2 v-if="isBalanced" class="h-4 w-4" />
+        <AlertTriangle v-else class="h-4 w-4 text-[var(--masters-gold)]" />
+        <span>
+          {{
             isBalanced
-              ? 'bi bi-check-circle-fill me-1'
-              : 'bi bi-exclamation-triangle-fill text-warning me-1'
-          "
-        ></i>
-        {{
-          isBalanced
-            ? `Pot Balanced (${formatCurrency(round.totalPot)})`
-            : `Pot Mismatch (${formatCurrency(totalAccountedFor)} of ${formatCurrency(round.totalPot)})`
-        }}
+              ? `Pot Balanced (${formatCurrency(round.totalPot)})`
+              : `Pot Mismatch (${formatCurrency(totalAccountedFor)} of ${formatCurrency(round.totalPot)})`
+          }}
+        </span>
       </span>
     </div>
 
-    <div class="card-body">
-      <div class="row text-center g-3 tabular-nums mb-3">
-        <div class="col-6 col-md-3">
-          <div class="small text-muted">Total Pot</div>
-          <div class="fs-4 fw-bold text-primary">{{ formatCurrency(round.totalPot) }}</div>
-          <div class="small text-muted">
+    <div class="card-augusta-body">
+      <div class="mb-4 grid grid-cols-2 gap-4 text-center tabular-nums md:grid-cols-4">
+        <div>
+          <div class="text-xs text-slate-500">Total Pot</div>
+          <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ formatCurrency(round.totalPot) }}</div>
+          <div class="text-xs text-slate-500">
             {{ round.numPlayers }} &times; {{ formatCurrency(round.financials.originalBuyInAmount) }}
           </div>
         </div>
 
-        <div class="col-6 col-md-3">
-          <div class="small text-muted">Skins Paid</div>
-          <div class="fs-4 fw-bold">{{ formatCurrency(skinsPaid) }}</div>
-          <div class="small text-muted">
+        <div>
+          <div class="text-xs text-slate-500">Skins Paid</div>
+          <div class="text-2xl font-bold">{{ formatCurrency(skinsPaid) }}</div>
+          <div class="text-xs text-slate-500">
             {{ formatCurrency(round.financials.perRoundCalculatedSkinValuePerHole) }} / hole
           </div>
         </div>
 
-        <div class="col-6 col-md-3">
-          <div class="small text-muted">CTH Payout</div>
-          <div class="fs-4 fw-bold">{{ formatCurrency(cthPaid) }}</div>
-          <div v-if="round.cthWinnerGolferName" class="small text-muted text-truncate">
+        <div>
+          <div class="text-xs text-slate-500">CTH Payout</div>
+          <div class="text-2xl font-bold">{{ formatCurrency(cthPaid) }}</div>
+          <div v-if="round.cthWinnerGolferName" class="truncate text-xs text-slate-500">
             {{ round.cthWinnerGolferName }}
           </div>
         </div>
 
-        <div class="col-6 col-md-3">
-          <div class="small text-muted">Overall Winner(s)</div>
-          <div class="fs-4 fw-bold">{{ formatCurrency(overallPaid) }}</div>
-          <div class="small text-muted">Low team score</div>
+        <div>
+          <div class="text-xs text-slate-500">Overall Winner(s)</div>
+          <div class="text-2xl font-bold">{{ formatCurrency(overallPaid) }}</div>
+          <div class="text-xs text-slate-500">Low team score</div>
         </div>
       </div>
 
-      <hr />
+      <hr class="my-4 border-0 border-t border-[var(--clubhouse-border)]" />
 
-      <h5 class="mb-3">Player Winnings</h5>
-      <div class="table-responsive">
-        <table class="table table-striped table-hover tabular-nums align-middle mb-0">
+      <h3 class="m-0 mb-3 text-lg font-bold text-[var(--clubhouse-ink)]">Player Winnings</h3>
+      <div class="overflow-x-auto">
+        <table class="table-augusta tabular-nums">
           <thead>
             <tr>
               <th>Player</th>
               <th>Team</th>
-              <th class="text-end">Skins</th>
-              <th class="text-end">CTH</th>
-              <th class="text-end">Overall</th>
-              <th class="text-end">Total</th>
+              <th class="text-right">Skins</th>
+              <th class="text-right">CTH</th>
+              <th class="text-right">Overall</th>
+              <th class="text-right">Total</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="payout in sortedPayouts" :key="payout.golferId">
-              <td class="fw-medium">{{ payout.fullName }}</td>
-              <td><small class="text-muted">{{ payout.teamName }}</small></td>
-              <td class="text-end">{{ formatCurrency(payout.breakdown.skinsWinnings) }}</td>
-              <td class="text-end">{{ formatCurrency(payout.breakdown.cthWinnings) }}</td>
-              <td class="text-end">{{ formatCurrency(payout.breakdown.overallWinnings) }}</td>
-              <td class="text-end fw-bold text-primary">{{ formatCurrency(payout.totalWinnings) }}</td>
+            <tr v-for="payout in sortedPayouts" :key="payout.golferId" class="odd:bg-white even:bg-slate-50/50">
+              <td class="font-medium">{{ payout.fullName }}</td>
+              <td class="text-xs text-slate-500">{{ payout.teamName }}</td>
+              <td class="text-right">{{ formatCurrency(payout.breakdown.skinsWinnings) }}</td>
+              <td class="text-right">{{ formatCurrency(payout.breakdown.cthWinnings) }}</td>
+              <td class="text-right">{{ formatCurrency(payout.breakdown.overallWinnings) }}</td>
+              <td class="text-right font-bold text-[var(--augusta-green)]">{{ formatCurrency(payout.totalWinnings) }}</td>
             </tr>
           </tbody>
-          <tfoot class="table-group-divider">
-            <tr class="fw-semibold">
+          <tfoot>
+            <tr>
               <td colspan="2">Total Paid to Players</td>
-              <td class="text-end">{{ formatCurrency(skinsPaid) }}</td>
-              <td class="text-end">{{ formatCurrency(cthPaid) }}</td>
-              <td class="text-end">{{ formatCurrency(overallPaid) }}</td>
-              <td class="text-end text-primary">{{ formatCurrency(totalPaidToPlayers) }}</td>
+              <td class="text-right">{{ formatCurrency(skinsPaid) }}</td>
+              <td class="text-right">{{ formatCurrency(cthPaid) }}</td>
+              <td class="text-right">{{ formatCurrency(overallPaid) }}</td>
+              <td class="text-right text-[var(--augusta-green)]">{{ formatCurrency(totalPaidToPlayers) }}</td>
             </tr>
           </tfoot>
         </table>
@@ -130,40 +131,40 @@ const isBalanced = computed(
 
       <div
         v-if="hasRollover"
-        class="rollover-callout d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mt-3"
+        class="rollover-callout mt-4 flex flex-wrap items-center justify-between gap-3 p-4"
       >
-        <div class="d-flex align-items-center gap-3">
-          <div class="rollover-icon d-flex align-items-center justify-content-center rounded-circle">
-            <i class="bi bi-arrow-repeat fs-4"></i>
+        <div class="flex items-center gap-3">
+          <div class="rollover-icon flex items-center justify-center rounded-full">
+            <Repeat class="h-6 w-6" />
           </div>
           <div>
-            <div class="fw-bold">Unclaimed Skins Rollover</div>
-            <div class="small text-muted">
+            <div class="font-bold">Unclaimed Skins Rollover</div>
+            <div class="text-xs text-slate-600">
               Tied skins on the closing hole(s) were not won and remain in the pot.
             </div>
           </div>
         </div>
-        <div class="fs-3 fw-bold tabular-nums rollover-amount">
+        <div class="text-2xl font-bold tabular-nums rollover-amount">
           {{ formatCurrency(rolloverAmount) }}
         </div>
       </div>
 
       <div
         v-if="hasRoundingRemainder"
-        class="rollover-callout d-flex flex-wrap justify-content-between align-items-center gap-3 p-3 mt-3"
+        class="rollover-callout mt-4 flex flex-wrap items-center justify-between gap-3 p-4"
       >
-        <div class="d-flex align-items-center gap-3">
-          <div class="rollover-icon d-flex align-items-center justify-content-center rounded-circle">
-            <i class="bi bi-coin fs-4"></i>
+        <div class="flex items-center gap-3">
+          <div class="rollover-icon flex items-center justify-center rounded-full">
+            <Coins class="h-6 w-6" />
           </div>
           <div>
-            <div class="fw-bold">Unsplit Rounding Remainder</div>
-            <div class="small text-muted">
+            <div class="font-bold">Unsplit Rounding Remainder</div>
+            <div class="text-xs text-slate-600">
               Leftover cents from dividing team payouts equally remain in the pot.
             </div>
           </div>
         </div>
-        <div class="fs-3 fw-bold tabular-nums rollover-amount">
+        <div class="text-2xl font-bold tabular-nums rollover-amount">
           {{ formatCurrency(roundingRemainder) }}
         </div>
       </div>

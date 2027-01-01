@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
+import { CheckCircle2, Grid3x3 } from '@lucide/vue';
 import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models/round';
 
 const props = withDefaults(
@@ -126,35 +127,40 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 </script>
 
 <template>
-  <div class="card shadow-sm">
-    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <span><i class="bi bi-grid-3x3-gap-fill me-2"></i>Scorecard</span>
-      <div v-if="!readonly" class="d-flex align-items-center gap-2">
+  <div class="card-augusta">
+    <div class="card-augusta-header flex-wrap">
+      <span class="flex items-center gap-2">
+        <Grid3x3 class="h-4 w-4" />
+        <span>Scorecard</span>
+      </span>
+      <div v-if="!readonly" class="flex items-center gap-2">
         <template v-if="isDirty">
-          <span class="small opacity-90 d-none d-sm-inline">Unsaved changes</span>
+          <span class="hidden text-xs font-normal text-white/90 sm:inline">Unsaved changes</span>
           <button
             type="button"
-            class="btn btn-gold btn-sm px-3"
+            class="btn-gold btn-augusta-sm px-3"
             :disabled="isSaving"
             @click="saveAllChanges"
           >
-            <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>
-            Save Scores
+            <span v-if="isSaving" class="spinner-augusta spinner-augusta-sm"></span>
+            <span>Save Scores</span>
           </button>
         </template>
-        <span v-else-if="saveStatus" class="small opacity-90">
-          <i class="bi bi-check-circle-fill me-1"></i>{{ saveStatus }}
+        <span v-else-if="saveStatus" class="flex items-center gap-1 text-xs font-normal text-white/95">
+          <CheckCircle2 class="h-3.5 w-3.5" />
+          <span>{{ saveStatus }}</span>
         </span>
       </div>
     </div>
-    <div class="card-body p-0 table-responsive">
+
+    <div class="overflow-x-auto">
       <table
-        class="table table-bordered table-hover text-center align-middle tabular-nums mb-0"
+        class="scorecard-table w-full border-collapse text-center text-sm tabular-nums"
         @keydown.enter.prevent="saveAllChanges"
       >
         <thead>
           <tr>
-            <th class="text-start sticky-col">Team</th>
+            <th class="sticky-col text-left">Team</th>
             <th v-for="n in 9" :key="n">{{ n }}</th>
             <th class="subtotal-col">Out</th>
             <th v-for="n in 9" :key="n + 9">{{ n + 9 }}</th>
@@ -164,15 +170,15 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
         </thead>
         <tbody>
           <tr v-for="(team, teamIndex) in round.teams" :key="team.teamId">
-            <td class="text-start sticky-col bg-white">
-              <div class="fw-bold text-primary">{{ team.teamNameOrNumber }}</div>
-              <small class="text-muted">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
+            <td class="sticky-col bg-white text-left">
+              <div class="font-bold text-[var(--augusta-green)]">{{ team.teamNameOrNumber }}</div>
+              <small class="text-xs text-slate-500">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
             </td>
             <td v-for="holeNumber in 9" :key="`f-${holeNumber}`" class="p-1">
               <input
                 type="number"
                 inputmode="numeric"
-                class="form-control form-control-sm text-center score-input"
+                class="score-input"
                 :value="getScore(team.teamId, holeNumber)"
                 :readonly="readonly"
                 :tabindex="teamIndex * 18 + holeNumber"
@@ -180,12 +186,12 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
                 @input="onScoreInput(team.teamId, holeNumber, $event)"
               />
             </td>
-            <td class="subtotal-col fw-bold">{{ teamScores[team.teamId]?.front || 0 }}</td>
+            <td class="subtotal-col font-bold">{{ teamScores[team.teamId]?.front || 0 }}</td>
             <td v-for="holeNumber in 9" :key="`b-${holeNumber}`" class="p-1">
               <input
                 type="number"
                 inputmode="numeric"
-                class="form-control form-control-sm text-center score-input"
+                class="score-input"
                 :value="getScore(team.teamId, holeNumber + 9)"
                 :readonly="readonly"
                 :tabindex="teamIndex * 18 + holeNumber + 9"
@@ -193,10 +199,10 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
                 @input="onScoreInput(team.teamId, holeNumber + 9, $event)"
               />
             </td>
-            <td class="subtotal-col fw-bold">{{ teamScores[team.teamId]?.back || 0 }}</td>
+            <td class="subtotal-col font-bold">{{ teamScores[team.teamId]?.back || 0 }}</td>
             <td
-              class="total-col fw-bold"
-              :class="{ 'bg-warning text-dark': tiedTeamIds.has(team.teamId) }"
+              class="total-col font-bold"
+              :class="{ 'bg-[var(--masters-gold)]! text-[var(--clubhouse-ink)]!': tiedTeamIds.has(team.teamId) }"
             >
               {{ teamScores[team.teamId]?.total || 0 }}
             </td>
@@ -208,14 +214,27 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 </template>
 
 <style scoped>
-th, td {
+.scorecard-table th,
+.scorecard-table td {
   min-width: 52px;
+  border: 1px solid var(--clubhouse-border);
+  padding: 0.45rem 0.35rem;
+}
+.scorecard-table thead th {
+  background-color: var(--augusta-sage);
+  color: var(--augusta-pine);
+  border-bottom: 2px solid var(--augusta-green);
+  font-weight: 600;
+}
+.scorecard-table tbody tr:hover td:not(.sticky-col):not(.subtotal-col):not(.total-col) {
+  background-color: rgba(232, 241, 236, 0.35);
 }
 .sticky-col {
   position: sticky;
   left: 0;
   z-index: 2;
   min-width: 175px;
+  padding-inline: 0.75rem !important;
   box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
 }
 .subtotal-col {
@@ -227,9 +246,23 @@ th, td {
   color: var(--masters-gold);
 }
 .score-input {
+  width: 100%;
   min-width: 44px;
   padding: 0.25rem;
+  text-align: center;
+  border: 1px solid var(--clubhouse-border);
+  border-radius: 0.375rem;
+  background-color: #ffffff;
+  color: var(--clubhouse-ink);
   -moz-appearance: textfield;
+}
+.score-input:focus {
+  outline: none;
+  border-color: var(--augusta-green);
+  box-shadow: 0 0 0 2px rgba(0, 103, 71, 0.2);
+}
+.score-input[readonly] {
+  background-color: #f8fafc;
 }
 .score-input::-webkit-outer-spin-button,
 .score-input::-webkit-inner-spin-button {

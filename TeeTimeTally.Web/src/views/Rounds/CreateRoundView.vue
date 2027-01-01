@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { Flag, Shuffle, UserPlus, Users } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import * as roundsApi from '@/api/rounds';
@@ -219,21 +220,21 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="mb-5">
-    <h1 class="mb-4">Start a New Round</h1>
+  <div class="mb-8">
+    <h1 class="m-0 mb-5 text-3xl font-bold text-[var(--clubhouse-ink)]">Start a New Round</h1>
 
-    <div class="card shadow-sm mb-4">
-      <div class="card-header">Step 1: Select a Group</div>
-      <div class="card-body">
-        <div v-if="isLoading && scorableGroups.length === 0" class="text-center py-3">
-          <div class="spinner-border text-primary" role="status"></div>
+    <div class="card-augusta mb-5">
+      <div class="card-augusta-header">Step 1: Select a Group</div>
+      <div class="card-augusta-body">
+        <div v-if="isLoading && scorableGroups.length === 0" class="flex justify-center py-6">
+          <span class="spinner-augusta" role="status"></span>
         </div>
-        <div v-else-if="scorableGroups.length === 0" class="alert alert-warning mb-0">
+        <div v-else-if="scorableGroups.length === 0" class="alert-augusta-warning">
           You are not a Scorer for any group yet. Ask a group Scorer or Admin to promote you, or create a new group.
         </div>
         <div v-else>
-          <label for="group-select" class="form-label fw-semibold">Group</label>
-          <select id="group-select" v-model="selectedGroupId" class="form-select">
+          <label for="group-select" class="label-augusta">Group</label>
+          <select id="group-select" v-model="selectedGroupId" class="select-augusta">
             <option disabled value="">Select a group...</option>
             <option v-for="group in scorableGroups" :key="group.id" :value="group.id">
               {{ group.name }}
@@ -244,58 +245,66 @@ onMounted(async () => {
     </div>
 
     <div v-if="selectedGroupId">
-      <div v-if="isLoading" class="text-center py-4">
-        <div class="spinner-border text-primary"></div>
+      <div v-if="isLoading" class="flex justify-center py-8">
+        <span class="spinner-augusta" role="status"></span>
       </div>
 
-      <div v-else-if="!hasFinancialConfig" class="alert alert-danger">
-        <h5 class="alert-heading">Financial Configuration Required</h5>
-        <p class="mb-2">Set up an active financial configuration for this group before starting a round.</p>
-        <router-link :to="{ name: 'group-detail', params: { groupId: selectedGroupId } }" class="btn btn-danger btn-sm rounded-pill">
+      <div v-else-if="!hasFinancialConfig" class="alert-augusta-danger mb-5">
+        <h3 class="m-0 mb-1 text-base font-bold">Financial Configuration Required</h3>
+        <p class="m-0 mb-3 text-sm">Set up an active financial configuration for this group before starting a round.</p>
+        <router-link
+          :to="{ name: 'group-detail', params: { groupId: selectedGroupId } }"
+          class="btn-augusta-danger btn-augusta-sm rounded-full px-4"
+        >
           Go to Group Settings
         </router-link>
       </div>
 
       <div v-else>
-        <div class="card shadow-sm mb-4">
-          <div class="card-header">Step 2: Round Details</div>
-          <div class="card-body">
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label for="course-select" class="form-label fw-semibold">Golf Course</label>
-                <select id="course-select" v-model="selectedCourseId" class="form-select">
+        <div class="card-augusta mb-5">
+          <div class="card-augusta-header">Step 2: Round Details</div>
+          <div class="card-augusta-body">
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label for="course-select" class="label-augusta">Golf Course</label>
+                <select id="course-select" v-model="selectedCourseId" class="select-augusta">
                   <option disabled value="">Select a course...</option>
                   <option v-for="course in availableCourses" :key="course.id" :value="course.id">
                     {{ course.name }}
                   </option>
                 </select>
               </div>
-              <div class="col-md-6">
-                <label for="round-date" class="form-label fw-semibold">Round Date</label>
-                <input id="round-date" v-model="roundDate" type="date" class="form-control" />
+              <div>
+                <label for="round-date" class="label-augusta">Round Date</label>
+                <input id="round-date" v-model="roundDate" type="date" class="input-augusta" />
               </div>
             </div>
           </div>
         </div>
 
-        <div class="card shadow-sm mb-4">
-          <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-augusta mb-5">
+          <div class="card-augusta-header">
             <span>Step 3: Select Players ({{ selectedGolferIds.length }} selected)</span>
-            <button type="button" class="btn btn-light btn-sm rounded-pill px-3" @click="addMembersModalRef?.openModal()">
-              <i class="bi bi-person-plus-fill me-1"></i>Add Members
+            <button
+              type="button"
+              class="btn-augusta-light-outline rounded-full px-3"
+              @click="addMembersModalRef?.openModal()"
+            >
+              <UserPlus class="h-3.5 w-3.5" />
+              <span>Add Members</span>
             </button>
           </div>
-          <div class="card-body">
-            <div v-if="!hasEnoughMembers" class="alert alert-warning mb-0">
+          <div class="card-augusta-body">
+            <div v-if="!hasEnoughMembers" class="alert-augusta-warning">
               A round requires at least 6 members in the group. Add more members first.
             </div>
             <div v-else>
-              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <p class="small text-muted mb-0">Select at least 6 golfers participating in today's round.</p>
-                <div class="btn-group btn-group-sm">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p class="m-0 text-xs text-slate-600">Select at least 6 golfers participating in today's round.</p>
+                <div class="flex gap-2">
                   <button
                     type="button"
-                    class="btn btn-outline-primary"
+                    class="btn-augusta-outline btn-augusta-sm rounded-full px-3"
                     :disabled="selectedGolferIds.length === groupMembers.length"
                     @click="selectAllMembers"
                   >
@@ -303,7 +312,7 @@ onMounted(async () => {
                   </button>
                   <button
                     type="button"
-                    class="btn btn-outline-secondary"
+                    class="btn-augusta-secondary btn-augusta-sm rounded-full px-3"
                     :disabled="selectedGolferIds.length === 0"
                     @click="clearSelectedMembers"
                   >
@@ -311,44 +320,47 @@ onMounted(async () => {
                   </button>
                 </div>
               </div>
-              <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-2">
-                <div v-for="member in groupMembers" :key="member.golferId" class="col">
-                  <div class="form-check">
-                    <input
-                      :id="`golfer-${member.golferId}`"
-                      v-model="selectedGolferIds"
-                      class="form-check-input"
-                      type="checkbox"
-                      :value="member.golferId"
-                    />
-                    <label class="form-check-label" :for="`golfer-${member.golferId}`">{{ member.fullName }}</label>
-                  </div>
-                </div>
+              <div class="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
+                <label
+                  v-for="member in groupMembers"
+                  :key="member.golferId"
+                  class="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--clubhouse-border)] px-2.5 py-2 text-sm hover:bg-[var(--augusta-sage)]"
+                >
+                  <input
+                    v-model="selectedGolferIds"
+                    class="h-4 w-4 accent-[var(--augusta-green)]"
+                    type="checkbox"
+                    :value="member.golferId"
+                  />
+                  <span class="truncate">{{ member.fullName }}</span>
+                </label>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="card shadow-sm mb-4">
-          <div class="card-header">Step 4: Form Teams</div>
-          <div class="card-body">
-            <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
+        <div class="card-augusta mb-5">
+          <div class="card-augusta-header">Step 4: Form Teams</div>
+          <div class="card-augusta-body">
+            <div class="mb-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="btn btn-primary btn-sm rounded-pill px-3"
+                class="btn-augusta btn-augusta-sm rounded-full px-4"
                 :disabled="selectedGolferIds.length < 6"
                 @click="prepareTeamSlots"
               >
-                <i class="bi bi-people-fill me-1"></i>Prepare Team Slots
+                <Users class="h-3.5 w-3.5" />
+                <span>Prepare Team Slots</span>
               </button>
 
-              <div v-if="selectedGolferIds.length >= 3" class="d-flex align-items-center gap-2 ms-md-2">
-                <label for="three-person-teams" class="form-label mb-0 small text-nowrap">3-person teams:</label>
+              <div v-if="selectedGolferIds.length >= 3" class="flex items-center gap-2 md:ml-2">
+                <label for="three-person-teams" class="whitespace-nowrap text-xs font-medium text-slate-600">
+                  3-person teams:
+                </label>
                 <select
                   id="three-person-teams"
                   v-model.number="numberOfThreePersonTeams"
-                  class="form-select form-select-sm"
-                  style="width: 72px;"
+                  class="select-augusta w-20 py-1 text-sm"
                 >
                   <option v-for="n in threePersonTeamOptions" :key="n" :value="n">{{ n }}</option>
                 </select>
@@ -356,52 +368,54 @@ onMounted(async () => {
 
               <button
                 type="button"
-                class="btn btn-gold btn-sm rounded-pill px-3 ms-auto"
+                class="btn-gold btn-augusta-sm ml-auto rounded-full px-4"
                 :disabled="selectedGolferIds.length < 6"
                 @click="randomizeTeams"
               >
-                <i class="bi bi-shuffle me-1"></i>Randomize Teams
+                <Shuffle class="h-3.5 w-3.5" />
+                <span>Randomize Teams</span>
               </button>
             </div>
 
-            <div v-if="teams.length > 0" class="row g-3">
-              <div v-for="(team, teamIndex) in teams" :key="teamIndex" class="col-md-6 col-lg-4">
-                <div class="card h-100">
-                  <div class="card-header card-header-subtle py-2">
-                    <input v-model="team.teamNameOrNumber" type="text" class="form-control form-control-sm fw-semibold" />
-                  </div>
-                  <ul class="list-group list-group-flush">
-                    <li v-for="(_, playerIndex) in team.golferIdsInTeam" :key="playerIndex" class="list-group-item">
-                      <select v-model="team.golferIdsInTeam[playerIndex]" class="form-select form-select-sm">
-                        <option value="">-- Select Player --</option>
-                        <option
-                          v-for="golfer in availableOptionsFor(team.golferIdsInTeam[playerIndex])"
-                          :key="golfer.golferId"
-                          :value="golfer.golferId"
-                        >
-                          {{ golfer.fullName }}
-                        </option>
-                      </select>
-                    </li>
-                  </ul>
+            <div v-if="teams.length > 0" class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              <div v-for="(team, teamIndex) in teams" :key="teamIndex" class="card-augusta h-full">
+                <div class="card-augusta-header-subtle py-2">
+                  <input v-model="team.teamNameOrNumber" type="text" class="input-augusta py-1 text-sm font-semibold" />
                 </div>
+                <ul class="m-0 list-none divide-y divide-[var(--clubhouse-border)] p-0">
+                  <li v-for="(_, playerIndex) in team.golferIdsInTeam" :key="playerIndex" class="p-2.5">
+                    <select v-model="team.golferIdsInTeam[playerIndex]" class="select-augusta py-1.5 text-sm">
+                      <option value="">-- Select Player --</option>
+                      <option
+                        v-for="golfer in availableOptionsFor(team.golferIdsInTeam[playerIndex])"
+                        :key="golfer.golferId"
+                        :value="golfer.golferId"
+                      >
+                        {{ golfer.fullName }}
+                      </option>
+                    </select>
+                  </li>
+                </ul>
               </div>
             </div>
-            <div v-else class="text-center text-muted py-3 small">
+            <div v-else class="py-6 text-center text-sm text-slate-500">
               Select at least 6 players and click "Prepare Team Slots".
             </div>
           </div>
         </div>
 
-        <div v-if="errorMessage" class="alert alert-danger">{{ errorMessage }}</div>
+        <div v-if="errorMessage" class="alert-augusta-danger mb-4">{{ errorMessage }}</div>
 
-        <div class="d-grid">
-          <button class="btn btn-primary btn-lg rounded-pill" :disabled="!isFormValid || isSubmitting" @click="handleCreateRound">
-            <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-2"></span>
-            <i v-else class="bi bi-flag-fill me-2"></i>
-            Create Round
-          </button>
-        </div>
+        <button
+          type="button"
+          class="btn-augusta btn-augusta-lg w-full rounded-full"
+          :disabled="!isFormValid || isSubmitting"
+          @click="handleCreateRound"
+        >
+          <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
+          <Flag v-else class="h-5 w-5" />
+          <span>Create Round</span>
+        </button>
       </div>
     </div>
 

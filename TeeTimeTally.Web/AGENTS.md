@@ -2,7 +2,7 @@
 
 Full solution context lives in [../AGENTS.md](../AGENTS.md), [../.agents/GUIDE.md](../.agents/GUIDE.md), and [../docs/README.md](../docs/README.md).
 
-* **Stack:** Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Bootstrap 5 + Bootstrap Icons, `@auth0/auth0-vue` (PKCE with `useRefreshTokens: true`, `cacheLocation: 'localstorage'`).
+* **Stack:** Vue 3 (`<script setup lang="ts">`), TypeScript, Vite, Pinia, Tailwind CSS v4 (`@tailwindcss/vite`), `@lucide/vue` icons, native HTML `<dialog>` & Popover overlays, `@auth0/auth0-vue` (PKCE with `useRefreshTokens: true`, `cacheLocation: 'localstorage'`).
 * **Strict Quality Gate:** Every frontend change must pass both `npm run lint:oxlint` (0 warnings, 0 errors) and `npm run build` (`vue-tsc --build` + `vite build`).
 * **No `any` or Duplicate Helpers:**
   * Use `apiFetch<T>` in `src/lib/api.ts` and thin endpoint modules in `src/api/*.ts`.
@@ -10,6 +10,7 @@ Full solution context lives in [../AGENTS.md](../AGENTS.md), [../.agents/GUIDE.m
   * Use `usePagination` + `PaginationFooter.vue` for paginated lists/tables.
   * Avoid `window.alert`; render inline Bootstrap alerts or modal feedback.
 * **Augusta National Design System (`src/assets/theme.css`):**
-  * Preserve `--augusta-green`, `--augusta-pine`, `--augusta-sage`, `--masters-gold`, and `--clubhouse-cream` variables, `Playfair Display` headings, and `tabular-nums` on scores/currency.
-  * Keep `.btn-outline-primary` and `.btn-primary` in Augusta green (never Bootstrap default blue).
-  * Reserve status badges strictly for round statuses (`useStatusBadges.ts`).
+  * First-class `@theme` tokens (`--color-augusta-green`, `--color-augusta-pine`, `--color-augusta-sage`, `--color-masters-gold`, `--color-clubhouse-cream`), `Playfair Display` headings, and `tabular-nums` on scores/currency.
+  * Reuse `@layer components` primitives (`.card-augusta`, `.btn-augusta`, `.btn-augusta-outline`, `.btn-gold`, `.input-augusta`, `.select-augusta`, `.table-augusta`, `.dialog-augusta`, `.popover-menu-augusta`).
+  * Keep `.btn-augusta` and `.btn-augusta-outline` in Augusta green.
+  * Reserve `.status-badge` variants strictly for round statuses (`useStatusBadges.ts`).
