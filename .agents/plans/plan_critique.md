@@ -2,9 +2,9 @@
 phase: architect
 step: plan_critique
 status: complete
-timestamp: 2027-01-01T16:51:00-06:00
+timestamp: 2027-01-01T16:58:00-06:00
 source: .agents/plans/active_plan.md
-slice: 2
+slice: 3
 verdict: PASS
 revision: 1
 brain_confirmation: null
@@ -13,28 +13,28 @@ brain_confirmation: null
 ## Verdict: PASS
 
 ## Lens 1 — Acceptance Criteria Scrutiny
-- All criteria are falsifiable, unambiguous, and traceable to `.agents/plans/02_prd.md` (User Stories #1, #7) and `.agents/plans/03_slices.md` (Slice 2).
+- All criteria are falsifiable, unambiguous, and traceable to `.agents/plans/02_prd.md` (User Stories #2, #3, #4, #7) and `.agents/plans/03_slices.md` (Slice 3).
 
 ## Lens 2 — Test Feasibility
-- `GlobalExceptionHandlerTests.cs` and `CurrentGolferContextTests.cs` test observable HTTP `ProblemDetails` status/redaction/`traceId` and `HttpContext.GetCurrentGolfer()` directly using `DefaultHttpContext` with no DB or container dependencies.
+- Backend build/tests (`dotnet build`/`dotnet test`) and frontend lint/typecheck/build (`lint:oxlint`, `build`) verify compilation and types; Slice 5 adds live `Testcontainers` + `flyway/flyway` tests for `V6` backfill and `UNNEST` upsert, and `vitest` tests for `apiFetch`.
 
 ## Lens 3 — Domain Alignment
-- Preserves AuthN vs. AuthZ split in `docs/architecture/security-and-auth.md` §1–2: Auth0 JWT authenticates, PostgreSQL enforces authorization, and first-login Auth0 sync still executes once per request via `CurrentGolferService`.
-- Anonymous `/health` and `/api/health` Minimal APIs remain unaffected by the FastEndpoints pre-processor.
+- `V6` typed payout columns match exact existing `breakdown` JSONB keys (`SkinsWinnings`, `CthWinnings`, `OverallWinnings`) and preserve `RoundPayoutCalculator` math unchanged.
+- Retaining `breakdown` JSONB ensures expand/contract deploy safety across `test` and `prod`.
 
 ## Lens 4 — Structural Impact
-- Cleanly centralizes cross-cutting auth context resolution and unhandled exception mapping without altering HTTP routes, DTO contracts, or database schema.
-- Note for Builder: `await using var transaction` rolls back automatically when an uncommitted transaction exits via exception, so removing pure log-and-return-`500` `catch` blocks is safe; keep `catch (PostgresException ex)` blocks where domain-specific `409`/`400` messages are returned.
+- `GroupQueries.SelectColumns` is reused by `GetAllGroupsEndpoint.cs` and `GetGroupByIdEndpoint.cs`, so both get `DefaultCourseName` automatically with a single `LEFT JOIN courses`.
+- `TokenProvider` optional parameter preserves backwards compatibility.
 
 ## Lens 5 — Coherence Simulation
-- Verify `CurrentGolferService` remains registered in DI because `CurrentGolferPreProcessor` and `AdminAuthorizationHandler` both depend on it.
-- Verify no endpoint still references `GetOrSyncCurrentGolferAsync` or `GetCurrentGolferAsync` after migration.
+- Verify `R__local_seed.sql` populates the new typed columns alongside `breakdown` so local seeds stay consistent with `CompleteRoundEndpoint`.
+- Verify `GetAllGroupsEndpoint.cs` adds the `LEFT JOIN courses c ON g.default_course_id = c.id AND c.is_deleted = FALSE` to both `AdminSql` and `MemberSql`.
 
 ## Mechanical Pre-Pass Findings (Step 1.5)
-- `glob-count`: No glob-count ACs; exact 23 endpoint call sites verified via `grep`.
+- `glob-count`: No glob-count ACs — clean.
 - `test-path`: Direct file checks only — clean.
 - `line-count`: No line-count ACs — clean.
-- `orphan-word`: Checked preserved references (`AdminAuthorizationHandler`, `/health`, `/api/health`, `23505`/`23503`) — all remain accurate.
+- `orphan-word`: Checked preserved references (`breakdown` JSONB, `GroupQueries.SelectColumns`, `registerTokenProvider`) — all accurate.
 
 ## Recommended Actions
 - None — proceed to `/lfe-builder`.

@@ -13,6 +13,8 @@ public class GetAllGroupsEndpoint(
 	private static readonly string AdminSql = $@"
         SELECT {GroupQueries.SelectColumns}
         FROM groups g
+        LEFT JOIN courses c
+            ON g.default_course_id = c.id AND c.is_deleted = FALSE
         LEFT JOIN group_financial_configurations gfc
             ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
         WHERE g.is_deleted = FALSE
@@ -22,6 +24,8 @@ public class GetAllGroupsEndpoint(
         SELECT {GroupQueries.SelectColumns}
         FROM groups g
         INNER JOIN group_members gm ON g.id = gm.group_id
+        LEFT JOIN courses c
+            ON g.default_course_id = c.id AND c.is_deleted = FALSE
         LEFT JOIN group_financial_configurations gfc
             ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
         WHERE g.is_deleted = FALSE AND gm.golfer_id = @CurrentGolferId

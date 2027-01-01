@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using Dapper;
+﻿using Dapper;
 using FastEndpoints;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -77,7 +76,15 @@ file record RoundBaseInfo(
 
 file record RoundTeamRow(Guid TeamId, string TeamNameOrNumber, bool IsOverallWinner);
 file record RoundParticipantRow(Guid TeamId, Guid GolferId, string FullName);
-file record RoundPayoutSummaryRow(Guid GolferId, string FullName, Guid TeamId, string TeamName, decimal TotalWinnings, string Breakdown);
+file record RoundPayoutSummaryRow(
+	Guid GolferId,
+	string FullName,
+	Guid TeamId,
+	string TeamName,
+	decimal TotalWinnings,
+	decimal SkinsWinnings,
+	decimal CthWinnings,
+	decimal OverallWinnings);
 
 [FastEndpoints.HttpGet("/rounds/{RoundId:guid}"), Authorize]
 public class GetRoundByIdEndpoint(
@@ -187,19 +194,25 @@ public class GetRoundByIdEndpoint(
                        rps.team_id AS TeamId,
                        rt.team_name_or_number AS TeamName,
                        rps.total_winnings AS TotalWinnings,
-                       rps.breakdown::text AS Breakdown
+                       rps.skins_winnings AS SkinsWinnings,
+                       rps.cth_winnings AS CthWinnings,
+                       rps.overall_winnings AS OverallWinnings
                 FROM round_payout_summary rps
                 JOIN golfers g ON rps.golfer_id = g.id
                 JOIN round_teams rt ON rps.team_id = rt.id
                 WHERE rps.round_id = @RoundId;";
 			var payoutSummariesFromDb = await connection.QueryAsync<RoundPayoutSummaryRow>(
-				selectPayoutsSql, new { req.RoundId }, commandTimeout: dbCommandTimeoutSeconds);
+				new CommandDefinition(selectPayoutsSql, new { req.RoundId }, commandTimeout: dbCommandTimeoutSeconds, cancellationToken: ct));
 
 			playerPayouts = payoutSummariesFromDb.Select(p =>
-			{
-				var breakdown = JsonSerializer.Deserialize<PlayerPayoutBreakdown>(p.Breakdown) ?? new PlayerPayoutBreakdown(0, 0, 0);
-				return new PlayerPayoutSummaryResponse(p.GolferId, p.FullName, p.TeamId, p.TeamName, p.TotalWinnings, breakdown);
-			}).ToList();
+				new PlayerPayoutSummaryResponse(
+					p.GolferId,
+					p.FullName,
+					p.TeamId,
+					p.TeamName,
+					p.TotalWinnings,
+					new PlayerPayoutBreakdown(p.SkinsWinnings, p.CthWinnings, p.OverallWinnings)))
+				.ToList();
 
 			decimal totalSkins = roundBaseInfo.FinalTotalSkinsPayout ?? 0;
 			decimal cthPayout = roundBaseInfo.CthWinnerGolferId.HasValue ? roundBaseInfo.PerRoundCalculatedCthPayout : 0;

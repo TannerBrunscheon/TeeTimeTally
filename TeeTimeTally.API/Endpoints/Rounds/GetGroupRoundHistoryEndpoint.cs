@@ -73,7 +73,8 @@ public class GetGroupRoundHistoryEndpoint(
             ORDER BY
                 r.round_date DESC;";
 
-		var rounds = await connection.QueryAsync<RoundHistoryItem>(sql, new { req.GroupId });
+		var rounds = await connection.QueryAsync<RoundHistoryItem>(
+			new CommandDefinition(sql, new { req.GroupId }, cancellationToken: ct));
 
 		var response = new GetGroupRoundHistoryResponse
 		{

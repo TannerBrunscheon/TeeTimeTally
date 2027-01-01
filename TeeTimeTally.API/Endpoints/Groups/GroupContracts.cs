@@ -18,6 +18,7 @@ public record GroupResponse(
 	Guid Id,
 	string Name,
 	Guid? DefaultCourseId,
+	string? DefaultCourseName,
 	GroupFinancialConfigurationResponse? ActiveFinancialConfiguration,
 	Guid? CreatedByGolferId,
 	DateTime CreatedAt,
@@ -30,6 +31,7 @@ internal sealed record GroupFlatRow(
 	Guid Id,
 	string Name,
 	Guid? DefaultCourseId,
+	string? DefaultCourseName,
 	Guid? CreatedByGolferId,
 	DateTime CreatedAt,
 	DateTime UpdatedAt,
@@ -48,6 +50,7 @@ internal sealed record GroupFlatRow(
 		Id: Id,
 		Name: Name,
 		DefaultCourseId: DefaultCourseId,
+		DefaultCourseName: DefaultCourseName,
 		ActiveFinancialConfiguration: ActiveConfigId.HasValue
 			? new GroupFinancialConfigurationResponse(
 				Id: ActiveConfigId.Value,
@@ -72,6 +75,7 @@ internal static class GroupQueries
         g.id AS Id,
         g.name AS Name,
         g.default_course_id AS DefaultCourseId,
+        c.name AS DefaultCourseName,
         g.created_by_golfer_id AS CreatedByGolferId,
         g.created_at AS CreatedAt,
         g.updated_at AS UpdatedAt,
@@ -89,6 +93,8 @@ internal static class GroupQueries
 	private const string SelectByIdSql = $@"
         SELECT {SelectColumns}
         FROM groups g
+        LEFT JOIN courses c
+            ON g.default_course_id = c.id AND c.is_deleted = FALSE
         LEFT JOIN group_financial_configurations gfc
             ON g.active_financial_configuration_id = gfc.id AND gfc.is_deleted = FALSE
         WHERE g.id = @GroupId AND g.is_deleted = FALSE;";

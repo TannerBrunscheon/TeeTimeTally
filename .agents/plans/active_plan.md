@@ -2,63 +2,72 @@
 phase: architect
 step: 4_active_plan
 status: complete
-timestamp: 2027-01-01T16:50:00-06:00
+timestamp: 2027-01-01T16:56:00-06:00
 source: .agents/plans/03_slices.md
 issue: 115
-slice: 2
+slice: 3
 ---
 
 ## Problem Statement
-Authenticated endpoints repeat `currentGolferService.GetOrSyncCurrentGolferAsync(ct)` plus `403` null-guard boilerplate (23 call sites), `CurrentGolferService` makes two separate DB round-trips per authenticated request (`FetchGolferByAuth0IdAsync` + `BuildContextAsync`) and omits `CancellationToken` on Dapper calls, and endpoints duplicate generic `try/catch` `500` blocks instead of relying on centralized RFC 7807 `ProblemDetails` exception handling.
+Several targeted data and client inefficiencies remain:
+- `ReportService.cs`, `CompleteRoundEndpoint.cs`, and `GetRoundByIdEndpoint.cs` parse payout components out of `round_payout_summary.breakdown` JSONB text instead of querying typed numeric columns.
+- `SubmitScoresEndpoint.cs` executes one `INSERT ... ON CONFLICT` round-trip per score in a `foreach` loop instead of a single `UNNEST` batch upsert.
+- Some endpoint Dapper calls still omit `CancellationToken` via `CommandDefinition`.
+- `GroupResponse` omits `defaultCourseName`, forcing `useGroupDetail.ts` to waterfall a third HTTP request (`getCourseById`).
+- `TeeTimeTally.Web/src/lib/api.ts` has no default request timeout or `401` silent-token-refresh retry for spotty golf-course cellular connections.
 
 ## Proposed Solution
-1. **Global `ProblemDetails` + `GlobalExceptionHandler` (`IExceptionHandler`):**
-   - Add `TeeTimeTally.API/Middleware/GlobalExceptionHandler.cs` implementing `IExceptionHandler`:
-     - Maps unmapped `PostgresException` with `SqlState == "23505"` to `409 Conflict` `ProblemDetails`.
-     - Maps all other unhandled exceptions to `500 Internal Server Error` `ProblemDetails` (generic detail outside `Development`; exception message in `Development`; never leaks stack traces or SQL outside `Development`).
-     - Always attaches `traceId` (`httpContext.TraceIdentifier`) and logs the exception.
-   - Register `AddProblemDetails()` + `AddExceptionHandler<GlobalExceptionHandler>()` and call `app.UseExceptionHandler()` right after `app.UseForwardedHeaders()` in `TeeTimeTally.API/Program.cs`.
-2. **Single-Query `CurrentGolferService` + `CancellationToken` Propagation:**
-   - Replace the 2-query lookup (`FetchGolferByAuth0IdAsync` + `BuildContextAsync`) on the hot path with a single `QueryMultipleAsync` SQL batch returning both the `golfers` row and active `group_members` rows.
-   - Pass `cancellationToken: ct` via `CommandDefinition` to all Dapper calls in `TeeTimeTally.API/Auth/CurrentGolferService.cs`.
-3. **`CurrentGolferPreProcessor` + Typed `HttpContext.GetCurrentGolfer()` Accessor:**
-   - Add `TeeTimeTally.API/Auth/CurrentGolferPreProcessor.cs` implementing `IGlobalPreProcessor` and `HttpContextExtensions.GetCurrentGolfer(this HttpContext)`.
-   - Skip anonymous / unauthenticated requests; otherwise resolve `ICurrentGolferService.GetOrSyncCurrentGolferAsync(ct)`, short-circuit with `403 ProblemDetails` if `null`, and store `CurrentGolferContext` in `HttpContext.Items`.
-   - Register globally on FastEndpoints via `config.Endpoints.Configurator` inside `app.UseFastEndpoints(...)` in `TeeTimeTally.API/Program.cs`.
-   - Refactor the 23 endpoint call sites to read `HttpContext.GetCurrentGolfer()`, dropping redundant `ICurrentGolferService` constructor injections and null-guards.
-4. **Remove Redundant Generic `try/catch` `500` Blocks:**
-   - Remove pure log-and-return-`500` `try/catch` wrappers across endpoints (allowing `GlobalExceptionHandler` to handle unexpected exceptions and `await using var transaction` to auto-rollback uncommitted transactions).
-   - Preserve explicit domain-specific `catch (PostgresException ex)` blocks where endpoints emit contextual `409`/`400` messages (e.g., `CreateGroupEndpoint`, `UpdateGroupEndpoint`).
-5. **Unit Tests:**
-   - Add `TeeTimeTally.Tests/GlobalExceptionHandlerTests.cs` verifying `500` redaction outside Development, `23505` → `409` mapping, and `traceId` presence.
-   - Add `HttpContext.GetCurrentGolfer()` round-trip & missing-context tests in `TeeTimeTally.Tests/CurrentGolferContextTests.cs`.
+1. **Typed Payout Columns (`V6` Flyway migration):**
+   - Add `TeeTimeTally.Database/migrations/V6__typed_payout_columns.sql` adding `skins_winnings`, `cth_winnings`, and `overall_winnings` (`DECIMAL(10, 2) NOT NULL DEFAULT 0.00`) to `round_payout_summary`.
+   - Backfill existing rows from `breakdown` JSONB keys `SkinsWinnings`, `CthWinnings`, and `OverallWinnings` rounded to 2 decimal places (`ROUND(COALESCE((breakdown->>'<Key>')::numeric, 0), 2)`).
+   - Keep `breakdown` JSONB populated in sync on writes for future extensibility.
+   - Update `TeeTimeTally.Database/seeds/R__local_seed.sql`, `CompleteRoundEndpoint.cs`, `GetRoundByIdEndpoint.cs`, and `ReportService.cs` to read/write the typed columns directly (no JSONB string parsing in reporting).
+2. **Batch Score Upserts (`UNNEST`):**
+   - Replace the `foreach` loop in `SubmitScoresEndpoint.cs` with a single `INSERT INTO round_scores (...) SELECT @RoundId, t.team_id, t.hole_number::smallint, t.score::smallint, NOW(), FALSE, 0.00 FROM UNNEST(@TeamIds, @HoleNumbers, @Scores) AS t(team_id, hole_number, score) ON CONFLICT (round_team_id, hole_number) DO UPDATE SET ...`.
+3. **Consistent `CancellationToken` Propagation:**
+   - Wrap remaining Dapper calls in `Rounds/` and `Groups/` endpoints touched in this slice (`StartRoundEndpoint`, `SubmitScoresEndpoint`, `CompleteRoundEndpoint`, `GetRoundByIdEndpoint`, `GetGroupRoundHistoryEndpoint`) with `new CommandDefinition(..., cancellationToken: ct)`.
+4. **Eliminate Group Detail Waterfall:**
+   - Add `string? DefaultCourseName` to `GroupResponse`, `GroupFlatRow`, and `GroupQueries.SelectColumns` via `LEFT JOIN courses c ON g.default_course_id = c.id AND c.is_deleted = FALSE` (updating `GetAllGroupsEndpoint.cs` too since it reuses `GroupQueries.SelectColumns`).
+   - Add `defaultCourseName: string | null;` to `Group` in `TeeTimeTally.Web/src/models/group.ts`.
+   - Update `TeeTimeTally.Web/src/composables/useGroupDetail.ts` to use `loadedGroup.defaultCourseName ?? 'N/A'` and drop the `coursesApi.getCourseById` call.
+5. **Harden `apiFetch` for Mobile Networks:**
+   - Change `TokenProvider` signature to `(options?: { forceRefresh?: boolean }) => Promise<string | undefined>` (backwards-compatible with zero-arg callers; update `registerTokenProvider` call site to pass `cacheMode: 'off'` when `forceRefresh` is true).
+   - Apply a default `15000ms` timeout via `AbortSignal.timeout(15000)` (combined with caller `init.signal` via `AbortSignal.any` when provided).
+   - On HTTP `401` (when `tokenProvider` is registered and not already retried), call `tokenProvider({ forceRefresh: true })` and retry the request **once** before throwing `ApiError`.
 
 ## Affected Documents
-- None in Slice 2 (API/auth docs sync runs in Slice 5 per `03_slices.md`).
+- None in Slice 3 (docs sync runs in Slice 5 per `03_slices.md`).
 
 ## Affected Code Files
 - Add:
-  - `TeeTimeTally.API/Middleware/GlobalExceptionHandler.cs`
-  - `TeeTimeTally.API/Auth/CurrentGolferPreProcessor.cs`
-  - `TeeTimeTally.Tests/GlobalExceptionHandlerTests.cs`
+  - `TeeTimeTally.Database/migrations/V6__typed_payout_columns.sql`
 - Modify:
-  - `TeeTimeTally.API/Program.cs`
-  - `TeeTimeTally.API/Auth/CurrentGolferService.cs`
-  - `TeeTimeTally.Tests/CurrentGolferContextTests.cs`
-  - Endpoints using `GetOrSyncCurrentGolferAsync` / `GetCurrentGolferAsync` (23 files) and/or generic `try/catch` `500` blocks (`Admin/`, `Courses/`, `Golfer/`, `Groups/`, `Reports/`, `Rounds/`).
+  - `TeeTimeTally.Database/seeds/R__local_seed.sql`
+  - `TeeTimeTally.API/Services/ReportService.cs`
+  - `TeeTimeTally.API/Endpoints/Rounds/CompleteRoundEndpoint.cs`
+  - `TeeTimeTally.API/Endpoints/Rounds/GetRoundByIdEndpoint.cs`
+  - `TeeTimeTally.API/Endpoints/Rounds/SubmitScoresEndpoint.cs`
+  - `TeeTimeTally.API/Endpoints/Rounds/StartRoundEndpoint.cs`
+  - `TeeTimeTally.API/Endpoints/Rounds/GetGroupRoundHistoryEndpoint.cs`
+  - `TeeTimeTally.API/Endpoints/Groups/GroupContracts.cs`
+  - `TeeTimeTally.API/Endpoints/Groups/GetAllGroupsEndpoint.cs`
+  - `TeeTimeTally.Web/src/models/group.ts`
+  - `TeeTimeTally.Web/src/composables/useGroupDetail.ts`
+  - `TeeTimeTally.Web/src/lib/api.ts`
+  - Auth token provider registration file (identified via `registerTokenProvider` grep)
 
 ## Step-by-Step Implementation
-1. Cut branch `refactor/115-s2-auth-problem-details` (already checked out, stacked on Slice 1).
-2. Add `GlobalExceptionHandler.cs` and wire `AddProblemDetails` / `AddExceptionHandler` / `UseExceptionHandler` in `Program.cs`.
-3. Update `CurrentGolferService.cs` to collapse the hot-path lookup into `QueryMultipleAsync` and propagate `CancellationToken` via `CommandDefinition` throughout.
-4. Add `CurrentGolferPreProcessor.cs` + `HttpContext.GetCurrentGolfer()` and register it in `app.UseFastEndpoints` in `Program.cs`.
-5. Migrate endpoints to `HttpContext.GetCurrentGolfer()` and remove redundant generic `try/catch` `500` blocks (keeping contextual `23505`/`23503` handlers).
-6. Add unit tests for `GlobalExceptionHandler` and `HttpContext.GetCurrentGolfer()`.
-7. Run `dotnet build TeeTimeTally.sln --no-restore` and `dotnet test TeeTimeTally.sln --no-build`.
+1. Cut branch `refactor/115-s3-payouts-unnest-client` (already checked out, stacked on Slice 2 PR `#133`).
+2. Add `V6__typed_payout_columns.sql` and update `R__local_seed.sql`.
+3. Update `ReportService.cs`, `CompleteRoundEndpoint.cs`, and `GetRoundByIdEndpoint.cs` to read/write typed payout columns.
+4. Replace the per-score loop in `SubmitScoresEndpoint.cs` with `UNNEST` batch upsert and propagate `CancellationToken` via `CommandDefinition` across the touched Round endpoints.
+5. Add `DefaultCourseName` to `GroupContracts.cs` / `GetAllGroupsEndpoint.cs`, update `group.ts`, and remove the waterfall call in `useGroupDetail.ts`.
+6. Harden `apiFetch` in `api.ts` (15s timeout + single `401` retry with `forceRefresh: true`) and wire `forceRefresh` at the `registerTokenProvider` call site.
+7. Run `dotnet build TeeTimeTally.sln --no-restore && dotnet test TeeTimeTally.sln --no-build` and `npm --prefix TeeTimeTally.Web run lint:oxlint && npm --prefix TeeTimeTally.Web run build`.
 
 ## Verification Strategy
-- Zero remaining endpoint calls to `GetOrSyncCurrentGolferAsync` or `GetCurrentGolferAsync` under `TeeTimeTally.API/Endpoints/`.
-- Zero `QuerySingleOrDefaultAsync`/`QueryAsync`/`ExecuteScalarAsync` calls in `CurrentGolferService.cs` missing `CommandDefinition(..., cancellationToken: ct)`.
-- `dotnet build TeeTimeTally.sln --no-restore` succeeds with `0 Warning(s)`, `0 Error(s)`.
-- `dotnet test TeeTimeTally.sln --no-build` passes with all existing + new tests green.
-- Anonymous `/health` and `/api/health` Minimal API routes remain untouched and unaffected by `CurrentGolferPreProcessor`.
+- `dotnet build TeeTimeTally.sln --no-restore`: `0 Warning(s)`, `0 Error(s)`.
+- `dotnet test TeeTimeTally.sln --no-build`: all 54+ unit tests pass.
+- `npm --prefix TeeTimeTally.Web run lint:oxlint && npm --prefix TeeTimeTally.Web run build`: passes cleanly.
+- Zero JSONB text casting (`breakdown::jsonb ->>`) remains in `ReportService.cs`.
+- Zero `getCourseById` call remains in `useGroupDetail.ts`.

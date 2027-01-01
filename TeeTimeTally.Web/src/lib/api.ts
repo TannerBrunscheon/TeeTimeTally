@@ -16,7 +16,11 @@ export function getErrorMessage(error: unknown, fallback = 'An unexpected error 
   return fallback;
 }
 
-type TokenProvider = () => Promise<string | undefined>;
+export interface TokenProviderOptions {
+  forceRefresh?: boolean;
+}
+
+type TokenProvider = (options?: TokenProviderOptions) => Promise<string | undefined>;
 
 let tokenProvider: TokenProvider | null = null;
 
@@ -24,9 +28,21 @@ export function registerTokenProvider(provider: TokenProvider): void {
   tokenProvider = provider;
 }
 
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+function buildRequestSignal(callerSignal?: AbortSignal | null): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS);
+  if (!callerSignal) return timeoutSignal;
+  return AbortSignal.any([callerSignal, timeoutSignal]);
+}
+
+async function performFetch(
+  path: string,
+  init: RequestInit,
+  forceRefresh: boolean,
+): Promise<Response> {
   const headers = new Headers(init.headers);
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
@@ -36,16 +52,25 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   if (tokenProvider) {
-    const token = await tokenProvider();
+    const token = await tokenProvider(forceRefresh ? { forceRefresh: true } : undefined);
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
     }
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers,
+    signal: buildRequestSignal(init.signal),
   });
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response = await performFetch(path, init, false);
+
+  if (response.status === 401 && tokenProvider) {
+    response = await performFetch(path, init, true);
+  }
 
   if (response.status === 204) {
     return undefined as T;
