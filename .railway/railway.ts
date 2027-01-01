@@ -27,7 +27,7 @@ export default defineRailway((ctx) => {
     checkSuites: true,
   });
 
-  // Preserve the existing Postgres 18 cluster & 500 MB volume untouched.
+  // Preserve the existing Postgres 18 cluster & volume untouched.
   const databaseService = database("Database", "postgres", {
     image: "ghcr.io/railwayapp-templates/postgres-ssl:18",
     output: "DATABASE_URL",
@@ -50,7 +50,7 @@ export default defineRailway((ctx) => {
     alerts: { usage: { "80": {}, "95": {}, "100": {} } },
     allowOnlineResize: true,
     region: "us-east4-eqdc4a",
-    sizeMB: 500,
+    sizeMB: isProd ? 1024 : 500,
   });
 
   const flyway = service("Flyway", {

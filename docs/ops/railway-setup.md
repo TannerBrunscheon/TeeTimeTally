@@ -10,7 +10,7 @@
 | `UI` | `DOCKERFILE` (`/build/Dockerfiles/Web.Dockerfile`, `node:26-alpine` → `caddy:2-alpine`) | Serves Vue 3 SPA; proxies `/api/*` via `API_INTERNAL_URL=http://${{API.RAILWAY_PRIVATE_DOMAIN}}:8080`; `healthcheck: /healthz`; emits `/version.json` (`no-store`); enforced CSP & security headers; custom domain `teetimetally.com` in `prod` |
 | `API` | `DOCKERFILE` (`/build/Dockerfiles/API.Dockerfile`) | `.NET 10 LTS`, `healthcheck: /health` (rate-limit exempt), per-IP rate limiting (`120/min` global, `60/min` `/api/health`), JSON console logging outside Development, `numReplicas = 1`, private endpoint `teetimetally` |
 | `Flyway` | `DOCKERFILE` (`/build/Dockerfiles/Flyway.Dockerfile`), `start: flyway migrate` | Watches `/TeeTimeTally.Database/migrations/**` and `Flyway.Dockerfile`; `restartPolicyType: NEVER`; runs `migrations/` (`V1`–`V5`) only (never `seeds/`) |
-| `Database` | `ghcr.io/railwayapp-templates/postgres-ssl:18` | 500 MB volume (`slave-volume`), private endpoint `postgres` |
+| `Database` | `ghcr.io/railwayapp-templates/postgres-ssl:18` | `500 MB` (`test`) / `1 GB` (`prod`) volume (`slave-volume`), private endpoint `postgres` |
 
 - `test` tracks `develop` with `sleepApplication: true` and `checkSuites: true`.
 - `prod` tracks `main`, always awake (`sleepApplication` omitted for `API`, `UI`, `Database`), with `checkSuites: true`.
