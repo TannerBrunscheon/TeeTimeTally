@@ -2,32 +2,27 @@ import './assets/theme.css';
 
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import { createAuth0 } from '@auth0/auth0-vue';
 
 import App from './App.vue';
 import router from './router';
 import { registerTokenProvider } from './lib/api';
+import { authSession } from './lib/authSession';
 
-const app = createApp(App);
+async function bootstrap() {
+  if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === 'true') {
+    const { installDevMockApi } = await import('./lib/devMockApi');
+    installDevMockApi();
+  }
 
-const auth0 = createAuth0({
-  domain: import.meta.env.VITE_AUTH0_DOMAIN || '',
-  clientId: import.meta.env.VITE_AUTH0_CLIENT_ID || '',
-  authorizationParams: {
-    redirect_uri: window.location.origin,
-    audience: import.meta.env.VITE_AUTH0_AUDIENCE || '',
-    scope: 'openid profile email offline_access',
-  },
-  useRefreshTokens: true,
-  cacheLocation: 'localstorage',
-});
+  const app = createApp(App);
 
-registerTokenProvider((options) =>
-  auth0.getAccessTokenSilently(options?.forceRefresh ? { cacheMode: 'off' } : undefined),
-);
+  registerTokenProvider((options) => authSession.getAccessToken(options));
 
-app.use(createPinia());
-app.use(auth0);
-app.use(router);
+  app.use(createPinia());
+  authSession.install(app);
+  app.use(router);
 
-app.mount('#app');
+  app.mount('#app');
+}
+
+void bootstrap();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue';
+import { ref, toRef, watch } from 'vue';
 import { CheckCircle2, Grid3x3, Trophy } from '@lucide/vue';
+import { useScorecard } from '@/composables/useScorecard';
 import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models/round';
 
 const props = withDefaults(
@@ -19,77 +20,18 @@ const emit = defineEmits<{
 }>();
 
 const tableRef = ref<HTMLTableElement | null>(null);
-const localScores = ref<Record<string, Record<number, number | null>>>({});
-const dirtyScores = ref<Record<string, Record<number, number>>>({});
-
-const isDirty = computed(() => Object.keys(dirtyScores.value).length > 0);
-
-const teamScores = computed(() => {
-  const scores: Record<string, { front: number; back: number; total: number }> = {};
-  for (const team of props.round.teams) {
-    let front = 0;
-    let back = 0;
-    for (let i = 1; i <= 9; i++) front += localScores.value[team.teamId]?.[i] ?? 0;
-    for (let i = 10; i <= 18; i++) back += localScores.value[team.teamId]?.[i] ?? 0;
-    scores[team.teamId] = { front, back, total: front + back };
-  }
-  return scores;
-});
-
-const tiedTeamIds = computed(() => {
-  if (props.round.status !== 'Completed' && props.round.status !== 'Finalized') {
-    return new Set<string>();
-  }
-  const positiveTotals = Object.values(teamScores.value)
-    .map((s) => s.total)
-    .filter((t) => t > 0);
-  if (positiveTotals.length === 0) return new Set<string>();
-
-  const minScore = Math.min(...positiveTotals);
-  const tied = Object.entries(teamScores.value)
-    .filter(([, s]) => s.total === minScore)
-    .map(([teamId]) => teamId);
-  return tied.length > 1 ? new Set(tied) : new Set<string>();
-});
-
-const soloLeaderTeamId = computed<string | null>(() => {
-  if (props.round.status !== 'Completed' && props.round.status !== 'Finalized') {
-    return null;
-  }
-  const positiveTotals = Object.entries(teamScores.value).filter(([, s]) => s.total > 0);
-  if (positiveTotals.length < 2) return null;
-
-  const minScore = Math.min(...positiveTotals.map(([, s]) => s.total));
-  const leaders = positiveTotals.filter(([, s]) => s.total === minScore);
-  return leaders.length === 1 ? leaders[0][0] : null;
-});
-
-const skinWinnerByHole = computed<Record<number, string | null>>(() => {
-  const winners: Record<number, string | null> = {};
-  if (props.round.teams.length < 2) return winners;
-
-  for (let hole = 1; hole <= 18; hole++) {
-    const entries = props.round.teams
-      .map((t) => ({ teamId: t.teamId, score: localScores.value[t.teamId]?.[hole] }))
-      .filter((e): e is { teamId: string; score: number } => typeof e.score === 'number' && e.score > 0);
-
-    if (entries.length < 2) {
-      winners[hole] = null;
-      continue;
-    }
-
-    const minScore = Math.min(...entries.map((e) => e.score));
-    const lowTeams = entries.filter((e) => e.score === minScore);
-    winners[hole] = lowTeams.length === 1 ? lowTeams[0].teamId : null;
-  }
-  return winners;
-});
-
-const isHoleDirty = (teamId: string, holeNumber: number) =>
-  dirtyScores.value[teamId]?.[holeNumber] !== undefined;
-
-const isSkinWinner = (teamId: string, holeNumber: number) =>
-  skinWinnerByHole.value[holeNumber] === teamId;
+const {
+  isDirty,
+  teamScores,
+  tiedTeamIds,
+  soloLeaderTeamId,
+  getScore,
+  isHoleDirty,
+  isSkinWinner,
+  updateScore,
+  buildDirtyPayload,
+  markAsPristine,
+} = useScorecard(toRef(props, 'round'), toRef(props, 'readonly'));
 
 function onScoreKeydown(teamIndex: number, holeNumber: number, event: KeyboardEvent) {
   let nextTeam = teamIndex;
@@ -100,6 +42,10 @@ function onScoreKeydown(teamIndex: number, holeNumber: number, event: KeyboardEv
   else if (event.key === 'ArrowDown') nextTeam = Math.min(props.round.teams.length - 1, teamIndex + 1);
   else if (event.key === 'ArrowUp') nextTeam = Math.max(0, teamIndex - 1);
   else return;
+
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault();
+  }
 
   if (nextTeam === teamIndex && nextHole === holeNumber) return;
   event.preventDefault();
@@ -113,75 +59,14 @@ function onScoreKeydown(teamIndex: number, holeNumber: number, event: KeyboardEv
   }
 }
 
-const getScore = (teamId: string, holeNumber: number) => localScores.value[teamId]?.[holeNumber];
-
-function clearDirtyScore(teamId: string, holeNumber: number) {
-  if (!dirtyScores.value[teamId]?.[holeNumber]) return;
-  delete dirtyScores.value[teamId][holeNumber];
-  if (Object.keys(dirtyScores.value[teamId]).length === 0) {
-    delete dirtyScores.value[teamId];
-  }
-}
-
 function onScoreInput(teamId: string, holeNumber: number, event: Event) {
-  if (props.readonly) return;
-  const input = event.target as HTMLInputElement;
-  const originalScore = props.round.scores.find((s) => s.teamId === teamId && s.holeNumber === holeNumber)?.score;
-  const value = input.value;
-
-  if (value === '') {
-    localScores.value[teamId][holeNumber] = null;
-    clearDirtyScore(teamId, holeNumber);
-    return;
-  }
-
-  const score = parseInt(value, 10);
-  if (!Number.isNaN(score) && score > 0) {
-    localScores.value[teamId][holeNumber] = score;
-    if (score !== originalScore) {
-      if (!dirtyScores.value[teamId]) dirtyScores.value[teamId] = {};
-      dirtyScores.value[teamId][holeNumber] = score;
-    } else {
-      clearDirtyScore(teamId, holeNumber);
-    }
-  }
+  updateScore(teamId, holeNumber, (event.target as HTMLInputElement).value);
 }
 
 function saveAllChanges() {
   if (!isDirty.value) return;
-  const payload: TeamHoleScoreRequest[] = [];
-  for (const teamId in dirtyScores.value) {
-    for (const holeNumberStr in dirtyScores.value[teamId]) {
-      payload.push({
-        teamId,
-        holeNumber: parseInt(holeNumberStr, 10),
-        score: dirtyScores.value[teamId][Number(holeNumberStr)],
-      });
-    }
-  }
-  emit('update-scores', payload);
+  emit('update-scores', buildDirtyPayload());
 }
-
-function markAsPristine() {
-  dirtyScores.value = {};
-}
-
-watch(
-  () => props.round,
-  (newRound) => {
-    const scoresMap: Record<string, Record<number, number | null>> = {};
-    for (const team of newRound.teams ?? []) {
-      scoresMap[team.teamId] = {};
-    }
-    for (const score of newRound.scores ?? []) {
-      if (!scoresMap[score.teamId]) scoresMap[score.teamId] = {};
-      scoresMap[score.teamId][score.holeNumber] = score.score;
-    }
-    localScores.value = scoresMap;
-    markAsPristine();
-  },
-  { immediate: true, deep: true },
-);
 
 watch(tiedTeamIds, (newTies) => emit('update-ties', newTies), { immediate: true });
 
