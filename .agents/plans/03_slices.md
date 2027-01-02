@@ -31,10 +31,10 @@ approved_by_human: true
 - **Type**: AFK
 - **Blocked by**: Slice 2
 - **Acceptance criteria**:
-  - [ ] `AddMembersModal.vue` and `CreateGolferModal.vue` use native HTML `<dialog>` (`showModal()`, `::backdrop`, Escape dismissal) with `@lucide/vue` icons and Tailwind v4 styling.
-  - [ ] `GroupsIndexView.vue`, `CreateGroupView.vue`, `GroupDetailView.vue`, `GroupYearEndReport.vue`, `GroupInfoCard.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`, `GroupYearReportsSection.vue`, and `FinancialEditorCard.vue` are migrated to Tailwind v4 + `@lucide/vue`.
-  - [ ] Zero `bi-` icon classes or `data-bs-` attributes remain in `src/views/Groups/**`.
-  - [ ] `test`, `check:types`, `lint:oxlint`, and `build` pass cleanly.
+  - [x] `AddMembersModal.vue` and `CreateGolferModal.vue` use native HTML `<dialog>` (`showModal()`, `::backdrop`, Escape dismissal) with `@lucide/vue` icons and Tailwind v4 styling.
+  - [x] `GroupsIndexView.vue`, `CreateGroupView.vue`, `GroupDetailView.vue`, `GroupYearEndReport.vue`, `GroupInfoCard.vue`, `GroupMembersCard.vue`, `GroupRoundHistoryCard.vue`, `GroupYearReportsSection.vue`, and `FinancialEditorCard.vue` are migrated to Tailwind v4 + `@lucide/vue`.
+  - [x] Zero `bi-` icon classes or `data-bs-` attributes remain in `src/views/Groups/**`.
+  - [x] `test`, `check:types`, `lint:oxlint`, and `build` pass cleanly.
 
 ## Slice 4: Rounds Views, Remove Bootstrap, Enable Preflight & Docs Sync
 - **Type**: AFK

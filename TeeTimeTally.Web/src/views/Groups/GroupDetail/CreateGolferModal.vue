@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { X } from '@lucide/vue';
 import * as golfersApi from '@/api/golfers';
 import { getErrorMessage } from '@/lib/api';
 import type { Golfer } from '@/models';
 
 const emit = defineEmits<{ (e: 'golferCreated', golfer: Golfer): void; (e: 'close'): void }>();
 
-const isOpen = ref(false);
+const dialogRef = ref<HTMLDialogElement | null>(null);
 const fullName = ref('');
 const email = ref('');
 const isCreating = ref(false);
@@ -38,46 +39,55 @@ function openModal() {
   fullName.value = '';
   email.value = '';
   error.value = null;
-  isOpen.value = true;
+  dialogRef.value?.showModal();
 }
 
 function closeModal() {
-  isOpen.value = false;
+  dialogRef.value?.close();
   emit('close');
+}
+
+function handleBackdropClick(event: MouseEvent) {
+  if (event.target === dialogRef.value) {
+    closeModal();
+  }
 }
 
 defineExpose({ openModal, closeModal });
 </script>
 
 <template>
-  <div v-if="isOpen" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.55); z-index: 1060;">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header" style="background-color: var(--augusta-pine); color: #fff;">
-          <h5 class="modal-title">Create New Golfer</h5>
-          <button type="button" class="btn-close btn-close-white" @click="closeModal"></button>
-        </div>
-        <form @submit.prevent="handleCreate">
-          <div class="modal-body">
-            <div class="mb-3">
-              <label for="newGolferName" class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
-              <input id="newGolferName" v-model.trim="fullName" type="text" class="form-control" required />
-            </div>
-            <div class="mb-3">
-              <label for="newGolferEmail" class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
-              <input id="newGolferEmail" v-model.trim="email" type="email" class="form-control" required />
-            </div>
-            <div v-if="error" class="alert alert-danger py-2 small mb-0">{{ error }}</div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary rounded-pill" @click="closeModal">Cancel</button>
-            <button type="submit" class="btn btn-primary rounded-pill px-4" :disabled="isCreating">
-              <span v-if="isCreating" class="spinner-border spinner-border-sm me-1"></span>
-              {{ isCreating ? 'Creating...' : 'Create Golfer' }}
-            </button>
-          </div>
-        </form>
-      </div>
+  <dialog
+    ref="dialogRef"
+    class="dialog-augusta"
+    @cancel.prevent="closeModal"
+    @click="handleBackdropClick"
+  >
+    <div class="flex items-center justify-between bg-[var(--augusta-pine)] px-5 py-3 text-white">
+      <h3 class="m-0 text-lg font-semibold">Create New Golfer</h3>
+      <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeModal">
+        <X class="h-5 w-5" />
+      </button>
     </div>
-  </div>
+    <form @submit.prevent="handleCreate">
+      <div class="p-5">
+        <div class="mb-4">
+          <label for="newGolferName" class="label-augusta">Full Name <span class="text-red-600">*</span></label>
+          <input id="newGolferName" v-model.trim="fullName" type="text" class="input-augusta" required />
+        </div>
+        <div class="mb-2">
+          <label for="newGolferEmail" class="label-augusta">Email <span class="text-red-600">*</span></label>
+          <input id="newGolferEmail" v-model.trim="email" type="email" class="input-augusta" required />
+        </div>
+        <div v-if="error" class="alert-augusta-danger mt-3 py-2 text-sm">{{ error }}</div>
+      </div>
+      <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
+        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeModal">Cancel</button>
+        <button type="submit" class="btn-augusta rounded-full px-5" :disabled="isCreating">
+          <span v-if="isCreating" class="spinner-augusta spinner-augusta-sm"></span>
+          <span>{{ isCreating ? 'Creating...' : 'Create Golfer' }}</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
 </template>

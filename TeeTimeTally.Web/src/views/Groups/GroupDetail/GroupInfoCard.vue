@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
+import { Info, Pencil } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -78,44 +79,54 @@ function cancelEditing() {
 </script>
 
 <template>
-  <div class="card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-info-circle me-2"></i>Group Information</span>
-      <button v-if="!isEditing && canEditGroup" class="btn btn-sm btn-light rounded-pill px-3" @click="startEditing">
-        <i class="bi bi-pencil me-1"></i>Edit
+  <div class="card-augusta mb-5">
+    <div class="card-augusta-header">
+      <span class="flex items-center gap-2">
+        <Info class="h-4 w-4" />
+        <span>Group Information</span>
+      </span>
+      <button
+        v-if="!isEditing && canEditGroup"
+        type="button"
+        class="btn-augusta-light-outline rounded-full px-3"
+        @click="startEditing"
+      >
+        <Pencil class="h-3.5 w-3.5" />
+        <span>Edit</span>
       </button>
     </div>
-    <div class="card-body">
-      <div v-if="!isEditing" class="row g-2">
-        <div class="col-md-6">
-          <p class="mb-2"><strong>Name:</strong> {{ props.group.name }}</p>
-          <p class="mb-0"><strong>Default Course:</strong> {{ props.defaultCourseName }}</p>
+    <div class="card-augusta-body">
+      <div v-if="!isEditing" class="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
+        <div class="space-y-1.5">
+          <p class="m-0"><strong>Name:</strong> {{ props.group.name }}</p>
+          <p class="m-0"><strong>Default Course:</strong> {{ props.defaultCourseName }}</p>
         </div>
-        <div class="col-md-6">
-          <p class="mb-2"><strong>Created:</strong> {{ formatDate(props.group.createdAt) }}</p>
-          <p class="mb-0"><strong>Updated:</strong> {{ new Date(props.group.updatedAt).toLocaleString() }}</p>
+        <div class="space-y-1.5">
+          <p class="m-0"><strong>Created:</strong> {{ formatDate(props.group.createdAt) }}</p>
+          <p class="m-0"><strong>Updated:</strong> {{ new Date(props.group.updatedAt).toLocaleString() }}</p>
         </div>
       </div>
 
       <form v-else @submit.prevent="saveChanges">
-        <div class="mb-3">
-          <label for="editGroupName" class="form-label fw-semibold">Group Name</label>
-          <input id="editGroupName" v-model="newGroupName" type="text" class="form-control" required />
+        <div class="mb-4">
+          <label for="editGroupName" class="label-augusta">Group Name</label>
+          <input id="editGroupName" v-model="newGroupName" type="text" class="input-augusta" required />
         </div>
-        <div class="mb-3">
-          <label for="editDefaultCourse" class="form-label fw-semibold">Default Course</label>
-          <select id="editDefaultCourse" v-model="newDefaultCourseId" class="form-select">
+        <div class="mb-4">
+          <label for="editDefaultCourse" class="label-augusta">Default Course</label>
+          <select id="editDefaultCourse" v-model="newDefaultCourseId" class="select-augusta">
             <option :value="null">None</option>
             <option v-for="course in availableCourses" :key="course.id" :value="course.id">
               {{ course.name }}
             </option>
           </select>
         </div>
-        <div v-if="saveError" class="alert alert-danger">{{ saveError }}</div>
-        <div class="d-flex justify-content-end gap-2">
-          <button type="button" class="btn btn-outline-secondary rounded-pill px-3" @click="cancelEditing">Cancel</button>
-          <button type="submit" class="btn btn-primary rounded-pill px-3" :disabled="isSaving">
-            <span v-if="isSaving" class="spinner-border spinner-border-sm me-1"></span>Save Changes
+        <div v-if="saveError" class="alert-augusta-danger mb-4">{{ saveError }}</div>
+        <div class="flex justify-end gap-2">
+          <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="cancelEditing">Cancel</button>
+          <button type="submit" class="btn-augusta rounded-full px-4" :disabled="isSaving">
+            <span v-if="isSaving" class="spinner-augusta spinner-augusta-sm"></span>
+            <span>Save Changes</span>
           </button>
         </div>
       </form>

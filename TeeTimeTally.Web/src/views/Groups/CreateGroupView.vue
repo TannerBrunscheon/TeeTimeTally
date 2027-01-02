@@ -94,56 +94,54 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="row justify-content-center mb-5">
-    <div class="col-md-9 col-lg-7">
-      <div class="card shadow-sm">
-        <div class="card-header py-3">
-          <h4 class="mb-0">Create New Group</h4>
-        </div>
-        <div class="card-body p-4">
-          <form @submit.prevent="handleSubmit">
-            <div class="mb-3">
-              <label for="groupName" class="form-label fw-semibold">Group Name <span class="text-danger">*</span></label>
-              <input id="groupName" v-model.trim="groupName" type="text" class="form-control" required />
-            </div>
+  <div class="mx-auto mb-8 max-w-2xl">
+    <div class="card-augusta">
+      <div class="card-augusta-header py-3.5">
+        <h1 class="m-0 text-xl font-bold text-white">Create New Group</h1>
+      </div>
+      <div class="card-augusta-body p-6">
+        <form @submit.prevent="handleSubmit">
+          <div class="mb-4">
+            <label for="groupName" class="label-augusta">Group Name <span class="text-red-600">*</span></label>
+            <input id="groupName" v-model.trim="groupName" type="text" class="input-augusta" required />
+          </div>
 
-            <div class="mb-3">
-              <label for="defaultCourse" class="form-label fw-semibold">Default Course (Optional)</label>
-              <select id="defaultCourse" v-model="defaultCourseId" class="form-select">
-                <option :value="null">None</option>
-                <option v-if="isLoadingCourses" disabled>Loading courses...</option>
-                <option v-for="course in availableCourses" :key="course.id" :value="course.id">
-                  {{ course.name }}
-                </option>
-              </select>
-            </div>
+          <div class="mb-4">
+            <label for="defaultCourse" class="label-augusta">Default Course (Optional)</label>
+            <select id="defaultCourse" v-model="defaultCourseId" class="select-augusta">
+              <option :value="null">None</option>
+              <option v-if="isLoadingCourses" disabled>Loading courses...</option>
+              <option v-for="course in availableCourses" :key="course.id" :value="course.id">
+                {{ course.name }}
+              </option>
+            </select>
+          </div>
 
-            <div class="mb-3 form-check">
-              <input id="includeFinancials" v-model="includeFinancials" type="checkbox" class="form-check-input" />
-              <label class="form-check-label" for="includeFinancials">Include Initial Financial Configuration</label>
-            </div>
+          <label class="mb-4 flex cursor-pointer items-center gap-2 text-sm text-[var(--clubhouse-ink)]">
+            <input v-model="includeFinancials" type="checkbox" class="h-4 w-4 accent-[var(--augusta-green)]" />
+            <span>Include Initial Financial Configuration</span>
+          </label>
 
-            <div v-if="includeFinancials" class="mb-3">
-              <FinancialEditorCard
-                mode="createForm"
-                :initial-values-for-create="defaultFinancialsForCreate"
-                @config-changed="handleFinancialConfigChange"
-              />
-            </div>
+          <div v-if="includeFinancials" class="mb-4">
+            <FinancialEditorCard
+              mode="createForm"
+              :initial-values-for-create="defaultFinancialsForCreate"
+              @config-changed="handleFinancialConfigChange"
+            />
+          </div>
 
-            <div v-if="submissionError" class="alert alert-danger mt-3">{{ submissionError }}</div>
+          <div v-if="submissionError" class="alert-augusta-danger mt-4">{{ submissionError }}</div>
 
-            <div class="d-flex justify-content-end gap-2 mt-4">
-              <button type="button" class="btn btn-outline-secondary rounded-pill px-4" @click="router.back()">
-                Cancel
-              </button>
-              <button type="submit" class="btn btn-primary rounded-pill px-4" :disabled="!canSubmit">
-                <span v-if="isSubmitting" class="spinner-border spinner-border-sm me-2"></span>
-                {{ isSubmitting ? 'Creating...' : 'Create Group' }}
-              </button>
-            </div>
-          </form>
-        </div>
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" class="btn-augusta-secondary rounded-full px-5" @click="router.back()">
+              Cancel
+            </button>
+            <button type="submit" class="btn-augusta rounded-full px-5" :disabled="!canSubmit">
+              <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
+              <span>{{ isSubmitting ? 'Creating...' : 'Create Group' }}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

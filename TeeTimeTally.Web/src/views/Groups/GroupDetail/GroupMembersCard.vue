@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { UserCheck, UserMinus, UserPlus, Users, UserX, X } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { usePagination } from '@/composables/usePagination';
@@ -17,6 +18,8 @@ const emit = defineEmits<{ (e: 'membersUpdated'): void }>();
 
 const currentUser = useCurrentUserStore();
 const addMembersModalRef = ref<InstanceType<typeof AddMembersModal> | null>(null);
+const removeDialogRef = ref<HTMLDialogElement | null>(null);
+const scorerDialogRef = ref<HTMLDialogElement | null>(null);
 
 const isManaging = ref(false);
 const actionError = ref<string | null>(null);
@@ -45,13 +48,33 @@ function openAddMembersModal() {
   addMembersModalRef.value?.openModal();
 }
 
+function openRemoveDialog(member: GroupMember) {
+  memberToRemove.value = member;
+  removeDialogRef.value?.showModal();
+}
+
+function closeRemoveDialog() {
+  removeDialogRef.value?.close();
+  memberToRemove.value = null;
+}
+
+function openScorerDialog(member: GroupMember) {
+  memberToToggleScorer.value = member;
+  scorerDialogRef.value?.showModal();
+}
+
+function closeScorerDialog() {
+  scorerDialogRef.value?.close();
+  memberToToggleScorer.value = null;
+}
+
 async function confirmRemoveMember() {
   if (!memberToRemove.value) return;
   isManaging.value = true;
   actionError.value = null;
   try {
     await groupsApi.removeGolfersFromGroup(props.group.id, [memberToRemove.value.golferId]);
-    memberToRemove.value = null;
+    closeRemoveDialog();
     emit('membersUpdated');
   } catch (err) {
     actionError.value = getErrorMessage(err, 'Failed to remove member.');
@@ -70,7 +93,7 @@ async function confirmToggleScorer() {
       memberToToggleScorer.value.golferId,
       !memberToToggleScorer.value.isScorer,
     );
-    memberToToggleScorer.value = null;
+    closeScorerDialog();
     emit('membersUpdated');
   } catch (err) {
     actionError.value = getErrorMessage(err, 'Failed to update scorer status.');
@@ -81,48 +104,64 @@ async function confirmToggleScorer() {
 </script>
 
 <template>
-  <div class="card shadow-sm mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <span><i class="bi bi-people-fill me-2"></i>Group Members ({{ props.groupMembers.length }})</span>
-      <button v-if="canManageMembers" class="btn btn-sm btn-light rounded-pill px-3" @click="openAddMembersModal">
-        <i class="bi bi-person-plus me-1"></i>Add Members
+  <div class="card-augusta mb-5">
+    <div class="card-augusta-header">
+      <span class="flex items-center gap-2">
+        <Users class="h-4 w-4" />
+        <span>Group Members ({{ props.groupMembers.length }})</span>
+      </span>
+      <button
+        v-if="canManageMembers"
+        type="button"
+        class="btn-augusta-light-outline rounded-full px-3"
+        @click="openAddMembersModal"
+      >
+        <UserPlus class="h-3.5 w-3.5" />
+        <span>Add Members</span>
       </button>
     </div>
 
-    <div class="card-body">
-      <div v-if="actionError" class="alert alert-danger py-2 small">{{ actionError }}</div>
+    <div class="card-augusta-body">
+      <div v-if="actionError" class="alert-augusta-danger mb-3 py-2 text-sm">{{ actionError }}</div>
 
-      <div v-if="props.groupMembers.length === 0" class="alert alert-light border mb-0">
+      <div
+        v-if="props.groupMembers.length === 0"
+        class="rounded-lg border border-[var(--clubhouse-border)] py-6 text-center text-sm text-slate-600"
+      >
         No members in this group yet.
       </div>
 
-      <ul v-else class="list-group list-group-flush">
+      <ul v-else class="m-0 list-none divide-y divide-[var(--clubhouse-border)] p-0">
         <li
           v-for="member in pagedMembers"
           :key="member.golferId"
-          class="list-group-item d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 px-0"
+          class="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
         >
-          <div>
+          <div class="text-sm">
             <strong>{{ member.fullName }}</strong>
-            <span class="text-muted small ms-2">{{ member.email }}</span>
-            <span v-if="member.isScorer" class="text-muted small ms-2">&middot; Scorer</span>
+            <span class="ml-2 text-slate-500">{{ member.email }}</span>
+            <span v-if="member.isScorer" class="ml-2 text-slate-500">&middot; Scorer</span>
           </div>
 
-          <div v-if="canManageMembers && member.golferId !== currentUser.profile?.id" class="d-flex gap-2">
+          <div v-if="canManageMembers && member.golferId !== currentUser.profile?.id" class="flex gap-2">
             <button
-              class="btn btn-sm btn-outline-primary rounded-pill"
+              type="button"
+              class="btn-augusta-outline btn-augusta-sm rounded-full"
               :disabled="isManaging"
-              @click="memberToToggleScorer = member"
+              @click="openScorerDialog(member)"
             >
-              <i :class="member.isScorer ? 'bi bi-person-dash me-1' : 'bi bi-person-check me-1'"></i>
-              {{ member.isScorer ? 'Demote' : 'Make Scorer' }}
+              <UserMinus v-if="member.isScorer" class="h-3.5 w-3.5" />
+              <UserCheck v-else class="h-3.5 w-3.5" />
+              <span>{{ member.isScorer ? 'Demote' : 'Make Scorer' }}</span>
             </button>
             <button
-              class="btn btn-sm btn-outline-danger rounded-pill"
+              type="button"
+              class="btn-augusta-danger-outline btn-augusta-sm rounded-full"
               :disabled="isManaging"
-              @click="memberToRemove = member"
+              @click="openRemoveDialog(member)"
             >
-              <i class="bi bi-person-x me-1"></i>Remove
+              <UserX class="h-3.5 w-3.5" />
+              <span>Remove</span>
             </button>
           </div>
         </li>
@@ -145,47 +184,49 @@ async function confirmToggleScorer() {
     @members-added="emit('membersUpdated')"
   />
 
-  <!-- Remove Member Modal -->
-  <div v-if="memberToRemove" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.45);">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header bg-danger text-white">
-          <h5 class="modal-title">Remove Member</h5>
-          <button type="button" class="btn-close btn-close-white" @click="memberToRemove = null"></button>
-        </div>
-        <div class="modal-body">
-          Remove <strong>{{ memberToRemove.fullName }}</strong> from this group?
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary rounded-pill" @click="memberToRemove = null">Cancel</button>
-          <button type="button" class="btn btn-danger rounded-pill" :disabled="isManaging" @click="confirmRemoveMember">
-            <span v-if="isManaging" class="spinner-border spinner-border-sm me-1"></span>Remove
-          </button>
-        </div>
+  <!-- Native <dialog>: Remove Member -->
+  <dialog ref="removeDialogRef" class="dialog-augusta" @cancel.prevent="closeRemoveDialog">
+    <div v-if="memberToRemove">
+      <div class="flex items-center justify-between bg-red-600 px-5 py-3 text-white">
+        <h3 class="m-0 text-lg font-semibold">Remove Member</h3>
+        <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeRemoveDialog">
+          <X class="h-5 w-5" />
+        </button>
+      </div>
+      <div class="p-5 text-sm">
+        Remove <strong>{{ memberToRemove.fullName }}</strong> from this group?
+      </div>
+      <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
+        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeRemoveDialog">Cancel</button>
+        <button type="button" class="btn-augusta-danger rounded-full px-4" :disabled="isManaging" @click="confirmRemoveMember">
+          <span v-if="isManaging" class="spinner-augusta spinner-augusta-sm"></span>
+          <span>Remove</span>
+        </button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- Toggle Scorer Modal -->
-  <div v-if="memberToToggleScorer" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.45);">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header" style="background-color: var(--augusta-green); color: #fff;">
-          <h5 class="modal-title">Change Scorer Status</h5>
-          <button type="button" class="btn-close btn-close-white" @click="memberToToggleScorer = null"></button>
-        </div>
-        <div class="modal-body">
-          {{ memberToToggleScorer.isScorer ? 'Demote' : 'Promote' }}
-          <strong>{{ memberToToggleScorer.fullName }}</strong>
-          to {{ memberToToggleScorer.isScorer ? 'a regular member' : 'a Scorer' }} for this group?
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary rounded-pill" @click="memberToToggleScorer = null">Cancel</button>
-          <button type="button" class="btn btn-primary rounded-pill" :disabled="isManaging" @click="confirmToggleScorer">
-            <span v-if="isManaging" class="spinner-border spinner-border-sm me-1"></span>Confirm
-          </button>
-        </div>
+  <!-- Native <dialog>: Toggle Scorer -->
+  <dialog ref="scorerDialogRef" class="dialog-augusta" @cancel.prevent="closeScorerDialog">
+    <div v-if="memberToToggleScorer">
+      <div class="card-augusta-header">
+        <h3 class="m-0 text-lg font-semibold text-white">Change Scorer Status</h3>
+        <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeScorerDialog">
+          <X class="h-5 w-5" />
+        </button>
+      </div>
+      <div class="p-5 text-sm">
+        {{ memberToToggleScorer.isScorer ? 'Demote' : 'Promote' }}
+        <strong>{{ memberToToggleScorer.fullName }}</strong>
+        to {{ memberToToggleScorer.isScorer ? 'a regular member' : 'a Scorer' }} for this group?
+      </div>
+      <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
+        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeScorerDialog">Cancel</button>
+        <button type="button" class="btn-augusta rounded-full px-4" :disabled="isManaging" @click="confirmToggleScorer">
+          <span v-if="isManaging" class="spinner-augusta spinner-augusta-sm"></span>
+          <span>Confirm</span>
+        </button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
