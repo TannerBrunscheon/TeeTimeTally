@@ -5,8 +5,10 @@ import * as adminApi from '@/api/admin';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
 import type { AdminGolferItem } from '@/models';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 const currentUser = useCurrentUserStore();
+const confirmDialogRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 
 const golfers = ref<AdminGolferItem[]>([]);
 const searchTerm = ref('');
@@ -29,9 +31,13 @@ async function loadGolfers() {
 
 async function toggleAdmin(golfer: AdminGolferItem) {
   const nextAdmin = !golfer.isSystemAdmin;
-  if (!window.confirm(`${nextAdmin ? 'Promote' : 'Remove System Admin from'} ${golfer.fullName}?`)) {
-    return;
-  }
+  const confirmed = await confirmDialogRef.value?.ask({
+    title: nextAdmin ? 'Promote to System Admin' : 'Remove System Admin',
+    message: `${nextAdmin ? 'Promote' : 'Remove System Admin from'} ${golfer.fullName}?`,
+    confirmLabel: nextAdmin ? 'Promote' : 'Remove Admin',
+    destructive: !nextAdmin,
+  });
+  if (!confirmed) return;
   busyId.value = golfer.id;
   error.value = null;
   try {
@@ -45,9 +51,13 @@ async function toggleAdmin(golfer: AdminGolferItem) {
 }
 
 async function deactivate(golfer: AdminGolferItem) {
-  if (!window.confirm(`Deactivate ${golfer.fullName}? They will not be able to access TeeTimeTally until restored.`)) {
-    return;
-  }
+  const confirmed = await confirmDialogRef.value?.ask({
+    title: 'Deactivate Golfer',
+    message: `Deactivate ${golfer.fullName}? They will not be able to access TeeTimeTally until restored.`,
+    confirmLabel: 'Deactivate',
+    destructive: true,
+  });
+  if (!confirmed) return;
   busyId.value = golfer.id;
   error.value = null;
   try {
@@ -203,5 +213,7 @@ onMounted(loadGolfers);
         </div>
       </div>
     </div>
+
+    <ConfirmDialog ref="confirmDialogRef" />
   </div>
 </template>

@@ -55,6 +55,9 @@ async function handleProfileUpdate() {
             v-if="currentUser.profileImage"
             :src="currentUser.profileImage"
             alt="Profile"
+            width="40"
+            height="40"
+            decoding="async"
             class="h-10 w-10 rounded-full object-cover"
             style="border: 2px solid var(--masters-gold);"
           />
@@ -75,6 +78,7 @@ async function handleProfileUpdate() {
                   id="fullNameInput"
                   v-model="editableFullName"
                   type="text"
+                  autocomplete="name"
                   class="input-augusta"
                   :disabled="currentUser.isUpdatingProfile"
                   required
@@ -82,26 +86,28 @@ async function handleProfileUpdate() {
               </div>
             </div>
 
-            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <span class="label-augusta m-0">Email</span>
-              <p class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ user.email }}</p>
-            </div>
-
-            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <span class="label-augusta m-0">Role</span>
-              <div class="text-sm text-[var(--clubhouse-ink)] sm:col-span-3">
-                <span v-if="user.isSystemAdmin">System Admin</span>
-                <span v-else-if="user.scorerGroupIds.length > 0">
-                  Group Scorer ({{ user.scorerGroupIds.length }} group{{ user.scorerGroupIds.length === 1 ? '' : 's' }})
-                </span>
-                <span v-else>Standard User</span>
+            <dl class="m-0 space-y-4">
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <dt class="label-augusta m-0">Email</dt>
+                <dd class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ user.email }}</dd>
               </div>
-            </div>
 
-            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
-              <span class="label-augusta m-0">Joined</span>
-              <p class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ formattedCreatedAt }}</p>
-            </div>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <dt class="label-augusta m-0">Role</dt>
+                <dd class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">
+                  <span v-if="user.isSystemAdmin">System Admin</span>
+                  <span v-else-if="user.scorerGroupIds.length > 0">
+                    Group Scorer ({{ user.scorerGroupIds.length }} group{{ user.scorerGroupIds.length === 1 ? '' : 's' }})
+                  </span>
+                  <span v-else>Standard User</span>
+                </dd>
+              </div>
+
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <dt class="label-augusta m-0">Joined</dt>
+                <dd class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ formattedCreatedAt }}</dd>
+              </div>
+            </dl>
 
             <hr class="my-5 border-0 border-t border-[var(--clubhouse-border)]" />
 

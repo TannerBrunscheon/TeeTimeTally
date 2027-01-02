@@ -30,7 +30,7 @@ const memberToToggleScorer = ref<GroupMember | null>(null);
 const canManageMembers = computed(() => currentUser.isScorerFor(props.group.id));
 
 const sortedMembers = computed(() =>
-  [...props.groupMembers].sort((a, b) =>
+  props.groupMembers.toSorted((a, b) =>
     a.fullName.localeCompare(b.fullName, undefined, { sensitivity: 'base' }),
   ),
 );
@@ -185,7 +185,7 @@ async function confirmToggleScorer() {
   />
 
   <!-- Native <dialog>: Remove Member -->
-  <dialog ref="removeDialogRef" class="dialog-augusta" @cancel.prevent="closeRemoveDialog">
+  <dialog ref="removeDialogRef" class="dialog-augusta" closedby="any" @cancel.prevent="closeRemoveDialog">
     <div v-if="memberToRemove">
       <div class="flex items-center justify-between bg-red-600 px-5 py-3 text-white">
         <h3 class="m-0 text-lg font-semibold">Remove Member</h3>
@@ -207,7 +207,7 @@ async function confirmToggleScorer() {
   </dialog>
 
   <!-- Native <dialog>: Toggle Scorer -->
-  <dialog ref="scorerDialogRef" class="dialog-augusta" @cancel.prevent="closeScorerDialog">
+  <dialog ref="scorerDialogRef" class="dialog-augusta" closedby="any" @cancel.prevent="closeScorerDialog">
     <div v-if="memberToToggleScorer">
       <div class="card-augusta-header">
         <h3 class="m-0 text-lg font-semibold text-white">Change Scorer Status</h3>

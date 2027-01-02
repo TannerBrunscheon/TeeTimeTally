@@ -8,7 +8,7 @@ const props = defineProps<{ round: GetRoundByIdResponse }>();
 
 const sortedPayouts = computed(() =>
   props.round.playerPayouts
-    ? [...props.round.playerPayouts].sort((a, b) => b.totalWinnings - a.totalWinnings)
+    ? props.round.playerPayouts.toSorted((a, b) => b.totalWinnings - a.totalWinnings)
     : [],
 );
 

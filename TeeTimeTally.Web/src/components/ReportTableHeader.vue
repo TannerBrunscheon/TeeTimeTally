@@ -10,32 +10,30 @@ const props = defineProps<{
   cellClass?: string;
 }>();
 
+const isSorted = computed(() => props.sortBy === props.sortKey);
+const ariaSort = computed<'ascending' | 'descending' | undefined>(() => {
+  if (!isSorted.value) return undefined;
+  return props.sortDir === 'asc' ? 'ascending' : 'descending';
+});
+
 function onClick() {
   props.toggleSort(props.sortKey);
 }
-
-const ariaSort = computed(() => {
-  if (props.sortBy === props.sortKey) return props.sortDir === 'asc' ? 'ascending' : 'descending';
-  return 'none';
-});
 </script>
 
 <template>
-  <th
-    :class="props.cellClass"
-    role="button"
-    tabindex="0"
-    :aria-label="`Sort by ${props.label}`"
-    :aria-sort="ariaSort"
-    class="cursor-pointer select-none"
-    @click="onClick"
-    @keydown.enter.prevent="onClick"
-    @keydown.space.prevent="onClick"
-  >
-    <span>{{ props.label }}</span>
-    <span aria-hidden="true" class="ml-1.5 text-[0.9em]">
-      <span v-if="props.sortBy === props.sortKey">{{ props.sortDir === 'asc' ? '▲' : '▼' }}</span>
-      <span v-else class="opacity-30">▲</span>
-    </span>
+  <th scope="col" :class="props.cellClass" :aria-sort="ariaSort">
+    <button
+      type="button"
+      class="inline-flex w-full cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left font-semibold text-inherit"
+      aria-description="Sortable"
+      @click="onClick"
+    >
+      <span>{{ props.label }}</span>
+      <span aria-hidden="true" class="text-[0.85em]">
+        <span v-if="isSorted">{{ props.sortDir === 'asc' ? '▲' : '▼' }}</span>
+        <span v-else class="opacity-30">▲</span>
+      </span>
+    </button>
   </th>
 </template>

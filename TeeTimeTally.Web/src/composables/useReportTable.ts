@@ -13,6 +13,8 @@ export type ReportSortKey =
   | 'avg'
   | 'median';
 
+const textCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export function useReportTable(report: Ref<GroupYearEndReportResponse | null>) {
   const sortBy = ref<ReportSortKey>('timesPlayed');
   const sortDir = ref<'asc' | 'desc'>('desc');
@@ -38,12 +40,11 @@ export function useReportTable(report: Ref<GroupYearEndReportResponse | null>) {
 
   const sortedPlayers = computed<PlayerYearStats[]>(() => {
     if (!report.value) return [];
-    const arr = [...report.value.players];
     const dir = sortDir.value === 'asc' ? 1 : -1;
-    arr.sort((a, b) => {
+    return report.value.players.toSorted((a, b) => {
       switch (sortBy.value) {
         case 'fullName':
-          return a.fullName.localeCompare(b.fullName) * dir;
+          return textCollator.compare(a.fullName, b.fullName) * dir;
         case 'timesPlayed':
           return (a.timesPlayed - b.timesPlayed) * dir;
         case 'wins':
@@ -64,7 +65,6 @@ export function useReportTable(report: Ref<GroupYearEndReportResponse | null>) {
           return 0;
       }
     });
-    return arr;
   });
 
   return { sortBy, sortDir, toggleSort, displayedNet, displayedNetPerRound, sortedPlayers };

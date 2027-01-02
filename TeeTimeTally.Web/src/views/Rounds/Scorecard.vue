@@ -153,7 +153,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
       </div>
     </div>
 
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Round scorecard">
       <table
         class="scorecard-table w-full border-collapse text-center text-sm tabular-nums"
         @keydown.enter.prevent="saveAllChanges"
@@ -169,7 +169,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(team, teamIndex) in round.teams" :key="team.teamId">
+          <tr v-for="team in round.teams" :key="team.teamId">
             <td class="sticky-col bg-white text-left">
               <div class="font-bold text-[var(--augusta-green)]">{{ team.teamNameOrNumber }}</div>
               <small class="text-xs text-slate-500">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
@@ -179,9 +179,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
                 type="number"
                 inputmode="numeric"
                 class="score-input"
+                :aria-label="`${team.teamNameOrNumber}, hole ${holeNumber}`"
                 :value="getScore(team.teamId, holeNumber)"
                 :readonly="readonly"
-                :tabindex="teamIndex * 18 + holeNumber"
                 min="1"
                 @input="onScoreInput(team.teamId, holeNumber, $event)"
               />
@@ -192,9 +192,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
                 type="number"
                 inputmode="numeric"
                 class="score-input"
+                :aria-label="`${team.teamNameOrNumber}, hole ${holeNumber + 9}`"
                 :value="getScore(team.teamId, holeNumber + 9)"
                 :readonly="readonly"
-                :tabindex="teamIndex * 18 + holeNumber + 9"
                 min="1"
                 @input="onScoreInput(team.teamId, holeNumber + 9, $event)"
               />
