@@ -18,10 +18,10 @@
 :root {
   color-scheme: light dark;
 
-  --augusta-green: light-dark(#006747, #0a7a56);
+  --augusta-green: light-dark(#006747, #006747);
   --augusta-pine: light-dark(#004b34, #064f38);
   --augusta-sage: light-dark(#e8f1ec, #1e3128);
-  --augusta-text: light-dark(#006747, #5ad6a8);
+  --augusta-text: light-dark(#006747, #35a87a);
   --augusta-pine-text: light-dark(#004b34, #c9eadb);
   --masters-gold: #f2c75c;
   --masters-gold-deep: light-dark(#c99728, #e5b742);
@@ -441,9 +441,9 @@
     font-size: 0.9rem;
   }
   .table-augusta thead th {
-    background-color: var(--augusta-sage);
-    color: var(--augusta-pine-text);
-    border-bottom: 2px solid var(--augusta-green);
+    background-color: var(--clubhouse-surface-muted);
+    color: var(--clubhouse-ink);
+    border-bottom: 1px solid var(--clubhouse-border);
     font-weight: 600;
     padding: 0.65rem 0.75rem;
     text-align: left;
@@ -452,6 +452,9 @@
     padding: 0.65rem 0.75rem;
     border-bottom: 1px solid var(--clubhouse-border);
     vertical-align: middle;
+  }
+  .table-augusta tbody tr:last-child td {
+    border-bottom: none;
   }
   .table-augusta tbody tr:hover {
     background-color: var(--clubhouse-hover-row);
