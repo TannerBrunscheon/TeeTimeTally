@@ -41,13 +41,13 @@ async function handleSubmit() {
   <div class="mx-auto max-w-xl">
     <div class="card-augusta">
       <div class="card-augusta-header py-3.5">
-        <h1 class="m-0 text-xl font-bold text-white">Create New Golf Course</h1>
+        <h1 class="m-0 text-xl font-bold text-[var(--clubhouse-ink)]">Create New Golf Course</h1>
       </div>
       <div class="card-augusta-body p-6">
         <form @submit.prevent="handleSubmit">
           <div class="mb-4">
             <label for="courseName" class="label-augusta">
-              Course Name <span class="text-red-600">*</span>
+              Course Name <span class="text-[var(--clubhouse-danger-text)]">*</span>
             </label>
             <input
               id="courseName"
@@ -61,7 +61,7 @@ async function handleSubmit() {
 
           <div class="mb-4">
             <label for="cthHoleNumber" class="label-augusta">
-              Closest to the Hole (CTH) # <span class="text-red-600">*</span>
+              Closest to the Hole (CTH) # <span class="text-[var(--clubhouse-danger-text)]">*</span>
             </label>
             <input
               id="cthHoleNumber"
@@ -73,16 +73,16 @@ async function handleSubmit() {
               max="18"
               placeholder="1–18"
             />
-            <p class="mt-1 text-xs text-slate-500">The designated par-3 hole number for the CTH contest.</p>
+            <p class="mt-1 text-xs text-[var(--clubhouse-muted)]">The designated par-3 hole number for the CTH contest.</p>
           </div>
 
           <div v-if="error" class="alert-augusta-danger mb-4">{{ error }}</div>
 
           <div class="mt-6 flex justify-end gap-2">
-            <button type="button" class="btn-augusta-secondary rounded-full px-5" @click="router.back()">
+            <button type="button" class="btn-augusta-secondary px-5" @click="router.back()">
               Cancel
             </button>
-            <button type="submit" class="btn-augusta rounded-full px-5" :disabled="!isFormValid || isSubmitting">
+            <button type="submit" class="btn-augusta px-5" :disabled="!isFormValid || isSubmitting">
               <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
               <span>{{ isSubmitting ? 'Creating...' : 'Create Course' }}</span>
             </button>

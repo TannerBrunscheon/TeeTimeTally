@@ -49,17 +49,17 @@ watch(() => props.groupId, loadHistory);
   <div class="card-augusta mb-5">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Clock class="h-4 w-4" />
+        <Clock class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Round History</span>
       </span>
-      <span v-if="rounds.length > 0" class="text-xs opacity-80 tabular-nums">{{ rounds.length }} total</span>
+      <span v-if="rounds.length > 0" class="text-xs font-normal text-[var(--clubhouse-muted)] tabular-nums">{{ rounds.length }} total</span>
     </div>
     <div class="card-augusta-body">
       <div v-if="isLoading" class="flex justify-center py-6">
         <span class="spinner-augusta" role="status"></span>
       </div>
       <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
-      <div v-else-if="rounds.length === 0" class="py-4 text-center text-sm text-slate-500">
+      <div v-else-if="rounds.length === 0" class="py-4 text-center text-sm text-[var(--clubhouse-muted)]">
         No rounds played in this group yet.
       </div>
       <div v-else>

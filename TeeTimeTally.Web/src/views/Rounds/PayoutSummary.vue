@@ -43,12 +43,15 @@ const isBalanced = computed(
   <div class="card-augusta">
     <div class="card-augusta-header flex-wrap">
       <span class="flex items-center gap-2">
-        <Banknote class="h-4 w-4" />
+        <Banknote class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Payout Summary</span>
       </span>
-      <span class="flex items-center gap-1.5 text-xs font-normal text-white/95 tabular-nums">
+      <span
+        class="flex items-center gap-1.5 text-xs font-medium tabular-nums"
+        :class="isBalanced ? 'text-[var(--clubhouse-success-text)]' : 'text-[var(--clubhouse-warning-text)]'"
+      >
         <CheckCircle2 v-if="isBalanced" class="h-4 w-4" />
-        <AlertTriangle v-else class="h-4 w-4 text-[var(--masters-gold)]" />
+        <AlertTriangle v-else class="h-4 w-4" />
         <span>
           {{
             isBalanced
@@ -62,33 +65,33 @@ const isBalanced = computed(
     <div class="card-augusta-body">
       <div class="mb-4 grid grid-cols-2 gap-4 text-center tabular-nums md:grid-cols-4">
         <div>
-          <div class="text-xs text-slate-500">Total Pot</div>
-          <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ formatCurrency(round.totalPot) }}</div>
-          <div class="text-xs text-slate-500">
+          <div class="text-xs text-[var(--clubhouse-muted)]">Total Pot</div>
+          <div class="text-2xl font-bold text-[var(--augusta-text)]">{{ formatCurrency(round.totalPot) }}</div>
+          <div class="text-xs text-[var(--clubhouse-muted)]">
             {{ round.numPlayers }} &times; {{ formatCurrency(round.financials.originalBuyInAmount) }}
           </div>
         </div>
 
         <div>
-          <div class="text-xs text-slate-500">Skins Paid</div>
+          <div class="text-xs text-[var(--clubhouse-muted)]">Skins Paid</div>
           <div class="text-2xl font-bold">{{ formatCurrency(skinsPaid) }}</div>
-          <div class="text-xs text-slate-500">
+          <div class="text-xs text-[var(--clubhouse-muted)]">
             {{ formatCurrency(round.financials.perRoundCalculatedSkinValuePerHole) }} / hole
           </div>
         </div>
 
         <div>
-          <div class="text-xs text-slate-500">CTH Payout</div>
+          <div class="text-xs text-[var(--clubhouse-muted)]">CTH Payout</div>
           <div class="text-2xl font-bold">{{ formatCurrency(cthPaid) }}</div>
-          <div v-if="round.cthWinnerGolferName" class="truncate text-xs text-slate-500">
+          <div v-if="round.cthWinnerGolferName" class="truncate text-xs text-[var(--clubhouse-muted)]">
             {{ round.cthWinnerGolferName }}
           </div>
         </div>
 
         <div>
-          <div class="text-xs text-slate-500">Overall Winner(s)</div>
+          <div class="text-xs text-[var(--clubhouse-muted)]">Overall Winner(s)</div>
           <div class="text-2xl font-bold">{{ formatCurrency(overallPaid) }}</div>
-          <div class="text-xs text-slate-500">Low team score</div>
+          <div class="text-xs text-[var(--clubhouse-muted)]">Low team score</div>
         </div>
       </div>
 
@@ -108,13 +111,13 @@ const isBalanced = computed(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="payout in sortedPayouts" :key="payout.golferId" class="odd:bg-white even:bg-slate-50/50">
+            <tr v-for="payout in sortedPayouts" :key="payout.golferId" class="odd:bg-[var(--clubhouse-surface)] even:bg-[var(--clubhouse-surface-muted)]">
               <td class="font-medium">{{ payout.fullName }}</td>
-              <td class="text-xs text-slate-500">{{ payout.teamName }}</td>
+              <td class="text-xs text-[var(--clubhouse-muted)]">{{ payout.teamName }}</td>
               <td class="text-right">{{ formatCurrency(payout.breakdown.skinsWinnings) }}</td>
               <td class="text-right">{{ formatCurrency(payout.breakdown.cthWinnings) }}</td>
               <td class="text-right">{{ formatCurrency(payout.breakdown.overallWinnings) }}</td>
-              <td class="text-right font-bold text-[var(--augusta-green)]">{{ formatCurrency(payout.totalWinnings) }}</td>
+              <td class="text-right font-bold text-[var(--augusta-text)]">{{ formatCurrency(payout.totalWinnings) }}</td>
             </tr>
           </tbody>
           <tfoot>
@@ -123,7 +126,7 @@ const isBalanced = computed(
               <td class="text-right">{{ formatCurrency(skinsPaid) }}</td>
               <td class="text-right">{{ formatCurrency(cthPaid) }}</td>
               <td class="text-right">{{ formatCurrency(overallPaid) }}</td>
-              <td class="text-right text-[var(--augusta-green)]">{{ formatCurrency(totalPaidToPlayers) }}</td>
+              <td class="text-right text-[var(--augusta-text)]">{{ formatCurrency(totalPaidToPlayers) }}</td>
             </tr>
           </tfoot>
         </table>
@@ -139,7 +142,7 @@ const isBalanced = computed(
           </div>
           <div>
             <div class="font-bold">Unclaimed Skins Rollover</div>
-            <div class="text-xs text-slate-600">
+            <div class="text-xs text-[var(--clubhouse-muted)]">
               Tied skins on the closing hole(s) were not won and remain in the pot.
             </div>
           </div>
@@ -159,7 +162,7 @@ const isBalanced = computed(
           </div>
           <div>
             <div class="font-bold">Unsplit Rounding Remainder</div>
-            <div class="text-xs text-slate-600">
+            <div class="text-xs text-[var(--clubhouse-muted)]">
               Leftover cents from dividing team payouts equally remain in the pot.
             </div>
           </div>

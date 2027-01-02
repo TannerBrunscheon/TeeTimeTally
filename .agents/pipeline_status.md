@@ -17,7 +17,7 @@
 ---
 
 ## Current Mission
-> *"**TeeTimeTally LFE Framework Active.** Issue `#118` completed on branch `feat/118-dark-mode-view-transitions`. Start your next session with `/lfe-boot`."*
+> *"**TeeTimeTally LFE Framework Active.** Issue `#120` completed on branch `feat/120-clubhouse-visual-polish` (stacked on `#118`). Start your next session with `/lfe-boot`."*
 
 ### Active Constraints
 1. **Docs-First:** `docs/` and `docs/glossary.md` are the Single Source of Truth.
@@ -27,9 +27,9 @@
 5. **Skill Authority:** Brain types `/lfe-boot`, `/lfe-whats-next`, `/lfe-scout`, `/lfe-extract-domain`, or `LFE-FORCE`.
 
 ## Recent Missions (max 3 — full history: [docs/quality/CHANGELOG.md](../docs/quality/CHANGELOG.md) → [docs/archive/changelog-history.md](../docs/archive/changelog-history.md))
+- `#120` — Clubhouse Visual Polish: matte headers, flat colors (no gradients), `4px`/`8px` printed-scorecard geometry, compact logged-in Home, trimmed decorative icons (branch `feat/120-clubhouse-visual-polish`, 2027-01-01)
 - `#118` — Augusta Dark Mode & SPA View Transitions: `color-scheme` + `light-dark()`, FOUC guard, `useThemePreference()`, Profile & popover toggles, `document.startViewTransition()` (branch `feat/118-dark-mode-view-transitions`, 2027-01-01)
 - `#117` — Modern Web Guidance Improvements: `ConfirmDialog`, native `<dialog>` `closedby`, CSS Anchor Positioning, Skip Link, `aria-sort`, Scorecard A11y, `Intl.Collator` & `toSorted()` (PR `#144`, 2027-01-01)
-- `#119` — Migrate Frontend from Bootstrap 5 to Tailwind CSS v4 + `@lucide/vue` + native `<dialog>` / Popover (stacked PRs `#138`, `#139`, `#141`, `#142`, 2027-01-01)
 
 ---
 

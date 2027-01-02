@@ -64,27 +64,27 @@ defineExpose({ openModal, closeModal });
     @cancel.prevent="closeModal"
     @click="handleBackdropClick"
   >
-    <div class="flex items-center justify-between bg-[var(--augusta-pine)] px-5 py-3 text-white">
-      <h3 class="m-0 text-lg font-semibold">Create New Golfer</h3>
-      <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeModal">
+    <div class="flex items-center justify-between border-b border-[var(--clubhouse-border)] bg-[var(--clubhouse-surface)] px-5 py-3 text-[var(--clubhouse-ink)]">
+      <h3 class="m-0 text-base font-semibold">Create New Golfer</h3>
+      <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-[var(--clubhouse-muted)] hover:text-[var(--clubhouse-ink)]" aria-label="Close" @click="closeModal">
         <X class="h-5 w-5" />
       </button>
     </div>
     <form @submit.prevent="handleCreate">
       <div class="p-5">
         <div class="mb-4">
-          <label for="newGolferName" class="label-augusta">Full Name <span class="text-red-600">*</span></label>
+          <label for="newGolferName" class="label-augusta">Full Name <span class="text-[var(--clubhouse-danger-text)]">*</span></label>
           <input id="newGolferName" v-model.trim="fullName" type="text" autocomplete="name" class="input-augusta" required />
         </div>
         <div class="mb-2">
-          <label for="newGolferEmail" class="label-augusta">Email <span class="text-red-600">*</span></label>
+          <label for="newGolferEmail" class="label-augusta">Email <span class="text-[var(--clubhouse-danger-text)]">*</span></label>
           <input id="newGolferEmail" v-model.trim="email" type="email" autocomplete="email" class="input-augusta" required />
         </div>
         <div v-if="error" class="alert-augusta-danger mt-3 py-2 text-sm">{{ error }}</div>
       </div>
       <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
-        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeModal">Cancel</button>
-        <button type="submit" class="btn-augusta rounded-full px-5" :disabled="isCreating">
+        <button type="button" class="btn-augusta-secondary px-4" @click="closeModal">Cancel</button>
+        <button type="submit" class="btn-augusta px-5" :disabled="isCreating">
           <span v-if="isCreating" class="spinner-augusta spinner-augusta-sm"></span>
           <span>{{ isCreating ? 'Creating...' : 'Create Golfer' }}</span>
         </button>

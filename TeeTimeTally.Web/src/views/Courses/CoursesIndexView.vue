@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
-import { PlusCircle, Search, Trash2 } from '@lucide/vue';
+import { Trash2 } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
@@ -61,9 +61,8 @@ onMounted(fetchCourses);
   <div class="mb-8">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h1 class="m-0 text-3xl font-bold text-[var(--clubhouse-ink)]">Golf Courses</h1>
-      <RouterLink v-if="currentUser.isAdmin" :to="{ name: 'create-course' }" class="btn-augusta rounded-full px-4">
-        <PlusCircle class="h-4 w-4" />
-        <span>New Course</span>
+      <RouterLink v-if="currentUser.isAdmin" :to="{ name: 'create-course' }" class="btn-augusta px-4">
+        New Course
       </RouterLink>
     </div>
 
@@ -77,8 +76,7 @@ onMounted(fetchCourses);
             placeholder="Search courses by name..."
           />
           <button type="submit" class="btn-augusta-outline">
-            <Search class="h-4 w-4" />
-            <span>Search</span>
+            Search
           </button>
         </form>
 
@@ -88,9 +86,9 @@ onMounted(fetchCourses);
 
         <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
-        <div v-else-if="courses.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-slate-600">
+        <div v-else-if="courses.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-[var(--clubhouse-muted)]">
           No courses found.
-          <RouterLink v-if="currentUser.isAdmin && !searchTerm" :to="{ name: 'create-course' }" class="ml-1 text-[var(--augusta-green)]">
+          <RouterLink v-if="currentUser.isAdmin && !searchTerm" :to="{ name: 'create-course' }" class="ml-1 text-[var(--augusta-text)]">
             Create the first one
           </RouterLink>
         </div>
@@ -111,7 +109,7 @@ onMounted(fetchCourses);
                 <td class="font-medium">
                   <RouterLink
                     :to="{ name: 'course-overview', params: { courseId: course.id } }"
-                    class="text-[var(--augusta-green)] hover:underline"
+                    class="text-[var(--augusta-text)] hover:underline"
                   >
                     {{ course.name }}
                   </RouterLink>
@@ -122,7 +120,7 @@ onMounted(fetchCourses);
                 <td v-if="currentUser.isAdmin" class="text-right">
                   <button
                     type="button"
-                    class="btn-augusta-danger-outline btn-augusta-sm rounded-full"
+                    class="btn-augusta-danger-outline btn-augusta-sm"
                     :disabled="deletingId === course.id"
                     title="Delete Course"
                     @click="handleDeleteCourse(course)"

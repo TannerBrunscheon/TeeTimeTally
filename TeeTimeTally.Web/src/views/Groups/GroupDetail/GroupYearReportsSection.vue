@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { BarChart3, Trophy } from '@lucide/vue';
+import { Trophy } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
 
@@ -32,7 +32,7 @@ watch(() => props.groupId, loadYears);
   <div class="card-augusta mb-5">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Trophy class="h-4 w-4" />
+        <Trophy class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Year-End Reports</span>
       </span>
     </div>
@@ -41,7 +41,7 @@ watch(() => props.groupId, loadYears);
         <span class="spinner-augusta" role="status"></span>
       </div>
       <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
-      <div v-else-if="years.length === 0" class="py-4 text-center text-sm text-slate-500">
+      <div v-else-if="years.length === 0" class="py-4 text-center text-sm text-[var(--clubhouse-muted)]">
         No finalized rounds yet for year-end reports.
       </div>
       <div v-else class="flex flex-wrap gap-2">
@@ -49,11 +49,10 @@ watch(() => props.groupId, loadYears);
           v-for="y in years"
           :key="y"
           type="button"
-          class="btn-augusta-outline rounded-full px-4"
+          class="btn-augusta-outline px-4"
           @click="router.push({ name: 'group-year-report', params: { groupId: props.groupId, year: y } })"
         >
-          <BarChart3 class="h-4 w-4" />
-          <span>{{ y }} Season Report</span>
+          {{ y }} Season Report
         </button>
       </div>
     </div>

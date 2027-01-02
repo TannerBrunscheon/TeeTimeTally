@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
-import { Info, Pencil } from '@lucide/vue';
+import { Info } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -82,17 +82,16 @@ function cancelEditing() {
   <div class="card-augusta mb-5">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Info class="h-4 w-4" />
+        <Info class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Group Information</span>
       </span>
       <button
         v-if="!isEditing && canEditGroup"
         type="button"
-        class="btn-augusta-light-outline rounded-full px-3"
+        class="btn-augusta-outline btn-augusta-sm px-3"
         @click="startEditing"
       >
-        <Pencil class="h-3.5 w-3.5" />
-        <span>Edit</span>
+        Edit
       </button>
     </div>
     <div class="card-augusta-body">
@@ -123,8 +122,8 @@ function cancelEditing() {
         </div>
         <div v-if="saveError" class="alert-augusta-danger mb-4">{{ saveError }}</div>
         <div class="flex justify-end gap-2">
-          <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="cancelEditing">Cancel</button>
-          <button type="submit" class="btn-augusta rounded-full px-4" :disabled="isSaving">
+          <button type="button" class="btn-augusta-secondary px-4" @click="cancelEditing">Cancel</button>
+          <button type="submit" class="btn-augusta px-4" :disabled="isSaving">
             <span v-if="isSaving" class="spinner-augusta spinner-augusta-sm"></span>
             <span>Save Changes</span>
           </button>

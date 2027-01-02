@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { Search, Users } from '@lucide/vue';
+import { Users } from '@lucide/vue';
 import * as adminApi from '@/api/admin';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
@@ -90,7 +90,7 @@ onMounted(loadGolfers);
   <div class="mb-8">
     <div class="mb-4">
       <h1 class="m-0 mb-1 text-3xl font-bold text-[var(--clubhouse-ink)]">Admin Dashboard</h1>
-      <p class="m-0 text-sm text-slate-600">
+      <p class="m-0 text-sm text-[var(--clubhouse-muted)]">
         Manage System Admin access and active golfer accounts. Per-group Scorer roles are managed inside each group.
       </p>
     </div>
@@ -98,14 +98,14 @@ onMounted(loadGolfers);
     <div class="card-augusta">
       <div class="card-augusta-header">
         <span class="flex items-center gap-2">
-          <Users class="h-4 w-4" />
+          <Users class="h-4 w-4 text-[var(--augusta-text)]" />
           <span>All Golfers ({{ golfers.length }})</span>
         </span>
-        <label class="flex cursor-pointer items-center gap-2 text-sm font-normal text-white">
+        <label class="flex cursor-pointer items-center gap-2 text-sm font-normal text-[var(--clubhouse-muted)]">
           <input
             v-model="includeDeleted"
             type="checkbox"
-            class="h-4 w-4 accent-[var(--masters-gold)]"
+            class="h-4 w-4 accent-[var(--augusta-green)]"
             @change="loadGolfers"
           />
           <span>Show deactivated</span>
@@ -121,8 +121,7 @@ onMounted(loadGolfers);
             placeholder="Search golfers by name or email..."
           />
           <button type="submit" class="btn-augusta-outline">
-            <Search class="h-4 w-4" />
-            <span>Search</span>
+            Search
           </button>
         </form>
 
@@ -132,7 +131,7 @@ onMounted(loadGolfers);
           <span class="spinner-augusta" role="status"></span>
         </div>
 
-        <div v-else-if="golfers.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-slate-600">
+        <div v-else-if="golfers.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-[var(--clubhouse-muted)]">
           No golfers match your filter.
         </div>
 
@@ -149,35 +148,35 @@ onMounted(loadGolfers);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="g in golfers" :key="g.id" :class="{ 'bg-slate-50 text-slate-500': g.isDeleted }">
+              <tr v-for="g in golfers" :key="g.id" :class="{ 'bg-[var(--clubhouse-surface-muted)] text-[var(--clubhouse-muted)]': g.isDeleted }">
                 <td>
                   <div class="font-semibold">{{ g.fullName }}</div>
-                  <div class="text-xs text-slate-500">{{ g.email || 'No email' }}</div>
+                  <div class="text-xs text-[var(--clubhouse-muted)]">{{ g.email || 'No email' }}</div>
                 </td>
                 <td>
                   <span v-if="g.auth0UserId">Linked</span>
-                  <span v-else class="text-slate-500">Pending signup</span>
+                  <span v-else class="text-[var(--clubhouse-muted)]">Pending signup</span>
                 </td>
                 <td class="text-center tabular-nums">
                   <span>{{ g.groupCount }}</span>
-                  <span v-if="g.scorerGroupCount > 0" class="ml-1 text-xs text-slate-500">
+                  <span v-if="g.scorerGroupCount > 0" class="ml-1 text-xs text-[var(--clubhouse-muted)]">
                     ({{ g.scorerGroupCount }} scorer)
                   </span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isSystemAdmin" class="font-semibold text-[var(--augusta-green)]">Admin</span>
-                  <span v-else class="text-slate-500">User</span>
+                  <span v-if="g.isSystemAdmin" class="font-semibold text-[var(--augusta-text)]">Admin</span>
+                  <span v-else class="text-[var(--clubhouse-muted)]">User</span>
                 </td>
                 <td class="text-center">
-                  <span v-if="g.isDeleted" class="text-red-700">Deactivated</span>
-                  <span v-else class="text-emerald-800">Active</span>
+                  <span v-if="g.isDeleted" class="text-[var(--clubhouse-danger-text)]">Deactivated</span>
+                  <span v-else class="text-[var(--clubhouse-success-text)]">Active</span>
                 </td>
                 <td class="text-right">
                   <div class="inline-flex gap-2">
                     <button
                       v-if="!g.isDeleted"
                       type="button"
-                      class="btn-augusta-sm rounded-full"
+                      class="btn-augusta-sm"
                       :class="g.isSystemAdmin ? 'btn-augusta-secondary' : 'btn-augusta-outline'"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       :title="g.id === currentUser.profile?.id ? 'You cannot demote yourself' : ''"
@@ -189,7 +188,7 @@ onMounted(loadGolfers);
                     <button
                       v-if="!g.isDeleted"
                       type="button"
-                      class="btn-augusta-danger-outline btn-augusta-sm rounded-full"
+                      class="btn-augusta-danger-outline btn-augusta-sm"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       @click="deactivate(g)"
                     >
@@ -199,7 +198,7 @@ onMounted(loadGolfers);
                     <button
                       v-else
                       type="button"
-                      class="btn-augusta btn-augusta-sm rounded-full"
+                      class="btn-augusta btn-augusta-sm"
                       :disabled="busyId === g.id"
                       @click="restore(g)"
                     >

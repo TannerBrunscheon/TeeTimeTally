@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Eye, PlusCircle, Trash2 } from '@lucide/vue';
+import { Trash2 } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
@@ -59,11 +59,10 @@ onMounted(loadGroups);
       <h1 class="m-0 text-3xl font-bold text-[var(--clubhouse-ink)]">Your Groups</h1>
       <button
         type="button"
-        class="btn-augusta rounded-full px-5"
+        class="btn-augusta px-5"
         @click="router.push({ name: 'create-group' })"
       >
-        <PlusCircle class="h-4 w-4" />
-        <span>New Group</span>
+        New Group
       </button>
     </div>
 
@@ -74,10 +73,10 @@ onMounted(loadGroups);
     <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
     <div v-else-if="groups.length === 0" class="card-augusta py-10 text-center">
-      <p class="mb-3 text-slate-600">You are not in any golf groups yet.</p>
+      <p class="mb-3 text-[var(--clubhouse-muted)]">You are not in any golf groups yet.</p>
       <button
         type="button"
-        class="btn-augusta btn-augusta-sm rounded-full px-4"
+        class="btn-augusta btn-augusta-sm px-4"
         @click="router.push({ name: 'create-group' })"
       >
         Create Your First Group
@@ -85,19 +84,19 @@ onMounted(loadGroups);
     </div>
 
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div v-for="group in groups" :key="group.id" class="card-augusta transition-all hover:-translate-y-0.5 hover:shadow-md">
+      <div v-for="group in groups" :key="group.id" class="card-augusta transition-colors hover:border-[var(--augusta-text)] hover:bg-[var(--clubhouse-surface-muted)]">
         <div class="card-augusta-body flex h-full flex-col justify-between">
           <RouterLink
             :to="{ name: 'group-detail', params: { groupId: group.id } }"
             class="block text-inherit no-underline"
           >
             <div class="mb-2 flex items-start justify-between gap-2">
-              <h2 class="m-0 text-xl font-semibold text-[var(--augusta-green)]">{{ group.name }}</h2>
-              <span v-if="currentUser.isScorerFor(group.id)" class="text-xs font-medium text-slate-500">
+              <h2 class="m-0 text-xl font-semibold text-[var(--augusta-text)]">{{ group.name }}</h2>
+              <span v-if="currentUser.isScorerFor(group.id)" class="text-xs font-medium text-[var(--clubhouse-muted)]">
                 {{ currentUser.isAdmin ? 'Admin' : 'Scorer' }}
               </span>
             </div>
-            <p class="m-0 mb-2 text-sm text-slate-600">
+            <p class="m-0 mb-2 text-sm text-[var(--clubhouse-muted)]">
               <span v-if="group.activeFinancialConfiguration" class="tabular-nums">
                 Buy-in: {{ formatCurrency(group.activeFinancialConfiguration.buyInAmount) }}
               </span>
@@ -109,16 +108,15 @@ onMounted(loadGroups);
           <div class="mt-4 flex justify-end gap-2 border-t border-[var(--clubhouse-border)] pt-3">
             <button
               type="button"
-              class="btn-augusta-outline btn-augusta-sm rounded-full px-3"
+              class="btn-augusta-outline btn-augusta-sm px-3"
               @click="router.push({ name: 'group-detail', params: { groupId: group.id } })"
             >
-              <Eye class="h-3.5 w-3.5" />
-              <span>Open</span>
+              Open
             </button>
             <button
               v-if="currentUser.isAdmin"
               type="button"
-              class="btn-augusta-danger-outline btn-augusta-sm rounded-full px-3"
+              class="btn-augusta-danger-outline btn-augusta-sm px-3"
               :disabled="deletingId === group.id"
               @click="handleDeleteGroup(group)"
             >

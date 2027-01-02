@@ -181,11 +181,27 @@ export function installDevMockApi(): void {
 
     if (pathname === '/api/courses' && method === 'GET') {
       return jsonResponse([
-        { id: MOCK_COURSE_ID, name: 'Augusta National (Mock)', cthHoleNumber: 12 },
+        {
+          id: MOCK_COURSE_ID,
+          name: 'Augusta National (Mock)',
+          cthHoleNumber: 12,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
       ]);
     }
 
-    if (pathname === '/api/rounds/recent' && method === 'GET') {
+    if (pathname === `/api/courses/${MOCK_COURSE_ID}` && method === 'GET') {
+      return jsonResponse({
+        id: MOCK_COURSE_ID,
+        name: 'Augusta National (Mock)',
+        cthHoleNumber: 12,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+
+    if ((pathname === '/api/rounds/open' || pathname === '/api/rounds/recent') && method === 'GET') {
       return jsonResponse([
         {
           roundId: MOCK_ROUND_ID,
@@ -198,6 +214,102 @@ export function installDevMockApi(): void {
           totalPot: mockRound.totalPot,
         },
       ]);
+    }
+
+    if (pathname === '/api/admin/golfers' && method === 'GET') {
+      return jsonResponse(
+        mockGolfers.map((g, i) => ({
+          id: g.id,
+          fullName: g.fullName,
+          email: g.email,
+          auth0UserId: i < 4 ? `mock|user-${i + 1}` : null,
+          isSystemAdmin: i === 0,
+          isDeleted: i === 5,
+          groupCount: 1,
+          scorerGroupCount: i === 0 ? 1 : 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })),
+      );
+    }
+
+    if (pathname === `/api/groups/${MOCK_GROUP_ID}/rounds/history` && method === 'GET') {
+      return jsonResponse({
+        groupId: MOCK_GROUP_ID,
+        rounds: [
+          {
+            roundId: MOCK_ROUND_ID,
+            roundDate: mockRound.roundDate,
+            status: mockRound.status,
+            courseName: mockRound.courseName,
+            numPlayers: mockRound.numPlayers,
+            totalPot: mockRound.totalPot,
+          },
+        ],
+      });
+    }
+
+    if (pathname === `/api/groups/${MOCK_GROUP_ID}/reports/years` && method === 'GET') {
+      return jsonResponse([new Date().getFullYear()]);
+    }
+
+    if (pathname.startsWith(`/api/groups/${MOCK_GROUP_ID}/reports/year/`) && method === 'GET') {
+      const year = Number(pathname.split('/').pop()) || new Date().getFullYear();
+      return jsonResponse({
+        groupId: MOCK_GROUP_ID,
+        year,
+        groupSummary: {
+          roundsCount: 8,
+          totalMemberRounds: 48,
+          avgGroupVsPar: 1.4,
+          medianGroupVsPar: 1.0,
+          totalPotSum: 960,
+          maxPot: 160,
+        },
+        bestScores: [
+          {
+            roundId: MOCK_ROUND_ID,
+            score: 68,
+            courseName: 'Augusta National (Mock)',
+            roundDate: mockRound.roundDate,
+            players: [
+              { golferId: mockGolfers[0].id, fullName: mockGolfers[0].fullName },
+              { golferId: mockGolfers[1].id, fullName: mockGolfers[1].fullName },
+            ],
+          },
+        ],
+        players: mockGolfers.map((g, i) => ({
+          golferId: g.id,
+          fullName: g.fullName,
+          timesPlayed: 8 - (i % 3),
+          wins: Math.max(0, 3 - i),
+          closestToHoleCount: i === 0 ? 3 : i === 2 ? 2 : 0,
+          totalWinnings: 180 - i * 24,
+          netSkinsWinnings: 42 - i * 11,
+          avgVsParPerRound: Number((0.4 + i * 0.5).toFixed(1)),
+          medianVsParPerRound: Number((0.5 + i * 0.5).toFixed(1)),
+        })),
+        bestPlayerByAvgVsPar: {
+          golferId: mockGolfers[0].id,
+          fullName: mockGolfers[0].fullName,
+          avgVsParPerRound: 0.4,
+        },
+        bestPlayerByCth: {
+          golferId: mockGolfers[0].id,
+          fullName: mockGolfers[0].fullName,
+          closestToHoleCount: 3,
+        },
+        bestTeamsByAvg: [{ teamName: 'Team 1', avgScorePerRound: 69.5 }],
+        mostPlayedTeams: [
+          {
+            members: [
+              { golferId: mockGolfers[0].id, fullName: mockGolfers[0].fullName },
+              { golferId: mockGolfers[1].id, fullName: mockGolfers[1].fullName },
+            ],
+            count: 4,
+          },
+        ],
+      });
     }
 
     if (pathname === `/api/rounds/${MOCK_ROUND_ID}` && method === 'GET') {
@@ -222,6 +334,35 @@ export function installDevMockApi(): void {
         scoresProcessedSuccessfully: parsed.scoresToSubmit.length,
         roundStatusAfterSubmit: mockRound.status,
       });
+    }
+
+    if (pathname === `/api/rounds/${MOCK_ROUND_ID}/complete` && method === 'POST' && init?.body) {
+      const parsed = JSON.parse(String(init.body)) as {
+        cthWinnerGolferId: string;
+        overallWinnerTeamIdOverride?: string;
+      };
+      const cthWinner = mockGolfers.find((g) => g.id === parsed.cthWinnerGolferId) ?? mockGolfers[0];
+      Object.assign(mockRound, {
+        status: 'Finalized',
+        cthWinnerGolferId: cthWinner.id,
+        cthWinnerGolferName: cthWinner.fullName,
+        finalTotalSkinsPayout: 36,
+        finalSkinRolloverAmount: 12,
+        finalOverallWinnerPayoutAmount: 60,
+        finalizedAt: new Date().toISOString(),
+        playerPayouts: mockGolfers.map((g, i) => ({
+          golferId: g.id,
+          fullName: g.fullName,
+          teamName: `Team ${Math.floor(i / 2) + 1}`,
+          totalWinnings: (i < 2 ? 30 : 0) + (i === 0 ? 12 : 0) + (i < 2 ? 12 : i < 4 ? 6 : 0),
+          breakdown: {
+            skinsWinnings: i < 2 ? 12 : i < 4 ? 6 : 0,
+            cthWinnings: i === 0 ? 12 : 0,
+            overallWinnings: i < 2 ? 30 : 0,
+          },
+        })),
+      });
+      return jsonResponse({ roundId: MOCK_ROUND_ID, message: 'Round finalized (mock).' });
     }
 
     return originalFetch(input, init);

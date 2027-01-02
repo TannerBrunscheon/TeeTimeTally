@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowLeft, PlayCircle } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { useGroupDetail } from '@/composables/useGroupDetail';
 import GroupInfoCard from './GroupDetail/GroupInfoCard.vue';
@@ -45,7 +45,7 @@ watch(
   <div class="mb-8">
     <button
       type="button"
-      class="btn-augusta-outline btn-augusta-sm mb-4 rounded-full px-3"
+      class="btn-augusta-outline btn-augusta-sm mb-4 px-3"
       @click="router.push({ name: 'groups-index' })"
     >
       <ArrowLeft class="h-4 w-4" />
@@ -64,10 +64,9 @@ watch(
         <RouterLink
           v-if="currentUser.isScorerFor(group.id) && group.activeFinancialConfiguration"
           :to="{ name: 'create-round', query: { groupId: group.id } }"
-          class="btn-augusta rounded-full px-5"
+          class="btn-augusta px-5"
         >
-          <PlayCircle class="h-4 w-4" />
-          <span>Start New Round</span>
+          Start New Round
         </RouterLink>
       </div>
 

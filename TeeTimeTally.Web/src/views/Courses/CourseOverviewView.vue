@@ -45,8 +45,8 @@ watch(() => props.courseId, loadCourse);
 
     <div v-else-if="course" class="card-augusta">
       <div class="card-augusta-header py-3.5">
-        <h1 class="m-0 text-2xl font-bold text-white">{{ course.name }}</h1>
-        <RouterLink :to="{ name: 'courses-index' }" class="btn-augusta-light-outline rounded-full px-3">
+        <h1 class="m-0 text-2xl font-bold text-[var(--clubhouse-ink)]">{{ course.name }}</h1>
+        <RouterLink :to="{ name: 'courses-index' }" class="btn-augusta-outline btn-augusta-sm px-3">
           <ArrowLeft class="h-4 w-4" />
           <span>All Courses</span>
         </RouterLink>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { CheckCircle2, Flag } from '@lucide/vue';
+import { Flag } from '@lucide/vue';
 import type { GetRoundByIdResponse } from '@/models';
 
 const props = withDefaults(
@@ -58,7 +58,7 @@ watch(
   <div class="card-augusta">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Flag class="h-4 w-4" />
+        <Flag class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Finalize Round</span>
       </span>
     </div>
@@ -79,13 +79,18 @@ watch(
         </div>
 
         <div v-if="isTieDetected" class="md:col-span-4">
-          <label for="tie-breaker-winner" class="label-augusta text-red-700">
-            Resolve Tie for 1st Place
+          <label
+            for="tie-breaker-winner"
+            class="label-augusta"
+            :class="overallWinnerTeamIdOverride ? 'text-[var(--clubhouse-ink)]' : 'text-[var(--clubhouse-danger-text)]'"
+          >
+            {{ overallWinnerTeamIdOverride ? '1st Place Tie-Breaker' : 'Resolve Tie for 1st Place' }}
           </label>
           <select
             id="tie-breaker-winner"
             v-model="overallWinnerTeamIdOverride"
-            class="select-augusta border-red-500"
+            class="select-augusta"
+            :class="overallWinnerTeamIdOverride ? '' : 'border-[var(--clubhouse-danger-text)]!'"
             :disabled="disabled"
           >
             <option disabled value="">Select a winning team...</option>
@@ -98,12 +103,11 @@ watch(
         <div class="md:col-span-3">
           <button
             type="button"
-            class="btn-augusta w-full rounded-full"
+            class="btn-augusta w-full"
             :disabled="!canFinalize"
             @click="finalize"
           >
-            <CheckCircle2 class="h-4 w-4" />
-            <span>Finalize</span>
+            Finalize
           </button>
         </div>
       </div>

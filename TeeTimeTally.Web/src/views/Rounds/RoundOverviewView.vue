@@ -120,23 +120,23 @@ watch(() => props.roundId, loadRound);
 
     <div v-else-if="round">
       <div class="card-augusta mb-5">
-        <div class="card-augusta-header py-3.5">
-          <h1 class="m-0 text-xl font-bold text-white md:text-2xl">
+        <div class="card-augusta-header flex-wrap py-3.5">
+          <h1 class="m-0 text-xl font-bold text-[var(--clubhouse-ink)] md:text-2xl">
             {{ round.courseName }} &mdash; {{ formatDate(round.roundDate) }}
           </h1>
           <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
         </div>
         <div class="card-augusta-body flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-green)]">{{ round.groupName }}</h2>
-            <div class="text-sm text-slate-600 tabular-nums">
+            <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-text)]">{{ round.groupName }}</h2>
+            <div class="text-sm text-[var(--clubhouse-muted)] tabular-nums">
               {{ round.numPlayers }} Players &middot;
               Total Pot:
               <strong class="text-[var(--clubhouse-ink)]">{{ formatCurrency(round.totalPot) }}</strong>
               &middot; CTH Hole {{ round.courseCthHoleNumber }}
             </div>
           </div>
-          <span v-if="!canScoreThisRound && !isFinalized" class="text-xs font-medium text-slate-500">Read-only</span>
+          <span v-if="!canScoreThisRound && !isFinalized" class="text-xs font-medium text-[var(--clubhouse-muted)]">Read-only</span>
         </div>
       </div>
 

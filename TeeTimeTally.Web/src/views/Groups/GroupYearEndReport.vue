@@ -62,7 +62,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
   <div class="mb-8">
     <button
       type="button"
-      class="btn-augusta-outline btn-augusta-sm mb-4 rounded-full px-3"
+      class="btn-augusta-outline btn-augusta-sm mb-4 px-3"
       @click="router.push({ name: 'group-detail', params: { groupId } })"
     >
       <ArrowLeft class="h-4 w-4" />
@@ -86,21 +86,21 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
         <div class="card-augusta-body">
           <div class="grid grid-cols-2 gap-4 text-center tabular-nums md:grid-cols-4">
             <div>
-              <div class="text-xs text-slate-500">Rounds Played</div>
-              <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ report.groupSummary.roundsCount }}</div>
-              <div class="text-xs text-slate-500">{{ report.groupSummary.totalMemberRounds ?? 0 }} member rounds</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">Rounds Played</div>
+              <div class="text-2xl font-bold text-[var(--augusta-text)]">{{ report.groupSummary.roundsCount }}</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">{{ report.groupSummary.totalMemberRounds ?? 0 }} member rounds</div>
             </div>
             <div>
-              <div class="text-xs text-slate-500">Avg Score / Round</div>
-              <div class="text-2xl font-bold text-[var(--augusta-green)]">{{ formatNullableNumber(report.groupSummary.avgGroupVsPar) }}</div>
-              <div class="text-xs text-slate-500">Median: {{ formatNullableNumber(report.groupSummary.medianGroupVsPar) }}</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">Avg Score / Round</div>
+              <div class="text-2xl font-bold text-[var(--augusta-text)]">{{ formatNullableNumber(report.groupSummary.avgGroupVsPar) }}</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">Median: {{ formatNullableNumber(report.groupSummary.medianGroupVsPar) }}</div>
             </div>
             <div>
-              <div class="text-xs text-slate-500">Total Season Pot</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">Total Season Pot</div>
               <div class="text-2xl font-bold">{{ formatCurrency(report.groupSummary.totalPotSum) }}</div>
             </div>
             <div>
-              <div class="text-xs text-slate-500">Largest Pot</div>
+              <div class="text-xs text-[var(--clubhouse-muted)]">Largest Pot</div>
               <div class="text-2xl font-bold">{{ formatCurrency(report.groupSummary.maxPot) }}</div>
             </div>
           </div>
@@ -157,7 +157,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in sortedPlayers" :key="p.golferId" class="odd:bg-white even:bg-slate-50/50">
+              <tr v-for="p in sortedPlayers" :key="p.golferId" class="odd:bg-[var(--clubhouse-surface)] even:bg-[var(--clubhouse-surface-muted)]">
                 <td class="font-medium">{{ p.fullName }}</td>
                 <td>{{ p.timesPlayed }}</td>
                 <td>{{ p.wins ?? 0 }}</td>
@@ -181,14 +181,14 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
               <span v-if="report.bestPlayerByAvgVsPar" class="ml-1">
                 {{ report.bestPlayerByAvgVsPar.fullName }} — {{ formatNullableNumber(report.bestPlayerByAvgVsPar.avgVsParPerRound) }}
               </span>
-              <span v-else class="ml-1 text-slate-500">N/A (min 3 rounds)</span>
+              <span v-else class="ml-1 text-[var(--clubhouse-muted)]">N/A (min 3 rounds)</span>
             </p>
             <p class="m-0">
               <strong>Most CTH Wins:</strong>
               <span v-if="report.bestPlayerByCth" class="ml-1">
                 {{ report.bestPlayerByCth.fullName }} ({{ report.bestPlayerByCth.closestToHoleCount }})
               </span>
-              <span v-else class="ml-1 text-slate-500">N/A</span>
+              <span v-else class="ml-1 text-[var(--clubhouse-muted)]">N/A</span>
             </p>
           </div>
         </div>
@@ -201,14 +201,14 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
               <span v-if="report.bestTeamsByAvg?.length" class="ml-1">
                 {{ report.bestTeamsByAvg.map((t) => `${t.teamName} (${formatNullableNumber(t.avgScorePerRound)})`).join(' · ') }}
               </span>
-              <span v-else class="ml-1 text-slate-500">N/A (min 3 rounds)</span>
+              <span v-else class="ml-1 text-[var(--clubhouse-muted)]">N/A (min 3 rounds)</span>
             </p>
             <p class="m-0">
               <strong>Most Played Together:</strong>
               <span v-if="report.mostPlayedTeams?.length" class="ml-1">
                 {{ report.mostPlayedTeams.map((t) => `${t.members.map((m) => m.fullName).join(', ')} (${t.count})`).join(' · ') }}
               </span>
-              <span v-else class="ml-1 text-slate-500">N/A</span>
+              <span v-else class="ml-1 text-[var(--clubhouse-muted)]">N/A</span>
             </p>
           </div>
         </div>

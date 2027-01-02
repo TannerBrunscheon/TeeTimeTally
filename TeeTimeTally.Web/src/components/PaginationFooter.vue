@@ -15,7 +15,7 @@ const emit = defineEmits<{ (e: 'update:currentPage', page: number): void }>();
 <template>
   <div
     v-if="totalPages > 1"
-    class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--clubhouse-border)] pt-3 text-sm text-slate-600"
+    class="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--clubhouse-border)] pt-3 text-sm text-[var(--clubhouse-muted)]"
   >
     <span class="tabular-nums">Showing {{ rangeStart }}–{{ rangeEnd }} of {{ totalItems }}</span>
     <div class="flex items-center gap-2">

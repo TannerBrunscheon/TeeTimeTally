@@ -77,15 +77,15 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   <div class="card-augusta">
     <div class="card-augusta-header flex-wrap">
       <span class="flex items-center gap-2">
-        <Grid3x3 class="h-4 w-4" />
+        <Grid3x3 class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Scorecard</span>
       </span>
       <div v-if="!readonly" class="flex items-center gap-2">
         <template v-if="isDirty">
-          <span class="hidden text-xs font-normal text-white/90 sm:inline">Unsaved changes</span>
+          <span class="hidden text-xs font-normal text-[var(--clubhouse-muted)] sm:inline">Unsaved changes</span>
           <button
             type="button"
-            class="btn-gold btn-augusta-sm px-3"
+            class="btn-augusta btn-augusta-sm px-3"
             :disabled="isSaving"
             @click="saveAllChanges"
           >
@@ -93,7 +93,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
             <span>Save Scores</span>
           </button>
         </template>
-        <span v-else-if="saveStatus" class="flex items-center gap-1 text-xs font-normal text-white/95">
+        <span v-else-if="saveStatus" class="flex items-center gap-1 text-xs font-normal text-[var(--clubhouse-success-text)]">
           <CheckCircle2 class="h-3.5 w-3.5" />
           <span>{{ saveStatus }}</span>
         </span>
@@ -214,9 +214,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 .subtotal-col {
   min-width: 48px;
   padding-inline: 0.45rem;
-  border-inline: 2px solid color-mix(in srgb, var(--augusta-green) 35%, var(--clubhouse-border));
-  background-color: var(--augusta-sage);
-  color: var(--augusta-pine-text);
+  border-inline: 1px solid var(--clubhouse-control-border);
+  background-color: var(--clubhouse-surface-muted);
+  color: var(--clubhouse-ink);
   text-align: center;
   vertical-align: middle;
 }
@@ -226,8 +226,8 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   z-index: 2;
   min-width: 60px;
   padding-inline: 0.5rem;
-  border-left: 2px solid var(--augusta-pine);
-  background-color: var(--augusta-green);
+  border-left: 2px solid var(--masters-gold-deep);
+  background-color: var(--augusta-pine);
   color: var(--masters-gold);
   font-size: 0.95rem;
   text-align: center;
@@ -235,7 +235,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   box-shadow: -2px 0 4px rgba(0, 0, 0, 0.14);
 }
 .scorecard-table thead th.total-col {
-  background-color: var(--augusta-green);
+  background-color: var(--augusta-pine);
   color: var(--masters-gold);
   font-size: 0.875rem;
 }
@@ -244,7 +244,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   color: #1b2a22;
 }
 .skin-winner-cell {
-  background-color: light-dark(rgba(242, 199, 92, 0.22), rgba(242, 199, 92, 0.18));
+  box-shadow: inset 0 -3px 0 0 var(--masters-gold);
 }
 .score-input-dirty {
   border-color: var(--masters-gold-deep);
@@ -256,16 +256,16 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   min-width: 32px;
   padding: 0.25rem 0.125rem;
   text-align: center;
-  border: 1px solid var(--clubhouse-border);
-  border-radius: 0.375rem;
-  background-color: var(--clubhouse-surface);
+  border: 1px solid var(--clubhouse-control-border);
+  border-radius: 0.25rem;
+  background-color: var(--clubhouse-cream);
   color: var(--clubhouse-ink);
   -moz-appearance: textfield;
 }
 .score-input:focus {
   outline: none;
   border-color: var(--augusta-text);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--augusta-green) 28%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--augusta-text) 30%, transparent);
 }
 .score-input[readonly] {
   background-color: var(--clubhouse-surface-muted);

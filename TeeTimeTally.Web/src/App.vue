@@ -5,16 +5,13 @@ import {
   AlertTriangle,
   ChevronDown,
   Flag,
-  Home,
   LogOut,
-  MapPin,
   Menu,
   Monitor,
   Moon,
   ShieldCheck,
   Sun,
   User,
-  Users,
   X,
 } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -102,27 +99,23 @@ function handleLogout() {
           <div class="hidden flex-1 items-center justify-between lg:flex">
             <ul class="m-0 flex list-none items-center gap-1 p-0">
               <li>
-                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'home' }" exact-active-class="active">
-                  <Home class="h-4 w-4" />
-                  <span>Home</span>
+                <RouterLink class="nav-link inline-flex items-center no-underline" :to="{ name: 'home' }" exact-active-class="active">
+                  Home
                 </RouterLink>
               </li>
               <li v-if="currentUser.isAuthenticated">
-                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'groups-index' }" active-class="active">
-                  <Users class="h-4 w-4" />
-                  <span>Groups</span>
+                <RouterLink class="nav-link inline-flex items-center no-underline" :to="{ name: 'groups-index' }" active-class="active">
+                  Groups
                 </RouterLink>
               </li>
               <li v-if="currentUser.isAuthenticated">
-                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'courses-index' }" active-class="active">
-                  <MapPin class="h-4 w-4" />
-                  <span>Courses</span>
+                <RouterLink class="nav-link inline-flex items-center no-underline" :to="{ name: 'courses-index' }" active-class="active">
+                  Courses
                 </RouterLink>
               </li>
               <li v-if="currentUser.isAdmin">
-                <RouterLink class="nav-link inline-flex items-center gap-1.5 no-underline" :to="{ name: 'admin-dashboard' }" active-class="active">
-                  <ShieldCheck class="h-4 w-4" />
-                  <span>Admin</span>
+                <RouterLink class="nav-link inline-flex items-center no-underline" :to="{ name: 'admin-dashboard' }" active-class="active">
+                  Admin
                 </RouterLink>
               </li>
             </ul>
@@ -238,14 +231,14 @@ function handleLogout() {
             <div v-else class="flex items-center gap-2">
               <button
                 type="button"
-                class="btn-augusta-light-outline rounded-full px-4"
+                class="btn-augusta-light-outline px-4"
                 @click="currentUser.login()"
               >
                 Login
               </button>
               <button
                 type="button"
-                class="btn-gold btn-augusta-sm rounded-full px-4"
+                class="btn-gold btn-augusta-sm px-4"
                 @click="currentUser.register()"
               >
                 Sign Up
@@ -262,27 +255,23 @@ function handleLogout() {
         >
           <ul class="m-0 flex list-none flex-col gap-1 p-0">
             <li>
-              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'home' }" exact-active-class="active" @click="closeMenus">
-                <Home class="h-4 w-4" />
-                <span>Home</span>
+              <RouterLink class="nav-link flex items-center no-underline" :to="{ name: 'home' }" exact-active-class="active" @click="closeMenus">
+                Home
               </RouterLink>
             </li>
             <li v-if="currentUser.isAuthenticated">
-              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'groups-index' }" active-class="active" @click="closeMenus">
-                <Users class="h-4 w-4" />
-                <span>Groups</span>
+              <RouterLink class="nav-link flex items-center no-underline" :to="{ name: 'groups-index' }" active-class="active" @click="closeMenus">
+                Groups
               </RouterLink>
             </li>
             <li v-if="currentUser.isAuthenticated">
-              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'courses-index' }" active-class="active" @click="closeMenus">
-                <MapPin class="h-4 w-4" />
-                <span>Courses</span>
+              <RouterLink class="nav-link flex items-center no-underline" :to="{ name: 'courses-index' }" active-class="active" @click="closeMenus">
+                Courses
               </RouterLink>
             </li>
             <li v-if="currentUser.isAdmin">
-              <RouterLink class="nav-link flex items-center gap-2 no-underline" :to="{ name: 'admin-dashboard' }" active-class="active" @click="closeMenus">
-                <ShieldCheck class="h-4 w-4" />
-                <span>Admin</span>
+              <RouterLink class="nav-link flex items-center no-underline" :to="{ name: 'admin-dashboard' }" active-class="active" @click="closeMenus">
+                Admin
               </RouterLink>
             </li>
           </ul>
@@ -302,10 +291,10 @@ function handleLogout() {
             </button>
           </div>
           <div v-else-if="!currentUser.isLoading" class="mt-3 flex gap-2 border-t border-white/15 pt-3">
-            <button type="button" class="btn-augusta-light-outline flex-1 rounded-full" @click="currentUser.login()">
+            <button type="button" class="btn-augusta-light-outline flex-1" @click="currentUser.login()">
               Login
             </button>
-            <button type="button" class="btn-gold btn-augusta-sm flex-1 rounded-full" @click="currentUser.register()">
+            <button type="button" class="btn-gold btn-augusta-sm flex-1" @click="currentUser.register()">
               Sign Up
             </button>
           </div>
