@@ -120,7 +120,7 @@ watch(() => props.roundId, loadRound);
 
     <div v-else-if="round">
       <div class="card-augusta mb-5">
-        <div class="card-augusta-header py-3.5">
+        <div class="card-augusta-header flex-wrap py-3.5">
           <h1 class="m-0 text-xl font-bold text-[var(--clubhouse-ink)] md:text-2xl">
             {{ round.courseName }} &mdash; {{ formatDate(round.roundDate) }}
           </h1>

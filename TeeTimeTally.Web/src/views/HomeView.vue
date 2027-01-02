@@ -130,7 +130,7 @@ watch(
         >
           <div class="card-augusta-body flex h-full flex-col justify-between">
             <div class="mb-3 flex items-start justify-between gap-2">
-              <div>
+              <div class="min-w-0">
                 <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-text)]">{{ round.groupName }}</h2>
                 <div class="flex items-center gap-1 text-sm text-[var(--clubhouse-muted)]">
                   <MapPin class="h-3.5 w-3.5 shrink-0" />
