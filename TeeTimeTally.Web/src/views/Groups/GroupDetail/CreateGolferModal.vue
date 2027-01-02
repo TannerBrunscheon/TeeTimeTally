@@ -65,7 +65,7 @@ defineExpose({ openModal, closeModal });
     @click="handleBackdropClick"
   >
     <div class="flex items-center justify-between border-b border-[var(--clubhouse-border)] bg-[var(--clubhouse-surface)] px-5 py-3 text-[var(--clubhouse-ink)]">
-      <h3 class="m-0 font-serif text-lg font-bold">Create New Golfer</h3>
+      <h3 class="m-0 text-base font-semibold">Create New Golfer</h3>
       <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-[var(--clubhouse-muted)] hover:text-[var(--clubhouse-ink)]" aria-label="Close" @click="closeModal">
         <X class="h-5 w-5" />
       </button>

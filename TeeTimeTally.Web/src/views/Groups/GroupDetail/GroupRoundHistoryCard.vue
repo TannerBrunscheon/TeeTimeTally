@@ -52,7 +52,7 @@ watch(() => props.groupId, loadHistory);
         <Clock class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Round History</span>
       </span>
-      <span v-if="rounds.length > 0" class="font-sans text-xs font-normal text-[var(--clubhouse-muted)] tabular-nums">{{ rounds.length }} total</span>
+      <span v-if="rounds.length > 0" class="text-xs font-normal text-[var(--clubhouse-muted)] tabular-nums">{{ rounds.length }} total</span>
     </div>
     <div class="card-augusta-body">
       <div v-if="isLoading" class="flex justify-center py-6">

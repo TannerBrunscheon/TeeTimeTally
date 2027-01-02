@@ -80,7 +80,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
         <Grid3x3 class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Scorecard</span>
       </span>
-      <div v-if="!readonly" class="flex items-center gap-2 font-sans">
+      <div v-if="!readonly" class="flex items-center gap-2">
         <template v-if="isDirty">
           <span class="hidden text-xs font-normal text-[var(--clubhouse-muted)] sm:inline">Unsaved changes</span>
           <button

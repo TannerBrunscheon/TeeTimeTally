@@ -75,7 +75,7 @@ defineExpose({ ask });
       class="flex items-center justify-between border-b px-5 py-3"
       :class="destructive ? 'border-red-600 bg-red-600 text-white' : 'border-[var(--clubhouse-border)] bg-[var(--clubhouse-surface)] text-[var(--clubhouse-ink)]'"
     >
-      <h3 :id="titleId" class="m-0 font-serif text-lg font-bold" :class="destructive ? 'text-white' : 'text-[var(--clubhouse-ink)]'">{{ title }}</h3>
+      <h3 :id="titleId" class="m-0 text-base font-semibold" :class="destructive ? 'text-white' : 'text-[var(--clubhouse-ink)]'">{{ title }}</h3>
       <button
         type="button"
         class="cursor-pointer border-0 bg-transparent p-1"

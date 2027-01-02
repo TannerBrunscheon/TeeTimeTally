@@ -101,7 +101,7 @@ onMounted(loadGolfers);
           <Users class="h-4 w-4 text-[var(--augusta-text)]" />
           <span>All Golfers ({{ golfers.length }})</span>
         </span>
-        <label class="flex cursor-pointer items-center gap-2 font-sans text-sm font-normal text-[var(--clubhouse-muted)]">
+        <label class="flex cursor-pointer items-center gap-2 text-sm font-normal text-[var(--clubhouse-muted)]">
           <input
             v-model="includeDeleted"
             type="checkbox"

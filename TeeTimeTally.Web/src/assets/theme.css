@@ -58,7 +58,6 @@
 @layer base {
   body {
     font-family: var(--font-sans);
-    font-size-adjust: from-font;
     background-color: var(--clubhouse-cream);
     color: var(--clubhouse-ink);
     min-height: 100vh;
@@ -72,9 +71,14 @@
     min-height: 100dvh;
   }
 
-  h1, h2, h3, .clubhouse-heading, .navbar-brand {
+  h1, .clubhouse-heading, .navbar-brand {
     font-family: var(--font-serif);
-    font-size-adjust: from-font;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  h2, h3 {
+    font-family: var(--font-sans);
     letter-spacing: -0.01em;
     text-wrap: balance;
   }
@@ -173,8 +177,9 @@
     background-color: var(--clubhouse-surface);
     color: var(--clubhouse-ink);
     border-bottom: 1px solid var(--clubhouse-border);
-    font-family: var(--font-serif);
-    font-weight: 700;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
   }
 
   .card-augusta-header-focal {

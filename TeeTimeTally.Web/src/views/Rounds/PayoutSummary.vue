@@ -47,7 +47,7 @@ const isBalanced = computed(
         <span>Payout Summary</span>
       </span>
       <span
-        class="flex items-center gap-1.5 font-sans text-xs font-medium tabular-nums"
+        class="flex items-center gap-1.5 text-xs font-medium tabular-nums"
         :class="isBalanced ? 'text-[var(--clubhouse-success-text)]' : 'text-[var(--clubhouse-warning-text)]'"
       >
         <CheckCircle2 v-if="isBalanced" class="h-4 w-4" />
