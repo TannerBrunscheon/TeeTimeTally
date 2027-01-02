@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { CheckCircle2, Search, UserPlus, X } from '@lucide/vue';
+import { CheckCircle2, X } from '@lucide/vue';
 import * as golfersApi from '@/api/golfers';
 import * as groupsApi from '@/api/groups';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -117,8 +117,8 @@ defineExpose({ openModal, closeModal });
   >
     <div class="flex max-h-[88vh] flex-col">
       <div class="card-augusta-header">
-        <h3 class="m-0 text-lg font-semibold text-white">Add Members to Group</h3>
-        <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-white" aria-label="Close" @click="closeModal">
+        <h3 class="m-0 text-lg font-bold text-[var(--clubhouse-ink)]">Add Members to Group</h3>
+        <button type="button" class="cursor-pointer border-0 bg-transparent p-1 text-[var(--clubhouse-muted)] hover:text-[var(--clubhouse-ink)]" aria-label="Close" @click="closeModal">
           <X class="h-5 w-5" />
         </button>
       </div>
@@ -127,11 +127,10 @@ defineExpose({ openModal, closeModal });
         <div v-if="currentUser.isAnyScorerOrAdmin" class="mb-3 flex justify-end">
           <button
             type="button"
-            class="btn-gold btn-augusta-sm rounded-full px-3"
+            class="btn-augusta btn-augusta-sm px-3"
             @click="createGolferModalRef?.openModal()"
           >
-            <UserPlus class="h-3.5 w-3.5" />
-            <span>Create New Golfer</span>
+            Create New Golfer
           </button>
         </div>
 
@@ -143,8 +142,7 @@ defineExpose({ openModal, closeModal });
             placeholder="Search golfers by name or email..."
           />
           <button type="submit" class="btn-augusta-outline">
-            <Search class="h-4 w-4" />
-            <span>Search</span>
+            Search
           </button>
         </form>
 
@@ -164,7 +162,7 @@ defineExpose({ openModal, closeModal });
             v-for="golfer in displayableGolfers"
             :key="golfer.id"
             class="flex items-center justify-between px-3 py-2.5 transition-colors"
-            :class="isSelected(golfer.id) ? 'bg-[var(--augusta-sage)]' : 'bg-white hover:bg-slate-50'"
+            :class="isSelected(golfer.id) ? 'bg-[var(--augusta-sage)]' : 'bg-[var(--clubhouse-surface)] hover:bg-[var(--clubhouse-surface-muted)]'"
           >
             <label class="flex flex-1 cursor-pointer items-center gap-2.5 text-sm">
               <input
@@ -184,10 +182,10 @@ defineExpose({ openModal, closeModal });
       </div>
 
       <div class="flex justify-end gap-2 border-t border-[var(--clubhouse-border)] px-5 py-3">
-        <button type="button" class="btn-augusta-secondary rounded-full px-4" @click="closeModal">Close</button>
+        <button type="button" class="btn-augusta-secondary px-4" @click="closeModal">Close</button>
         <button
           type="button"
-          class="btn-augusta rounded-full px-5"
+          class="btn-augusta px-5"
           :disabled="selectedGolfers.length === 0 || isAdding"
           @click="addSelectedMembers"
         >

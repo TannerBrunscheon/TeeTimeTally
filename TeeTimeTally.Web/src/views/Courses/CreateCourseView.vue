@@ -41,7 +41,7 @@ async function handleSubmit() {
   <div class="mx-auto max-w-xl">
     <div class="card-augusta">
       <div class="card-augusta-header py-3.5">
-        <h1 class="m-0 text-xl font-bold text-white">Create New Golf Course</h1>
+        <h1 class="m-0 text-xl font-bold text-[var(--clubhouse-ink)]">Create New Golf Course</h1>
       </div>
       <div class="card-augusta-body p-6">
         <form @submit.prevent="handleSubmit">
@@ -79,10 +79,10 @@ async function handleSubmit() {
           <div v-if="error" class="alert-augusta-danger mb-4">{{ error }}</div>
 
           <div class="mt-6 flex justify-end gap-2">
-            <button type="button" class="btn-augusta-secondary rounded-full px-5" @click="router.back()">
+            <button type="button" class="btn-augusta-secondary px-5" @click="router.back()">
               Cancel
             </button>
-            <button type="submit" class="btn-augusta rounded-full px-5" :disabled="!isFormValid || isSubmitting">
+            <button type="submit" class="btn-augusta px-5" :disabled="!isFormValid || isSubmitting">
               <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
               <span>{{ isSubmitting ? 'Creating...' : 'Create Course' }}</span>
             </button>

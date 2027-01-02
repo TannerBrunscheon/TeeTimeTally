@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { CheckCircle2, Flag } from '@lucide/vue';
+import { Flag } from '@lucide/vue';
 import type { GetRoundByIdResponse } from '@/models';
 
 const props = withDefaults(
@@ -58,7 +58,7 @@ watch(
   <div class="card-augusta">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Flag class="h-4 w-4" />
+        <Flag class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Finalize Round</span>
       </span>
     </div>
@@ -98,12 +98,11 @@ watch(
         <div class="md:col-span-3">
           <button
             type="button"
-            class="btn-augusta w-full rounded-full"
+            class="btn-augusta w-full"
             :disabled="!canFinalize"
             @click="finalize"
           >
-            <CheckCircle2 class="h-4 w-4" />
-            <span>Finalize</span>
+            Finalize
           </button>
         </div>
       </div>

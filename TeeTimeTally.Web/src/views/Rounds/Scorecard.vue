@@ -77,15 +77,15 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   <div class="card-augusta">
     <div class="card-augusta-header flex-wrap">
       <span class="flex items-center gap-2">
-        <Grid3x3 class="h-4 w-4" />
+        <Grid3x3 class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Scorecard</span>
       </span>
-      <div v-if="!readonly" class="flex items-center gap-2">
+      <div v-if="!readonly" class="flex items-center gap-2 font-sans">
         <template v-if="isDirty">
-          <span class="hidden text-xs font-normal text-white/90 sm:inline">Unsaved changes</span>
+          <span class="hidden text-xs font-normal text-[var(--clubhouse-muted)] sm:inline">Unsaved changes</span>
           <button
             type="button"
-            class="btn-gold btn-augusta-sm px-3"
+            class="btn-augusta btn-augusta-sm px-3"
             :disabled="isSaving"
             @click="saveAllChanges"
           >
@@ -93,7 +93,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
             <span>Save Scores</span>
           </button>
         </template>
-        <span v-else-if="saveStatus" class="flex items-center gap-1 text-xs font-normal text-white/95">
+        <span v-else-if="saveStatus" class="flex items-center gap-1 text-xs font-normal text-[var(--clubhouse-success-text)]">
           <CheckCircle2 class="h-3.5 w-3.5" />
           <span>{{ saveStatus }}</span>
         </span>
@@ -257,7 +257,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   padding: 0.25rem 0.125rem;
   text-align: center;
   border: 1px solid var(--clubhouse-border);
-  border-radius: 0.375rem;
+  border-radius: 0.25rem;
   background-color: var(--clubhouse-surface);
   color: var(--clubhouse-ink);
   -moz-appearance: textfield;

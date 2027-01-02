@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { Search, Users } from '@lucide/vue';
+import { Users } from '@lucide/vue';
 import * as adminApi from '@/api/admin';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { getErrorMessage } from '@/lib/api';
@@ -98,14 +98,14 @@ onMounted(loadGolfers);
     <div class="card-augusta">
       <div class="card-augusta-header">
         <span class="flex items-center gap-2">
-          <Users class="h-4 w-4" />
+          <Users class="h-4 w-4 text-[var(--augusta-text)]" />
           <span>All Golfers ({{ golfers.length }})</span>
         </span>
-        <label class="flex cursor-pointer items-center gap-2 text-sm font-normal text-white">
+        <label class="flex cursor-pointer items-center gap-2 font-sans text-sm font-normal text-[var(--clubhouse-muted)]">
           <input
             v-model="includeDeleted"
             type="checkbox"
-            class="h-4 w-4 accent-[var(--masters-gold)]"
+            class="h-4 w-4 accent-[var(--augusta-green)]"
             @change="loadGolfers"
           />
           <span>Show deactivated</span>
@@ -121,8 +121,7 @@ onMounted(loadGolfers);
             placeholder="Search golfers by name or email..."
           />
           <button type="submit" class="btn-augusta-outline">
-            <Search class="h-4 w-4" />
-            <span>Search</span>
+            Search
           </button>
         </form>
 
@@ -177,7 +176,7 @@ onMounted(loadGolfers);
                     <button
                       v-if="!g.isDeleted"
                       type="button"
-                      class="btn-augusta-sm rounded-full"
+                      class="btn-augusta-sm"
                       :class="g.isSystemAdmin ? 'btn-augusta-secondary' : 'btn-augusta-outline'"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       :title="g.id === currentUser.profile?.id ? 'You cannot demote yourself' : ''"
@@ -189,7 +188,7 @@ onMounted(loadGolfers);
                     <button
                       v-if="!g.isDeleted"
                       type="button"
-                      class="btn-augusta-danger-outline btn-augusta-sm rounded-full"
+                      class="btn-augusta-danger-outline btn-augusta-sm"
                       :disabled="busyId === g.id || g.id === currentUser.profile?.id"
                       @click="deactivate(g)"
                     >
@@ -199,7 +198,7 @@ onMounted(loadGolfers);
                     <button
                       v-else
                       type="button"
-                      class="btn-augusta btn-augusta-sm rounded-full"
+                      class="btn-augusta btn-augusta-sm"
                       :disabled="busyId === g.id"
                       @click="restore(g)"
                     >

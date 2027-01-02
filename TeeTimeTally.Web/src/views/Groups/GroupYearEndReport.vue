@@ -62,7 +62,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
   <div class="mb-8">
     <button
       type="button"
-      class="btn-augusta-outline btn-augusta-sm mb-4 rounded-full px-3"
+      class="btn-augusta-outline btn-augusta-sm mb-4 px-3"
       @click="router.push({ name: 'group-detail', params: { groupId } })"
     >
       <ArrowLeft class="h-4 w-4" />
@@ -157,7 +157,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in sortedPlayers" :key="p.golferId" class="odd:bg-white even:bg-slate-50/50">
+              <tr v-for="p in sortedPlayers" :key="p.golferId" class="odd:bg-[var(--clubhouse-surface)] even:bg-[var(--clubhouse-surface-muted)]">
                 <td class="font-medium">{{ p.fullName }}</td>
                 <td>{{ p.timesPlayed }}</td>
                 <td>{{ p.wins ?? 0 }}</td>

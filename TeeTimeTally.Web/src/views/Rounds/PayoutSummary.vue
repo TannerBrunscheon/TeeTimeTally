@@ -43,12 +43,15 @@ const isBalanced = computed(
   <div class="card-augusta">
     <div class="card-augusta-header flex-wrap">
       <span class="flex items-center gap-2">
-        <Banknote class="h-4 w-4" />
+        <Banknote class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Payout Summary</span>
       </span>
-      <span class="flex items-center gap-1.5 text-xs font-normal text-white/95 tabular-nums">
+      <span
+        class="flex items-center gap-1.5 font-sans text-xs font-medium tabular-nums"
+        :class="isBalanced ? 'text-[var(--clubhouse-success-text)]' : 'text-[var(--clubhouse-warning-text)]'"
+      >
         <CheckCircle2 v-if="isBalanced" class="h-4 w-4" />
-        <AlertTriangle v-else class="h-4 w-4 text-[var(--masters-gold)]" />
+        <AlertTriangle v-else class="h-4 w-4" />
         <span>
           {{
             isBalanced
@@ -108,7 +111,7 @@ const isBalanced = computed(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="payout in sortedPayouts" :key="payout.golferId" class="odd:bg-white even:bg-slate-50/50">
+            <tr v-for="payout in sortedPayouts" :key="payout.golferId" class="odd:bg-[var(--clubhouse-surface)] even:bg-[var(--clubhouse-surface-muted)]">
               <td class="font-medium">{{ payout.fullName }}</td>
               <td class="text-xs text-slate-500">{{ payout.teamName }}</td>
               <td class="text-right">{{ formatCurrency(payout.breakdown.skinsWinnings) }}</td>

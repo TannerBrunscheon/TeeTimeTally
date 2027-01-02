@@ -121,9 +121,8 @@
 
   /* Navbar */
   .navbar-augusta {
-    background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 100%);
+    background-color: var(--augusta-pine);
     border-bottom: 3px solid var(--masters-gold);
-    box-shadow: 0 2px 10px rgba(0, 55, 38, 0.18);
   }
 
   .navbar-augusta .navbar-brand {
@@ -160,12 +159,24 @@
   .card-augusta {
     background-color: var(--clubhouse-surface);
     border: 1px solid var(--clubhouse-border);
-    border-radius: 0.75rem;
-    box-shadow: 0 1px 3px rgba(0, 55, 38, 0.08);
+    border-radius: 0.5rem;
     overflow: hidden;
   }
 
   .card-augusta-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    background-color: var(--clubhouse-surface);
+    color: var(--clubhouse-ink);
+    border-bottom: 1px solid var(--clubhouse-border);
+    font-family: var(--font-serif);
+    font-weight: 700;
+  }
+
+  .card-augusta-header-focal {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -195,11 +206,10 @@
 
   /* Hero Banner */
   .hero-augusta {
-    background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 65%, #0b7d57 100%);
+    background-color: var(--augusta-pine);
     color: #ffffff;
-    border-radius: 1rem;
+    border-radius: 0.5rem;
     border-bottom: 4px solid var(--masters-gold);
-    box-shadow: 0 8px 24px rgba(0, 75, 52, 0.18);
   }
 
   .hero-augusta .text-gold {
@@ -223,7 +233,7 @@
     font-size: 0.9375rem;
     font-weight: 500;
     line-height: 1.25;
-    border-radius: 0.5rem;
+    border-radius: 0.25rem;
     border: 1px solid transparent;
     cursor: pointer;
     text-decoration: none;
@@ -336,13 +346,13 @@
   .btn-augusta-sm {
     padding: 0.25rem 0.625rem;
     font-size: 0.8125rem;
-    border-radius: 0.375rem;
+    border-radius: 0.25rem;
   }
 
   .btn-augusta-lg {
     padding: 0.625rem 1.25rem;
     font-size: 1rem;
-    border-radius: 0.5rem;
+    border-radius: 0.25rem;
   }
 
   /* Forms */
@@ -364,7 +374,7 @@
     color: var(--clubhouse-ink);
     background-color: var(--clubhouse-surface);
     border: 1px solid var(--clubhouse-border);
-    border-radius: 0.5rem;
+    border-radius: 0.25rem;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .input-augusta:focus,
@@ -474,10 +484,10 @@
   .dialog-augusta {
     padding: 0;
     border: 1px solid var(--clubhouse-border);
-    border-radius: 0.75rem;
+    border-radius: 0.5rem;
     background-color: var(--clubhouse-surface);
     color: var(--clubhouse-ink);
-    box-shadow: 0 20px 50px rgba(0, 20, 14, 0.4);
+    box-shadow: 0 16px 40px rgba(0, 20, 14, 0.32);
     width: min(92vw, 32rem);
     max-height: 90vh;
     overflow: hidden;
@@ -501,10 +511,10 @@
     margin: 0;
     padding: 0.375rem 0;
     border: 1px solid var(--clubhouse-border);
-    border-radius: 0.625rem;
+    border-radius: 0.5rem;
     background-color: var(--clubhouse-surface);
     color: var(--clubhouse-ink);
-    box-shadow: 0 12px 28px rgba(0, 20, 14, 0.28);
+    box-shadow: 0 10px 24px rgba(0, 20, 14, 0.22);
     min-width: 15rem;
   }
 
@@ -595,7 +605,7 @@
 
   /* Year-end "Best Score" featured card */
   .trophy-card {
-    background: linear-gradient(135deg, var(--augusta-pine) 0%, var(--augusta-green) 100%);
+    background-color: var(--augusta-pine);
     color: #fff;
     border: 0;
     border-bottom: 4px solid var(--masters-gold);
@@ -607,14 +617,10 @@
 
   /* Prominent Skins Rollover callout in PayoutSummary */
   .rollover-callout {
-    background: linear-gradient(
-      90deg,
-      light-dark(#fff9e6, #2d2410) 0%,
-      light-dark(#fffdf5, #221c0e) 100%
-    );
+    background-color: light-dark(#fff9e6, #261e0e);
     border: 1px solid var(--masters-gold);
-    border-left: 5px solid var(--masters-gold-deep);
-    border-radius: 0.65rem;
+    border-left: 4px solid var(--masters-gold-deep);
+    border-radius: 0.5rem;
     color: var(--clubhouse-ink);
   }
 

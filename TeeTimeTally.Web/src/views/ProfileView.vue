@@ -59,7 +59,7 @@ async function handleProfileUpdate() {
     <div v-else-if="user" class="mx-auto max-w-2xl">
       <div class="card-augusta">
         <div class="card-augusta-header py-3.5">
-          <h2 class="m-0 text-xl font-bold text-white">Your Profile</h2>
+          <h2 class="m-0 text-xl font-bold text-[var(--clubhouse-ink)]">Your Profile</h2>
           <img
             v-if="currentUser.profileImage"
             :src="currentUser.profileImage"
@@ -129,7 +129,7 @@ async function handleProfileUpdate() {
                   type="button"
                   role="radio"
                   :aria-checked="preference === option.value"
-                  class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors"
+                  class="flex cursor-pointer items-center justify-center gap-2 rounded border px-3 py-2 text-sm font-medium transition-colors"
                   :class="
                     preference === option.value
                       ? 'border-[var(--augusta-green)] bg-[var(--augusta-sage)] text-[var(--augusta-pine-text)]'
@@ -146,7 +146,7 @@ async function handleProfileUpdate() {
             <div class="flex justify-end">
               <button
                 type="submit"
-                class="btn-augusta rounded-full px-6"
+                class="btn-augusta px-6"
                 :disabled="!isNameChanged || currentUser.isUpdatingProfile"
               >
                 <span v-if="currentUser.isUpdatingProfile" class="spinner-augusta spinner-augusta-sm"></span>

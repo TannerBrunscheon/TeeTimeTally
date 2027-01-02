@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from 'vue';
-import { Calculator, CheckCircle2, Coins, Pencil, XCircle } from '@lucide/vue';
+import { Calculator, CheckCircle2, Coins, XCircle } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as financialsApi from '@/api/financials';
 import { useCurrentUserStore } from '@/stores/currentUser';
@@ -181,17 +181,16 @@ async function handleSaveChanges() {
   <div class="card-augusta mb-5">
     <div class="card-augusta-header">
       <span class="flex items-center gap-2">
-        <Coins class="h-4 w-4" />
+        <Coins class="h-4 w-4 text-[var(--augusta-text)]" />
         <span>Financial Configuration</span>
       </span>
       <button
         v-if="props.mode === 'view' && canManageFinances"
         type="button"
-        class="btn-augusta-light-outline rounded-full px-3"
+        class="btn-augusta-outline btn-augusta-sm px-3"
         @click="emit('editClicked')"
       >
-        <Pencil class="h-3.5 w-3.5" />
-        <span>Edit</span>
+        Edit
       </button>
     </div>
 
@@ -239,7 +238,7 @@ async function handleSaveChanges() {
         <div class="mb-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="btn-gold btn-augusta-sm rounded-full px-3"
+            class="btn-gold btn-augusta-sm px-3"
             :disabled="isValidating"
             @click="validateFormulas"
           >
@@ -251,19 +250,19 @@ async function handleSaveChanges() {
           <button
             v-if="simulationRows.length > 0"
             type="button"
-            class="btn-augusta-secondary btn-augusta-sm rounded-full px-3"
+            class="btn-augusta-secondary btn-augusta-sm px-3"
             @click="showSimulationTable = !showSimulationTable"
           >
             {{ showSimulationTable ? 'Hide' : 'Show' }} Simulation ({{ simulationRows.length }} rows)
           </button>
 
           <div v-if="props.mode === 'editForm'" class="ml-auto flex gap-2">
-            <button type="button" class="btn-augusta-secondary btn-augusta-sm rounded-full px-3" @click="emit('cancelEdit')">
+            <button type="button" class="btn-augusta-secondary btn-augusta-sm px-3" @click="emit('cancelEdit')">
               Cancel
             </button>
             <button
               type="button"
-              class="btn-augusta btn-augusta-sm rounded-full px-3"
+              class="btn-augusta btn-augusta-sm px-3"
               :disabled="isSaving || isDirty || !hasPassedValidation"
               @click="handleSaveChanges"
             >

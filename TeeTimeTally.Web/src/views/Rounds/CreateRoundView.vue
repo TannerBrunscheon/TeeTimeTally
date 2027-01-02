@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Flag, Shuffle, UserPlus, Users } from '@lucide/vue';
+import { Shuffle } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import * as roundsApi from '@/api/rounds';
@@ -174,7 +174,7 @@ onMounted(async () => {
         <p class="m-0 mb-3 text-sm">Set up an active financial configuration for this group before starting a round.</p>
         <router-link
           :to="{ name: 'group-detail', params: { groupId: selectedGroupId } }"
-          class="btn-augusta-danger btn-augusta-sm rounded-full px-4"
+          class="btn-augusta-danger btn-augusta-sm px-4"
         >
           Go to Group Settings
         </router-link>
@@ -207,11 +207,10 @@ onMounted(async () => {
             <span>Step 3: Select Players ({{ selectedGolferIds.length }} selected)</span>
             <button
               type="button"
-              class="btn-augusta-light-outline rounded-full px-3"
+              class="btn-augusta-outline btn-augusta-sm px-3"
               @click="addMembersModalRef?.openModal()"
             >
-              <UserPlus class="h-3.5 w-3.5" />
-              <span>Add Members</span>
+              Add Members
             </button>
           </div>
           <div class="card-augusta-body">
@@ -224,7 +223,7 @@ onMounted(async () => {
                 <div class="flex gap-2">
                   <button
                     type="button"
-                    class="btn-augusta-outline btn-augusta-sm rounded-full px-3"
+                    class="btn-augusta-outline btn-augusta-sm px-3"
                     :disabled="selectedGolferIds.length === groupMembers.length"
                     @click="selectAllMembers"
                   >
@@ -232,7 +231,7 @@ onMounted(async () => {
                   </button>
                   <button
                     type="button"
-                    class="btn-augusta-secondary btn-augusta-sm rounded-full px-3"
+                    class="btn-augusta-secondary btn-augusta-sm px-3"
                     :disabled="selectedGolferIds.length === 0"
                     @click="clearSelectedMembers"
                   >
@@ -265,12 +264,11 @@ onMounted(async () => {
             <div class="mb-4 flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="btn-augusta btn-augusta-sm rounded-full px-4"
+                class="btn-augusta btn-augusta-sm px-4"
                 :disabled="selectedGolferIds.length < 6"
                 @click="prepareTeamSlots"
               >
-                <Users class="h-3.5 w-3.5" />
-                <span>Prepare Team Slots</span>
+                Prepare Team Slots
               </button>
 
               <div v-if="selectedGolferIds.length >= 3" class="flex items-center gap-2 md:ml-2">
@@ -288,7 +286,7 @@ onMounted(async () => {
 
               <button
                 type="button"
-                class="btn-gold btn-augusta-sm ml-auto rounded-full px-4"
+                class="btn-gold btn-augusta-sm ml-auto px-4"
                 :disabled="selectedGolferIds.length < 6"
                 @click="randomizeTeams"
               >
@@ -328,12 +326,11 @@ onMounted(async () => {
 
         <button
           type="button"
-          class="btn-augusta btn-augusta-lg w-full rounded-full"
+          class="btn-augusta btn-augusta-lg w-full"
           :disabled="!isFormValid || isSubmitting"
           @click="handleCreateRound"
         >
           <span v-if="isSubmitting" class="spinner-augusta spinner-augusta-sm"></span>
-          <Flag v-else class="h-5 w-5" />
           <span>Create Round</span>
         </button>
       </div>

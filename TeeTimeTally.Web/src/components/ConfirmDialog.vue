@@ -72,13 +72,14 @@ defineExpose({ ask });
     @click="handleBackdropClick"
   >
     <div
-      class="flex items-center justify-between px-5 py-3 text-white"
-      :class="destructive ? 'bg-red-600' : 'bg-[var(--augusta-green)] border-b-2 border-[var(--masters-gold)]'"
+      class="flex items-center justify-between border-b px-5 py-3"
+      :class="destructive ? 'border-red-600 bg-red-600 text-white' : 'border-[var(--clubhouse-border)] bg-[var(--clubhouse-surface)] text-[var(--clubhouse-ink)]'"
     >
-      <h3 :id="titleId" class="m-0 text-lg font-semibold text-white">{{ title }}</h3>
+      <h3 :id="titleId" class="m-0 font-serif text-lg font-bold" :class="destructive ? 'text-white' : 'text-[var(--clubhouse-ink)]'">{{ title }}</h3>
       <button
         type="button"
-        class="cursor-pointer border-0 bg-transparent p-1 text-white"
+        class="cursor-pointer border-0 bg-transparent p-1"
+        :class="destructive ? 'text-white' : 'text-[var(--clubhouse-muted)] hover:text-[var(--clubhouse-ink)]'"
         aria-label="Close"
         @click="finish(false)"
       >
@@ -92,7 +93,7 @@ defineExpose({ ask });
       <button
         ref="cancelButtonRef"
         type="button"
-        class="btn-augusta-secondary rounded-full px-4"
+        class="btn-augusta-secondary px-4"
         :autofocus="destructive"
         @click="finish(false)"
       >
@@ -100,7 +101,7 @@ defineExpose({ ask });
       </button>
       <button
         type="button"
-        class="rounded-full px-4"
+        class="px-4"
         :class="destructive ? 'btn-augusta-danger' : 'btn-augusta'"
         @click="finish(true)"
       >
