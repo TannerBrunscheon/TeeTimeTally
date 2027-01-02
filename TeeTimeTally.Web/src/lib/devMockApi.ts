@@ -181,8 +181,24 @@ export function installDevMockApi(): void {
 
     if (pathname === '/api/courses' && method === 'GET') {
       return jsonResponse([
-        { id: MOCK_COURSE_ID, name: 'Augusta National (Mock)', cthHoleNumber: 12 },
+        {
+          id: MOCK_COURSE_ID,
+          name: 'Augusta National (Mock)',
+          cthHoleNumber: 12,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
       ]);
+    }
+
+    if (pathname === `/api/courses/${MOCK_COURSE_ID}` && method === 'GET') {
+      return jsonResponse({
+        id: MOCK_COURSE_ID,
+        name: 'Augusta National (Mock)',
+        cthHoleNumber: 12,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
     }
 
     if ((pathname === '/api/rounds/open' || pathname === '/api/rounds/recent') && method === 'GET') {
@@ -259,6 +275,35 @@ export function installDevMockApi(): void {
         scoresProcessedSuccessfully: parsed.scoresToSubmit.length,
         roundStatusAfterSubmit: mockRound.status,
       });
+    }
+
+    if (pathname === `/api/rounds/${MOCK_ROUND_ID}/complete` && method === 'POST' && init?.body) {
+      const parsed = JSON.parse(String(init.body)) as {
+        cthWinnerGolferId: string;
+        overallWinnerTeamIdOverride?: string;
+      };
+      const cthWinner = mockGolfers.find((g) => g.id === parsed.cthWinnerGolferId) ?? mockGolfers[0];
+      Object.assign(mockRound, {
+        status: 'Finalized',
+        cthWinnerGolferId: cthWinner.id,
+        cthWinnerGolferName: cthWinner.fullName,
+        finalTotalSkinsPayout: 36,
+        finalSkinRolloverAmount: 12,
+        finalOverallWinnerPayoutAmount: 60,
+        finalizedAt: new Date().toISOString(),
+        playerPayouts: mockGolfers.map((g, i) => ({
+          golferId: g.id,
+          fullName: g.fullName,
+          teamName: `Team ${Math.floor(i / 2) + 1}`,
+          totalWinnings: (i < 2 ? 30 : 0) + (i === 0 ? 12 : 0) + (i < 2 ? 12 : i < 4 ? 6 : 0),
+          breakdown: {
+            skinsWinnings: i < 2 ? 12 : i < 4 ? 6 : 0,
+            cthWinnings: i === 0 ? 12 : 0,
+            overallWinnings: i < 2 ? 30 : 0,
+          },
+        })),
+      });
+      return jsonResponse({ roundId: MOCK_ROUND_ID, message: 'Round finalized (mock).' });
     }
 
     return originalFetch(input, init);
