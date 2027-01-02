@@ -64,7 +64,7 @@ export default defineRailway((ctx) => {
         "/build/Dockerfiles/Flyway.Dockerfile",
       ],
     },
-    start: "flyway migrate",
+    start: "flyway -connectRetries=15 -connectRetriesInterval=3 migrate",
     replicas: { "us-east4-eqdc4a": 1 },
     deploy: {
       runtime: "V2",
