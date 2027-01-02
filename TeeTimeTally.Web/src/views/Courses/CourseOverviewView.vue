@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { ArrowLeft } from '@lucide/vue';
 import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
@@ -30,35 +31,35 @@ watch(() => props.courseId, loadCourse);
 </script>
 
 <template>
-  <div class="mb-5">
-    <div v-if="isLoading" class="text-center my-5">
-      <div class="spinner-border text-primary" role="status"></div>
+  <div class="mb-8">
+    <div v-if="isLoading" class="flex justify-center py-10">
+      <span class="spinner-augusta" role="status"></span>
     </div>
 
-    <div v-else-if="error" class="alert alert-danger">
-      <p class="mb-2">{{ error }}</p>
-      <RouterLink :to="{ name: 'courses-index' }" class="btn btn-sm btn-secondary">Back to Courses</RouterLink>
+    <div v-else-if="error" class="alert-augusta-danger">
+      <p class="m-0 mb-2">{{ error }}</p>
+      <RouterLink :to="{ name: 'courses-index' }" class="btn-augusta-secondary btn-augusta-sm">
+        Back to Courses
+      </RouterLink>
     </div>
 
-    <div v-else-if="course" class="card shadow-sm">
-      <div class="card-header d-flex justify-content-between align-items-center py-3">
-        <h1 class="mb-0 h3">{{ course.name }}</h1>
-        <RouterLink :to="{ name: 'courses-index' }" class="btn btn-light btn-sm rounded-pill">
-          <i class="bi bi-arrow-left me-1"></i>All Courses
+    <div v-else-if="course" class="card-augusta">
+      <div class="card-augusta-header py-3.5">
+        <h1 class="m-0 text-2xl font-bold text-white">{{ course.name }}</h1>
+        <RouterLink :to="{ name: 'courses-index' }" class="btn-augusta-light-outline rounded-full px-3">
+          <ArrowLeft class="h-4 w-4" />
+          <span>All Courses</span>
         </RouterLink>
       </div>
-      <div class="card-body p-4">
-        <div class="row g-3">
-          <div class="col-md-6">
-            <p class="mb-2"><strong>Course Name:</strong> {{ course.name }}</p>
-            <p class="mb-0">
-              <strong>CTH Contest Hole:</strong>
-              <span class="ms-2">Hole {{ course.cthHoleNumber }}</span>
-            </p>
+      <div class="card-augusta-body p-6">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="space-y-2 text-sm">
+            <p class="m-0"><strong>Course Name:</strong> {{ course.name }}</p>
+            <p class="m-0"><strong>CTH Contest Hole:</strong> <span class="ml-1 tabular-nums">Hole {{ course.cthHoleNumber }}</span></p>
           </div>
-          <div class="col-md-6">
-            <p class="mb-2"><strong>Created:</strong> {{ formatDate(course.createdAt) }}</p>
-            <p class="mb-0"><strong>Updated:</strong> {{ formatDate(course.updatedAt) }}</p>
+          <div class="space-y-2 text-sm">
+            <p class="m-0"><strong>Created:</strong> {{ formatDate(course.createdAt) }}</p>
+            <p class="m-0"><strong>Updated:</strong> {{ formatDate(course.updatedAt) }}</p>
           </div>
         </div>
       </div>

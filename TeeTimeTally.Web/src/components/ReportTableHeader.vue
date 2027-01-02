@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+
 const props = defineProps<{
   label: string;
   sortKey: string;
@@ -26,19 +27,15 @@ const ariaSort = computed(() => {
     tabindex="0"
     :aria-label="`Sort by ${props.label}`"
     :aria-sort="ariaSort"
+    class="cursor-pointer select-none"
     @click="onClick"
     @keydown.enter.prevent="onClick"
     @keydown.space.prevent="onClick"
-    style="cursor:pointer; user-select:none"
   >
     <span>{{ props.label }}</span>
-    <span aria-hidden="true" style="margin-left:6px; font-size:0.9em;">
+    <span aria-hidden="true" class="ml-1.5 text-[0.9em]">
       <span v-if="props.sortBy === props.sortKey">{{ props.sortDir === 'asc' ? '▲' : '▼' }}</span>
-      <span v-else style="opacity:0.28">▲</span>
+      <span v-else class="opacity-30">▲</span>
     </span>
   </th>
 </template>
-
-<style scoped>
-/* keep minimal styles; arrow opacity handled inline for quick polish */
-</style>

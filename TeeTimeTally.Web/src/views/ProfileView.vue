@@ -43,93 +43,86 @@ async function handleProfileUpdate() {
 
 <template>
   <section class="py-2">
-    <div v-if="currentUser.isLoading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
+    <div v-if="currentUser.isLoading" class="flex justify-center py-10">
+      <span class="spinner-augusta" role="status"></span>
     </div>
 
-    <div v-else-if="user" class="row justify-content-center">
-      <div class="col-md-10 col-lg-8">
-        <div class="card shadow-sm">
-          <div class="card-header d-flex justify-content-between align-items-center py-3">
-            <h2 class="h4 mb-0">Your Profile</h2>
-            <img
-              v-if="currentUser.profileImage"
-              :src="currentUser.profileImage"
-              alt="Profile"
-              class="rounded-circle"
-              style="width: 40px; height: 40px; object-fit: cover; border: 2px solid var(--masters-gold);"
-            />
-            <div
-              v-else
-              class="badge-gold d-flex align-items-center justify-content-center rounded-circle"
-              style="width: 40px; height: 40px; font-size: 1.15rem;"
-            >
-              {{ user.fullName.charAt(0).toUpperCase() }}
+    <div v-else-if="user" class="mx-auto max-w-2xl">
+      <div class="card-augusta">
+        <div class="card-augusta-header py-3.5">
+          <h2 class="m-0 text-xl font-bold text-white">Your Profile</h2>
+          <img
+            v-if="currentUser.profileImage"
+            :src="currentUser.profileImage"
+            alt="Profile"
+            class="h-10 w-10 rounded-full object-cover"
+            style="border: 2px solid var(--masters-gold);"
+          />
+          <div
+            v-else
+            class="badge-gold flex h-10 w-10 items-center justify-center rounded-full p-0 text-lg"
+          >
+            {{ user.fullName.charAt(0).toUpperCase() }}
+          </div>
+        </div>
+
+        <div class="card-augusta-body p-6">
+          <form @submit.prevent="handleProfileUpdate">
+            <div class="mb-4 grid grid-cols-1 items-center gap-2 sm:grid-cols-4">
+              <label for="fullNameInput" class="label-augusta m-0">Full Name</label>
+              <div class="sm:col-span-3">
+                <input
+                  id="fullNameInput"
+                  v-model="editableFullName"
+                  type="text"
+                  class="input-augusta"
+                  :disabled="currentUser.isUpdatingProfile"
+                  required
+                />
+              </div>
             </div>
-          </div>
 
-          <div class="card-body p-4">
-            <form @submit.prevent="handleProfileUpdate">
-              <div class="mb-3 row align-items-center">
-                <label for="fullNameInput" class="col-sm-3 col-form-label fw-semibold">Full Name</label>
-                <div class="col-sm-9">
-                  <input
-                    id="fullNameInput"
-                    v-model="editableFullName"
-                    type="text"
-                    class="form-control"
-                    :disabled="currentUser.isUpdatingProfile"
-                    required
-                  />
-                </div>
+            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <span class="label-augusta m-0">Email</span>
+              <p class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ user.email }}</p>
+            </div>
+
+            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <span class="label-augusta m-0">Role</span>
+              <div class="text-sm text-[var(--clubhouse-ink)] sm:col-span-3">
+                <span v-if="user.isSystemAdmin">System Admin</span>
+                <span v-else-if="user.scorerGroupIds.length > 0">
+                  Group Scorer ({{ user.scorerGroupIds.length }} group{{ user.scorerGroupIds.length === 1 ? '' : 's' }})
+                </span>
+                <span v-else>Standard User</span>
               </div>
+            </div>
 
-              <div class="mb-3 row">
-                <label class="col-sm-3 col-form-label fw-semibold">Email</label>
-                <div class="col-sm-9">
-                  <p class="form-control-plaintext mb-0">{{ user.email }}</p>
-                </div>
-              </div>
+            <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
+              <span class="label-augusta m-0">Joined</span>
+              <p class="m-0 text-sm text-[var(--clubhouse-ink)] sm:col-span-3">{{ formattedCreatedAt }}</p>
+            </div>
 
-              <div class="mb-3 row">
-                <label class="col-sm-3 col-form-label fw-semibold">Role</label>
-                <div class="col-sm-9 d-flex align-items-center gap-2">
-                  <span v-if="user.isSystemAdmin">System Admin</span>
-                  <span v-else-if="user.scorerGroupIds.length > 0">
-                    Group Scorer ({{ user.scorerGroupIds.length }} group{{ user.scorerGroupIds.length === 1 ? '' : 's' }})
-                  </span>
-                  <span v-else>Standard User</span>
-                </div>
-              </div>
+            <hr class="my-5 border-0 border-t border-[var(--clubhouse-border)]" />
 
-              <div class="mb-3 row">
-                <label class="col-sm-3 col-form-label fw-semibold">Joined</label>
-                <div class="col-sm-9">
-                  <p class="form-control-plaintext mb-0">{{ formattedCreatedAt }}</p>
-                </div>
-              </div>
-
-              <hr class="my-4" />
-
-              <div class="d-flex justify-content-end">
-                <button
-                  type="submit"
-                  class="btn btn-primary rounded-pill px-4"
-                  :disabled="!isNameChanged || currentUser.isUpdatingProfile"
-                >
-                  <span v-if="currentUser.isUpdatingProfile" class="spinner-border spinner-border-sm me-2"></span>
-                  {{ currentUser.isUpdatingProfile ? 'Saving...' : 'Save Changes' }}
-                </button>
-              </div>
-
-              <div
-                v-if="statusMessage"
-                :class="['mt-3 mb-0 alert', statusType === 'success' ? 'alert-success' : 'alert-danger']"
+            <div class="flex justify-end">
+              <button
+                type="submit"
+                class="btn-augusta rounded-full px-6"
+                :disabled="!isNameChanged || currentUser.isUpdatingProfile"
               >
-                {{ statusMessage }}
-              </div>
-            </form>
-          </div>
+                <span v-if="currentUser.isUpdatingProfile" class="spinner-augusta spinner-augusta-sm"></span>
+                <span>{{ currentUser.isUpdatingProfile ? 'Saving...' : 'Save Changes' }}</span>
+              </button>
+            </div>
+
+            <div
+              v-if="statusMessage"
+              :class="['mt-4', statusType === 'success' ? 'alert-augusta-success' : 'alert-augusta-danger']"
+            >
+              {{ statusMessage }}
+            </div>
+          </form>
         </div>
       </div>
     </div>
