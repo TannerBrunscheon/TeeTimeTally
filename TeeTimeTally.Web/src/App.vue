@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { RouterLink, RouterView } from 'vue-router';
+import { RouterLink, RouterView, useRoute } from 'vue-router';
 import { useAuth0 } from '@auth0/auth0-vue';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import { useCurrentUserStore } from '@/stores/currentUser';
 
 const auth0 = useAuth0();
 const currentUser = useCurrentUserStore();
+const route = useRoute();
 
 const mobileMenuOpen = ref(false);
 const userMenuPopoverRef = ref<HTMLElement | null>(null);
@@ -37,6 +38,7 @@ watch(
 );
 
 function positionUserMenu() {
+  if (CSS.supports?.('position-area', 'block-end span-inline-start')) return;
   const trigger = userMenuTriggerRef.value;
   const popover = userMenuPopoverRef.value;
   if (!trigger || !popover) return;
@@ -52,6 +54,8 @@ function closeMenus() {
   userMenuPopoverRef.value?.hidePopover?.();
 }
 
+watch(() => route.fullPath, closeMenus);
+
 function handleLogout() {
   closeMenus();
   currentUser.logout();
@@ -59,6 +63,7 @@ function handleLogout() {
 </script>
 
 <template>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <header>
     <nav class="navbar-augusta" aria-label="Main navigation">
       <div class="container-augusta">
@@ -122,7 +127,7 @@ function handleLogout() {
                   ref="userMenuTriggerRef"
                   type="button"
                   popovertarget="user-menu-popover"
-                  class="nav-link inline-flex items-center gap-2 border-0 bg-transparent cursor-pointer"
+                  class="user-menu-anchor nav-link inline-flex items-center gap-2 border-0 bg-transparent cursor-pointer"
                   aria-haspopup="menu"
                   @click="positionUserMenu"
                 >
@@ -130,6 +135,9 @@ function handleLogout() {
                     v-if="currentUser.profileImage"
                     :src="currentUser.profileImage"
                     alt="User"
+                    width="28"
+                    height="28"
+                    decoding="async"
                     class="h-7 w-7 rounded-full object-cover"
                     style="border: 1.5px solid var(--masters-gold);"
                   />
@@ -266,7 +274,7 @@ function handleLogout() {
     </nav>
   </header>
 
-  <main class="container-augusta flex-1 py-6">
+  <main id="main-content" tabindex="-1" class="container-augusta flex-1 py-6 focus:outline-none">
     <div
       v-if="currentUser.profileError && auth0.isAuthenticated.value"
       class="alert-augusta-danger mb-4 flex items-center justify-between gap-3"

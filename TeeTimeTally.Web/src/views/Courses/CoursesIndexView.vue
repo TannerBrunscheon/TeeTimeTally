@@ -7,8 +7,10 @@ import * as coursesApi from '@/api/courses';
 import { getErrorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import type { Course } from '@/models';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 const currentUser = useCurrentUserStore();
+const confirmDialogRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 
 const courses = ref<Course[]>([]);
 const searchTerm = ref('');
@@ -33,7 +35,13 @@ async function fetchCourses() {
 }
 
 async function handleDeleteCourse(course: Course) {
-  if (!window.confirm(`Delete "${course.name}"? This cannot be undone.`)) return;
+  const confirmed = await confirmDialogRef.value?.ask({
+    title: 'Delete Course',
+    message: `Delete "${course.name}"? This cannot be undone.`,
+    confirmLabel: 'Delete',
+    destructive: true,
+  });
+  if (!confirmed) return;
   deletingId.value = course.id;
   error.value = null;
   try {
@@ -128,5 +136,7 @@ onMounted(fetchCourses);
         </div>
       </div>
     </div>
+
+    <ConfirmDialog ref="confirmDialogRef" />
   </div>
 </template>

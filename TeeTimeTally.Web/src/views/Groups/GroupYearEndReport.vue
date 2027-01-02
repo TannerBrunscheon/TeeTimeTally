@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowLeft, Trophy } from '@lucide/vue';
 import * as groupsApi from '@/api/groups';
-import { useReportTable } from '@/composables/useReportTable';
+import { useReportTable, type ReportSortKey } from '@/composables/useReportTable';
 import { getErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format';
 import type { Group, GroupYearEndReportResponse } from '@/models';
@@ -20,6 +20,22 @@ const isLoading = ref(true);
 const error = ref<string | null>(null);
 
 const { sortBy, sortDir, toggleSort, displayedNet, sortedPlayers } = useReportTable(report);
+
+const SORT_LABELS: Record<ReportSortKey, string> = {
+  fullName: 'Player',
+  timesPlayed: 'Played',
+  wins: 'Wins',
+  cth: 'CTH',
+  winnings: 'Winnings',
+  net: 'Skins',
+  netPerRound: 'Skins per round',
+  avg: 'Avg Score',
+  median: 'Median Score',
+};
+
+const sortAnnouncement = computed(
+  () => `Sorted by ${SORT_LABELS[sortBy.value]}, ${sortDir.value === 'asc' ? 'ascending' : 'descending'}`,
+);
 
 onMounted(async () => {
   isLoading.value = true;
@@ -125,6 +141,7 @@ const formatNullableNumber = (value?: number | null) => formatNumber(value);
           <span>Player Standings</span>
           <span class="text-xs opacity-80">{{ report.groupSummary.roundsCount }} rounds</span>
         </div>
+        <div class="sr-only" role="status" aria-live="polite">{{ sortAnnouncement }}</div>
         <div class="overflow-x-auto">
           <table class="table-augusta tabular-nums">
             <thead>

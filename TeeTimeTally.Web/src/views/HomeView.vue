@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { RouterLink, useRouter } from 'vue-router';
+import { RouterLink } from 'vue-router';
 import {
   Calendar,
   Flag,
@@ -19,7 +19,6 @@ import { formatDate } from '@/lib/format';
 import type { OpenRound } from '@/models';
 
 const currentUser = useCurrentUserStore();
-const router = useRouter();
 const { getStatusBadgeClass, formatStatusText } = useStatusBadges();
 
 const openRounds = ref<OpenRound[]>([]);
@@ -50,10 +49,6 @@ watch(
   },
   { immediate: true },
 );
-
-function navigateToRound(roundId: string) {
-  router.push({ name: 'round-overview', params: { roundId } });
-}
 </script>
 
 <template>
@@ -148,14 +143,11 @@ function navigateToRound(roundId: string) {
       </div>
 
       <div v-else-if="openRounds.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div
+        <RouterLink
           v-for="round in openRounds"
           :key="round.roundId"
-          class="card-augusta cursor-pointer transition-all hover:-translate-y-0.5 hover:shadow-md"
-          role="button"
-          tabindex="0"
-          @click="navigateToRound(round.roundId)"
-          @keydown.enter.prevent="navigateToRound(round.roundId)"
+          :to="{ name: 'round-overview', params: { roundId: round.roundId } }"
+          class="card-augusta block text-inherit no-underline transition-all hover:-translate-y-0.5 hover:shadow-md"
         >
           <div class="card-augusta-body flex h-full flex-col justify-between">
             <div class="mb-3 flex items-start justify-between gap-2">
@@ -179,7 +171,7 @@ function navigateToRound(roundId: string) {
               </span>
             </div>
           </div>
-        </div>
+        </RouterLink>
       </div>
 
       <div v-else class="card-augusta py-8 text-center">

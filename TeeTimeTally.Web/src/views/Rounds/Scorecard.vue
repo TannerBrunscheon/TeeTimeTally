@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue';
-import { CheckCircle2, Grid3x3 } from '@lucide/vue';
+import { CheckCircle2, Grid3x3, Trophy } from '@lucide/vue';
 import type { GetRoundByIdResponse, TeamHoleScoreRequest } from '@/models/round';
 
 const props = withDefaults(
@@ -18,6 +18,7 @@ const emit = defineEmits<{
   (e: 'update-ties', ties: Set<string>): void;
 }>();
 
+const tableRef = ref<HTMLTableElement | null>(null);
 const localScores = ref<Record<string, Record<number, number | null>>>({});
 const dirtyScores = ref<Record<string, Record<number, number>>>({});
 
@@ -50,6 +51,67 @@ const tiedTeamIds = computed(() => {
     .map(([teamId]) => teamId);
   return tied.length > 1 ? new Set(tied) : new Set<string>();
 });
+
+const soloLeaderTeamId = computed<string | null>(() => {
+  if (props.round.status !== 'Completed' && props.round.status !== 'Finalized') {
+    return null;
+  }
+  const positiveTotals = Object.entries(teamScores.value).filter(([, s]) => s.total > 0);
+  if (positiveTotals.length < 2) return null;
+
+  const minScore = Math.min(...positiveTotals.map(([, s]) => s.total));
+  const leaders = positiveTotals.filter(([, s]) => s.total === minScore);
+  return leaders.length === 1 ? leaders[0][0] : null;
+});
+
+const skinWinnerByHole = computed<Record<number, string | null>>(() => {
+  const winners: Record<number, string | null> = {};
+  if (props.round.teams.length < 2) return winners;
+
+  for (let hole = 1; hole <= 18; hole++) {
+    const entries = props.round.teams
+      .map((t) => ({ teamId: t.teamId, score: localScores.value[t.teamId]?.[hole] }))
+      .filter((e): e is { teamId: string; score: number } => typeof e.score === 'number' && e.score > 0);
+
+    if (entries.length < 2) {
+      winners[hole] = null;
+      continue;
+    }
+
+    const minScore = Math.min(...entries.map((e) => e.score));
+    const lowTeams = entries.filter((e) => e.score === minScore);
+    winners[hole] = lowTeams.length === 1 ? lowTeams[0].teamId : null;
+  }
+  return winners;
+});
+
+const isHoleDirty = (teamId: string, holeNumber: number) =>
+  dirtyScores.value[teamId]?.[holeNumber] !== undefined;
+
+const isSkinWinner = (teamId: string, holeNumber: number) =>
+  skinWinnerByHole.value[holeNumber] === teamId;
+
+function onScoreKeydown(teamIndex: number, holeNumber: number, event: KeyboardEvent) {
+  let nextTeam = teamIndex;
+  let nextHole = holeNumber;
+
+  if (event.key === 'ArrowRight') nextHole = Math.min(18, holeNumber + 1);
+  else if (event.key === 'ArrowLeft') nextHole = Math.max(1, holeNumber - 1);
+  else if (event.key === 'ArrowDown') nextTeam = Math.min(props.round.teams.length - 1, teamIndex + 1);
+  else if (event.key === 'ArrowUp') nextTeam = Math.max(0, teamIndex - 1);
+  else return;
+
+  if (nextTeam === teamIndex && nextHole === holeNumber) return;
+  event.preventDefault();
+
+  const target = tableRef.value?.querySelector<HTMLInputElement>(
+    `input[data-score-cell="${nextTeam}:${nextHole}"]`,
+  );
+  if (target) {
+    target.focus();
+    target.select();
+  }
+}
 
 const getScore = (teamId: string, holeNumber: number) => localScores.value[teamId]?.[holeNumber];
 
@@ -153,8 +215,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
       </div>
     </div>
 
-    <div class="overflow-x-auto">
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Round scorecard">
       <table
+        ref="tableRef"
         class="scorecard-table w-full border-collapse text-center text-sm tabular-nums"
         @keydown.enter.prevent="saveAllChanges"
       >
@@ -174,37 +237,60 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
               <div class="font-bold text-[var(--augusta-green)]">{{ team.teamNameOrNumber }}</div>
               <small class="text-xs text-slate-500">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
             </td>
-            <td v-for="holeNumber in 9" :key="`f-${holeNumber}`" class="p-1">
+            <td
+              v-for="holeNumber in 9"
+              :key="`f-${holeNumber}`"
+              class="p-1"
+              :class="{ 'skin-winner-cell': isSkinWinner(team.teamId, holeNumber) }"
+            >
               <input
                 type="number"
                 inputmode="numeric"
                 class="score-input"
+                :class="{ 'score-input-dirty': isHoleDirty(team.teamId, holeNumber) }"
+                :data-score-cell="`${teamIndex}:${holeNumber}`"
+                :aria-label="`${team.teamNameOrNumber}, hole ${holeNumber}`"
                 :value="getScore(team.teamId, holeNumber)"
                 :readonly="readonly"
-                :tabindex="teamIndex * 18 + holeNumber"
                 min="1"
                 @input="onScoreInput(team.teamId, holeNumber, $event)"
+                @keydown="onScoreKeydown(teamIndex, holeNumber, $event)"
               />
             </td>
             <td class="subtotal-col font-bold">{{ teamScores[team.teamId]?.front || 0 }}</td>
-            <td v-for="holeNumber in 9" :key="`b-${holeNumber}`" class="p-1">
+            <td
+              v-for="holeNumber in 9"
+              :key="`b-${holeNumber}`"
+              class="p-1"
+              :class="{ 'skin-winner-cell': isSkinWinner(team.teamId, holeNumber + 9) }"
+            >
               <input
                 type="number"
                 inputmode="numeric"
                 class="score-input"
+                :class="{ 'score-input-dirty': isHoleDirty(team.teamId, holeNumber + 9) }"
+                :data-score-cell="`${teamIndex}:${holeNumber + 9}`"
+                :aria-label="`${team.teamNameOrNumber}, hole ${holeNumber + 9}`"
                 :value="getScore(team.teamId, holeNumber + 9)"
                 :readonly="readonly"
-                :tabindex="teamIndex * 18 + holeNumber + 9"
                 min="1"
                 @input="onScoreInput(team.teamId, holeNumber + 9, $event)"
+                @keydown="onScoreKeydown(teamIndex, holeNumber + 9, $event)"
               />
             </td>
             <td class="subtotal-col font-bold">{{ teamScores[team.teamId]?.back || 0 }}</td>
             <td
               class="total-col font-bold"
-              :class="{ 'bg-[var(--masters-gold)]! text-[var(--clubhouse-ink)]!': tiedTeamIds.has(team.teamId) }"
+              :class="{ 'total-col-tied': tiedTeamIds.has(team.teamId) }"
             >
-              {{ teamScores[team.teamId]?.total || 0 }}
+              <span class="inline-flex items-center justify-center gap-1">
+                <Trophy
+                  v-if="soloLeaderTeamId === team.teamId"
+                  class="h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{{ teamScores[team.teamId]?.total || 0 }}</span>
+              </span>
             </td>
           </tr>
         </tbody>
@@ -216,9 +302,11 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 <style scoped>
 .scorecard-table th,
 .scorecard-table td {
-  min-width: 52px;
+  min-width: 40px;
   border: 1px solid var(--clubhouse-border);
-  padding: 0.45rem 0.35rem;
+  padding: 0.35rem 0.2rem;
+  text-align: center;
+  vertical-align: middle;
 }
 .scorecard-table thead th {
   background-color: var(--augusta-sage);
@@ -233,22 +321,55 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   position: sticky;
   left: 0;
   z-index: 2;
-  min-width: 175px;
-  padding-inline: 0.75rem !important;
+  min-width: 155px;
+  padding-inline: 0.65rem !important;
+  text-align: left;
   box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
 }
 .subtotal-col {
-  background-color: var(--augusta-sage) !important;
+  min-width: 48px;
+  padding-inline: 0.45rem;
+  border-inline: 2px solid color-mix(in srgb, var(--augusta-green) 35%, var(--clubhouse-border));
+  background-color: var(--augusta-sage);
   color: var(--augusta-pine);
+  text-align: center;
+  vertical-align: middle;
 }
 .total-col {
-  background-color: var(--augusta-green) !important;
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  min-width: 60px;
+  padding-inline: 0.5rem;
+  border-left: 2px solid var(--augusta-pine);
+  background-color: var(--augusta-green);
   color: var(--masters-gold);
+  font-size: 0.95rem;
+  text-align: center;
+  vertical-align: middle;
+  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.08);
+}
+.scorecard-table thead th.total-col {
+  background-color: var(--augusta-green);
+  color: var(--masters-gold);
+  font-size: 0.875rem;
+}
+.scorecard-table td.total-col.total-col-tied {
+  background-color: var(--masters-gold);
+  color: var(--clubhouse-ink);
+}
+.skin-winner-cell {
+  background-color: rgba(242, 199, 92, 0.22);
+}
+.score-input-dirty {
+  border-color: var(--masters-gold-deep);
+  background-color: #fffdf5;
+  box-shadow: inset 0 0 0 1px var(--masters-gold-deep);
 }
 .score-input {
   width: 100%;
-  min-width: 44px;
-  padding: 0.25rem;
+  min-width: 32px;
+  padding: 0.25rem 0.125rem;
   text-align: center;
   border: 1px solid var(--clubhouse-border);
   border-radius: 0.375rem;

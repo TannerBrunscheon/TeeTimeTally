@@ -10,19 +10,21 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
+      meta: { title: 'Home' },
     },
     {
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
       beforeEnter: authGuard,
+      meta: { title: 'Profile' },
     },
     {
       path: '/admin',
       name: 'admin-dashboard',
       component: () => import('@/views/Admin/AdminDashboardView.vue'),
       beforeEnter: authGuard,
-      meta: { requiresAdmin: true },
+      meta: { requiresAdmin: true, title: 'Admin Dashboard' },
     },
     {
       path: '/courses',
@@ -32,13 +34,14 @@ const router = createRouter({
           name: 'courses-index',
           component: () => import('@/views/Courses/CoursesIndexView.vue'),
           beforeEnter: authGuard,
+          meta: { title: 'Golf Courses' },
         },
         {
           path: 'new',
           name: 'create-course',
           component: () => import('@/views/Courses/CreateCourseView.vue'),
           beforeEnter: authGuard,
-          meta: { requiresAdmin: true },
+          meta: { requiresAdmin: true, title: 'Create Course' },
         },
         {
           path: ':courseId',
@@ -46,6 +49,7 @@ const router = createRouter({
           component: () => import('@/views/Courses/CourseOverviewView.vue'),
           props: true,
           beforeEnter: authGuard,
+          meta: { title: 'Course Details' },
         },
       ],
     },
@@ -57,12 +61,14 @@ const router = createRouter({
           name: 'groups-index',
           component: () => import('@/views/Groups/GroupsIndexView.vue'),
           beforeEnter: authGuard,
+          meta: { title: 'Groups' },
         },
         {
           path: 'create',
           name: 'create-group',
           component: () => import('@/views/Groups/CreateGroupView.vue'),
           beforeEnter: authGuard,
+          meta: { title: 'Create Group' },
         },
         {
           path: ':groupId',
@@ -70,6 +76,7 @@ const router = createRouter({
           component: () => import('@/views/Groups/GroupDetailView.vue'),
           props: true,
           beforeEnter: authGuard,
+          meta: { title: 'Group Details' },
         },
         {
           path: ':groupId/reports/year/:year',
@@ -77,6 +84,7 @@ const router = createRouter({
           component: () => import('@/views/Groups/GroupYearEndReport.vue'),
           props: true,
           beforeEnter: authGuard,
+          meta: { title: 'Year-End Report' },
         },
       ],
     },
@@ -88,6 +96,7 @@ const router = createRouter({
           name: 'create-round',
           component: () => import('@/views/Rounds/CreateRoundView.vue'),
           beforeEnter: authGuard,
+          meta: { title: 'Start New Round' },
         },
         {
           path: ':roundId/overview',
@@ -95,6 +104,7 @@ const router = createRouter({
           component: () => import('@/views/Rounds/RoundOverviewView.vue'),
           props: true,
           beforeEnter: authGuard,
+          meta: { title: 'Round Scorecard' },
         },
       ],
     },
@@ -114,6 +124,11 @@ router.beforeResolve(async (to) => {
     }
   }
   return true;
+});
+
+router.afterEach((to) => {
+  const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : '';
+  document.title = pageTitle ? `${pageTitle} | TeeTimeTally` : 'TeeTimeTally';
 });
 
 export default router;

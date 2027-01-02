@@ -29,21 +29,58 @@
 @layer base {
   body {
     font-family: var(--font-sans);
+    font-size-adjust: from-font;
     background-color: var(--clubhouse-cream);
     color: var(--clubhouse-ink);
     min-height: 100vh;
+    min-height: 100dvh;
   }
 
   #app {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    min-height: 100dvh;
   }
 
   h1, h2, h3, .clubhouse-heading, .navbar-brand {
     font-family: var(--font-serif);
+    font-size-adjust: from-font;
     letter-spacing: -0.01em;
+    text-wrap: balance;
   }
+
+  th {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--augusta-green);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background-color: var(--augusta-pine);
+  color: var(--masters-gold);
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 0.15s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 @layer components {
@@ -306,6 +343,15 @@
     border-color: var(--augusta-green);
     box-shadow: 0 0 0 3px rgba(0, 103, 71, 0.15);
   }
+  .input-augusta:user-invalid,
+  .select-augusta:user-invalid {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+  }
+  .input-augusta:user-valid:not(:placeholder-shown),
+  .select-augusta:user-valid {
+    border-color: #059669;
+  }
   .input-augusta:disabled,
   .select-augusta:disabled {
     background-color: #f3f4f6;
@@ -406,9 +452,14 @@
     overflow: hidden;
     margin: auto;
   }
+  .dialog-augusta:modal {
+    overscroll-behavior: contain;
+  }
   .dialog-augusta::backdrop {
     background-color: rgba(0, 35, 24, 0.55);
     backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
   .dialog-augusta-lg {
     width: min(94vw, 46rem);
@@ -424,6 +475,19 @@
     color: var(--clubhouse-ink);
     box-shadow: 0 12px 28px rgba(0, 55, 38, 0.18);
     min-width: 14rem;
+  }
+
+  @supports (position-area: block-end span-inline-start) {
+    .user-menu-anchor {
+      anchor-name: --user-menu-trigger;
+    }
+    .popover-menu-augusta {
+      position-anchor: --user-menu-trigger;
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline;
+      margin-top: 0.5rem;
+      inset: auto;
+    }
   }
 
   /* Badges */
@@ -535,5 +599,14 @@
 @keyframes augusta-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

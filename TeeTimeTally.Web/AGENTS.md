@@ -8,7 +8,8 @@ Full solution context lives in [../AGENTS.md](../AGENTS.md), [../.agents/GUIDE.m
   * Use `apiFetch<T>` in `src/lib/api.ts` and thin endpoint modules in `src/api/*.ts`.
   * Use shared formatters in `src/lib/format.ts` (`formatDate`, `formatCurrency`, `formatNumber`) — never duplicate `toLocaleDateString` or `Intl.NumberFormat` in views.
   * Use `usePagination` + `PaginationFooter.vue` for paginated lists/tables.
-  * Avoid `window.alert`; render inline Bootstrap alerts or modal feedback.
+  * Avoid `window.alert` / `window.confirm`; render inline Augusta alerts or `ConfirmDialog.vue`.
+* **Browser Support Policy:** Target Baseline **Widely Available** features by default; **Newly Available** enhancements (e.g., CSS Anchor Positioning, `closedby="any"`) are permitted only with graceful fallback or `@supports` / `CSS.supports()` guards.
 * **Augusta National Design System (`src/assets/theme.css`):**
   * First-class `@theme` tokens (`--color-augusta-green`, `--color-augusta-pine`, `--color-augusta-sage`, `--color-masters-gold`, `--color-clubhouse-cream`), `Playfair Display` headings, and `tabular-nums` on scores/currency.
   * Reuse `@layer components` primitives (`.card-augusta`, `.btn-augusta`, `.btn-augusta-outline`, `.btn-gold`, `.input-augusta`, `.select-augusta`, `.table-augusta`, `.dialog-augusta`, `.popover-menu-augusta`).

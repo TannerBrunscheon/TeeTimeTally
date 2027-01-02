@@ -7,9 +7,11 @@ import * as groupsApi from '@/api/groups';
 import { getErrorMessage } from '@/lib/api';
 import { formatCurrency, formatDate } from '@/lib/format';
 import type { Group } from '@/models';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
 const currentUser = useCurrentUserStore();
 const router = useRouter();
+const confirmDialogRef = ref<InstanceType<typeof ConfirmDialog> | null>(null);
 
 const groups = ref<Group[]>([]);
 const isLoading = ref(false);
@@ -29,7 +31,13 @@ async function loadGroups() {
 }
 
 async function handleDeleteGroup(group: Group) {
-  if (!window.confirm(`Delete "${group.name}"? This action cannot be undone.`)) return;
+  const confirmed = await confirmDialogRef.value?.ask({
+    title: 'Delete Group',
+    message: `Delete "${group.name}"? This action cannot be undone.`,
+    confirmLabel: 'Delete',
+    destructive: true,
+  });
+  if (!confirmed) return;
   deletingId.value = group.id;
   error.value = null;
   try {
@@ -79,12 +87,9 @@ onMounted(loadGroups);
     <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div v-for="group in groups" :key="group.id" class="card-augusta transition-all hover:-translate-y-0.5 hover:shadow-md">
         <div class="card-augusta-body flex h-full flex-col justify-between">
-          <div
-            role="button"
-            tabindex="0"
-            class="cursor-pointer"
-            @click="router.push({ name: 'group-detail', params: { groupId: group.id } })"
-            @keydown.enter.prevent="router.push({ name: 'group-detail', params: { groupId: group.id } })"
+          <RouterLink
+            :to="{ name: 'group-detail', params: { groupId: group.id } }"
+            class="block text-inherit no-underline"
           >
             <div class="mb-2 flex items-start justify-between gap-2">
               <h2 class="m-0 text-xl font-semibold text-[var(--augusta-green)]">{{ group.name }}</h2>
@@ -99,7 +104,7 @@ onMounted(loadGroups);
               <span v-else>Financials not configured</span>
               &middot; Created {{ formatDate(group.createdAt) }}
             </p>
-          </div>
+          </RouterLink>
 
           <div class="mt-4 flex justify-end gap-2 border-t border-[var(--clubhouse-border)] pt-3">
             <button
@@ -124,5 +129,7 @@ onMounted(loadGroups);
         </div>
       </div>
     </div>
+
+    <ConfirmDialog ref="confirmDialogRef" />
   </div>
 </template>
