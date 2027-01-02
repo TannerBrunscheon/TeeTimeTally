@@ -253,6 +253,65 @@ export function installDevMockApi(): void {
       return jsonResponse([new Date().getFullYear()]);
     }
 
+    if (pathname.startsWith(`/api/groups/${MOCK_GROUP_ID}/reports/year/`) && method === 'GET') {
+      const year = Number(pathname.split('/').pop()) || new Date().getFullYear();
+      return jsonResponse({
+        groupId: MOCK_GROUP_ID,
+        year,
+        groupSummary: {
+          roundsCount: 8,
+          totalMemberRounds: 48,
+          avgGroupVsPar: 1.4,
+          medianGroupVsPar: 1.0,
+          totalPotSum: 960,
+          maxPot: 160,
+        },
+        bestScores: [
+          {
+            roundId: MOCK_ROUND_ID,
+            score: 68,
+            courseName: 'Augusta National (Mock)',
+            roundDate: mockRound.roundDate,
+            players: [
+              { golferId: mockGolfers[0].id, fullName: mockGolfers[0].fullName },
+              { golferId: mockGolfers[1].id, fullName: mockGolfers[1].fullName },
+            ],
+          },
+        ],
+        players: mockGolfers.map((g, i) => ({
+          golferId: g.id,
+          fullName: g.fullName,
+          timesPlayed: 8 - (i % 3),
+          wins: Math.max(0, 3 - i),
+          closestToHoleCount: i === 0 ? 3 : i === 2 ? 2 : 0,
+          totalWinnings: 180 - i * 24,
+          netSkinsWinnings: 42 - i * 11,
+          avgVsParPerRound: Number((0.4 + i * 0.5).toFixed(1)),
+          medianVsParPerRound: Number((0.5 + i * 0.5).toFixed(1)),
+        })),
+        bestPlayerByAvgVsPar: {
+          golferId: mockGolfers[0].id,
+          fullName: mockGolfers[0].fullName,
+          avgVsParPerRound: 0.4,
+        },
+        bestPlayerByCth: {
+          golferId: mockGolfers[0].id,
+          fullName: mockGolfers[0].fullName,
+          closestToHoleCount: 3,
+        },
+        bestTeamsByAvg: [{ teamName: 'Team 1', avgScorePerRound: 69.5 }],
+        mostPlayedTeams: [
+          {
+            members: [
+              { golferId: mockGolfers[0].id, fullName: mockGolfers[0].fullName },
+              { golferId: mockGolfers[1].id, fullName: mockGolfers[1].fullName },
+            ],
+            count: 4,
+          },
+        ],
+      });
+    }
+
     if (pathname === `/api/rounds/${MOCK_ROUND_ID}` && method === 'GET') {
       return jsonResponse(mockRound);
     }
