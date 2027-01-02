@@ -185,7 +185,7 @@ export function installDevMockApi(): void {
       ]);
     }
 
-    if (pathname === '/api/rounds/recent' && method === 'GET') {
+    if ((pathname === '/api/rounds/open' || pathname === '/api/rounds/recent') && method === 'GET') {
       return jsonResponse([
         {
           roundId: MOCK_ROUND_ID,
@@ -198,6 +198,43 @@ export function installDevMockApi(): void {
           totalPot: mockRound.totalPot,
         },
       ]);
+    }
+
+    if (pathname === '/api/admin/golfers' && method === 'GET') {
+      return jsonResponse(
+        mockGolfers.map((g, i) => ({
+          id: g.id,
+          fullName: g.fullName,
+          email: g.email,
+          auth0UserId: i < 4 ? `mock|user-${i + 1}` : null,
+          isSystemAdmin: i === 0,
+          isDeleted: i === 5,
+          groupCount: 1,
+          scorerGroupCount: i === 0 ? 1 : 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })),
+      );
+    }
+
+    if (pathname === `/api/groups/${MOCK_GROUP_ID}/rounds/history` && method === 'GET') {
+      return jsonResponse({
+        groupId: MOCK_GROUP_ID,
+        rounds: [
+          {
+            roundId: MOCK_ROUND_ID,
+            roundDate: mockRound.roundDate,
+            status: mockRound.status,
+            courseName: mockRound.courseName,
+            numPlayers: mockRound.numPlayers,
+            totalPot: mockRound.totalPot,
+          },
+        ],
+      });
+    }
+
+    if (pathname === `/api/groups/${MOCK_GROUP_ID}/reports/years` && method === 'GET') {
+      return jsonResponse([new Date().getFullYear()]);
     }
 
     if (pathname === `/api/rounds/${MOCK_ROUND_ID}` && method === 'GET') {
