@@ -118,9 +118,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
         </thead>
         <tbody>
           <tr v-for="(team, teamIndex) in round.teams" :key="team.teamId">
-            <td class="sticky-col bg-white text-left">
-              <div class="font-bold text-[var(--augusta-green)]">{{ team.teamNameOrNumber }}</div>
-              <small class="text-xs text-slate-500">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
+            <td class="sticky-col text-left" style="background-color: var(--clubhouse-surface);">
+              <div class="font-bold text-[var(--augusta-text)]">{{ team.teamNameOrNumber }}</div>
+              <small class="text-xs text-[var(--clubhouse-muted)]">{{ team.members.map((m) => m.fullName).join(', ') }}</small>
             </td>
             <td
               v-for="holeNumber in 9"
@@ -195,12 +195,12 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 }
 .scorecard-table thead th {
   background-color: var(--augusta-sage);
-  color: var(--augusta-pine);
+  color: var(--augusta-pine-text);
   border-bottom: 2px solid var(--augusta-green);
   font-weight: 600;
 }
 .scorecard-table tbody tr:hover td:not(.sticky-col):not(.subtotal-col):not(.total-col) {
-  background-color: rgba(232, 241, 236, 0.35);
+  background-color: var(--clubhouse-hover-row);
 }
 .sticky-col {
   position: sticky;
@@ -209,14 +209,14 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   min-width: 155px;
   padding-inline: 0.65rem !important;
   text-align: left;
-  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
 }
 .subtotal-col {
   min-width: 48px;
   padding-inline: 0.45rem;
   border-inline: 2px solid color-mix(in srgb, var(--augusta-green) 35%, var(--clubhouse-border));
   background-color: var(--augusta-sage);
-  color: var(--augusta-pine);
+  color: var(--augusta-pine-text);
   text-align: center;
   vertical-align: middle;
 }
@@ -232,7 +232,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   font-size: 0.95rem;
   text-align: center;
   vertical-align: middle;
-  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.08);
+  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.14);
 }
 .scorecard-table thead th.total-col {
   background-color: var(--augusta-green);
@@ -241,14 +241,14 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 }
 .scorecard-table td.total-col.total-col-tied {
   background-color: var(--masters-gold);
-  color: var(--clubhouse-ink);
+  color: #1b2a22;
 }
 .skin-winner-cell {
-  background-color: rgba(242, 199, 92, 0.22);
+  background-color: light-dark(rgba(242, 199, 92, 0.22), rgba(242, 199, 92, 0.18));
 }
 .score-input-dirty {
   border-color: var(--masters-gold-deep);
-  background-color: #fffdf5;
+  background-color: light-dark(#fffdf5, #2b2412);
   box-shadow: inset 0 0 0 1px var(--masters-gold-deep);
 }
 .score-input {
@@ -258,17 +258,17 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   text-align: center;
   border: 1px solid var(--clubhouse-border);
   border-radius: 0.375rem;
-  background-color: #ffffff;
+  background-color: var(--clubhouse-surface);
   color: var(--clubhouse-ink);
   -moz-appearance: textfield;
 }
 .score-input:focus {
   outline: none;
-  border-color: var(--augusta-green);
-  box-shadow: 0 0 0 2px rgba(0, 103, 71, 0.2);
+  border-color: var(--augusta-text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--augusta-green) 28%, transparent);
 }
 .score-input[readonly] {
-  background-color: #f8fafc;
+  background-color: var(--clubhouse-surface-muted);
 }
 .score-input::-webkit-outer-spin-button,
 .score-input::-webkit-inner-spin-button {

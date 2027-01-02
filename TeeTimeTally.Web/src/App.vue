@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
-import { useAuth0 } from '@auth0/auth0-vue';
 import {
   AlertTriangle,
   ChevronDown,
@@ -10,23 +9,34 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Monitor,
+  Moon,
   ShieldCheck,
+  Sun,
   User,
   Users,
   X,
 } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
+import { useThemePreference, type ThemePreference } from '@/composables/useThemePreference';
+import { authSession } from '@/lib/authSession';
 
-const auth0 = useAuth0();
 const currentUser = useCurrentUserStore();
+const { preference, setPreference } = useThemePreference();
 const route = useRoute();
+
+const popoverThemeOptions: Array<{ value: ThemePreference; label: string; icon: typeof Monitor }> = [
+  { value: 'system', label: 'Auto', icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+];
 
 const mobileMenuOpen = ref(false);
 const userMenuPopoverRef = ref<HTMLElement | null>(null);
 const userMenuTriggerRef = ref<HTMLButtonElement | null>(null);
 
 watch(
-  () => [auth0.isLoading.value, auth0.isAuthenticated.value] as const,
+  () => [authSession.isLoading.value, authSession.isAuthenticated.value] as const,
   async ([authLoading, authAuthenticated]) => {
     if (!authLoading && authAuthenticated) {
       await currentUser.loadProfile();
@@ -159,7 +169,7 @@ function handleLogout() {
                   role="menu"
                   @beforetoggle="positionUserMenu"
                 >
-                  <div class="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <div class="px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--clubhouse-muted)]">
                     {{ currentUser.isAdmin ? 'System Admin' : currentUser.isAnyScorerOrAdmin ? 'Group Scorer' : 'Member' }}
                   </div>
                   <RouterLink
@@ -168,7 +178,7 @@ function handleLogout() {
                     role="menuitem"
                     @click="closeMenus"
                   >
-                    <User class="h-4 w-4 text-[var(--augusta-green)]" />
+                    <User class="h-4 w-4 text-[var(--augusta-text)]" />
                     <span>Profile</span>
                   </RouterLink>
                   <RouterLink
@@ -178,13 +188,43 @@ function handleLogout() {
                     role="menuitem"
                     @click="closeMenus"
                   >
-                    <ShieldCheck class="h-4 w-4 text-[var(--augusta-green)]" />
+                    <ShieldCheck class="h-4 w-4 text-[var(--augusta-text)]" />
                     <span>Admin Dashboard</span>
                   </RouterLink>
                   <hr class="my-1 border-0 border-t border-[var(--clubhouse-border)]" />
+                  <div class="px-3 py-1.5">
+                    <div class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--clubhouse-muted)]">
+                      Theme
+                    </div>
+                    <div
+                      class="grid grid-cols-3 gap-1 rounded-md border border-[var(--clubhouse-border)] p-0.5"
+                      role="radiogroup"
+                      aria-label="Theme"
+                    >
+                      <button
+                        v-for="opt in popoverThemeOptions"
+                        :key="opt.value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="preference === opt.value"
+                        :title="opt.label"
+                        class="flex cursor-pointer items-center justify-center gap-1 rounded border-0 px-2 py-1 text-xs font-medium transition-colors"
+                        :class="
+                          preference === opt.value
+                            ? 'bg-[var(--augusta-sage)] text-[var(--augusta-pine-text)]'
+                            : 'bg-transparent text-[var(--clubhouse-muted)] hover:text-[var(--clubhouse-ink)]'
+                        "
+                        @click="setPreference(opt.value)"
+                      >
+                        <component :is="opt.icon" class="h-3.5 w-3.5" />
+                        <span>{{ opt.label }}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <hr class="my-1 border-0 border-t border-[var(--clubhouse-border)]" />
                   <button
                     type="button"
-                    class="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-sm text-red-700 hover:bg-red-50"
+                    class="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-2 text-left text-sm text-[var(--clubhouse-danger-text)] hover:bg-[var(--clubhouse-danger-bg)]"
                     role="menuitem"
                     @click="handleLogout"
                   >
@@ -276,7 +316,7 @@ function handleLogout() {
 
   <main id="main-content" tabindex="-1" class="container-augusta flex-1 py-6 focus:outline-none">
     <div
-      v-if="currentUser.profileError && auth0.isAuthenticated.value"
+      v-if="currentUser.profileError && authSession.isAuthenticated.value"
       class="alert-augusta-danger mb-4 flex items-center justify-between gap-3"
     >
       <span class="flex items-center gap-2">
@@ -292,7 +332,7 @@ function handleLogout() {
 
   <footer class="footer-augusta mt-auto py-3">
     <div class="container-augusta flex items-center justify-center gap-1.5 text-center">
-      <Flag class="h-4 w-4 text-[var(--augusta-green)]" />
+      <Flag class="h-4 w-4 text-[var(--augusta-text)]" />
       <span>&copy; {{ new Date().getFullYear() }} TeeTimeTally</span>
     </div>
   </footer>
