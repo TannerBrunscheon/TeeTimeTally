@@ -43,6 +43,10 @@ function onScoreKeydown(teamIndex: number, holeNumber: number, event: KeyboardEv
   else if (event.key === 'ArrowUp') nextTeam = Math.max(0, teamIndex - 1);
   else return;
 
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    event.preventDefault();
+  }
+
   if (nextTeam === teamIndex && nextHole === holeNumber) return;
   event.preventDefault();
 
