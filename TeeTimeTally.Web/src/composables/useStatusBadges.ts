@@ -5,15 +5,15 @@ export function useStatusBadges() {
   const getStatusBadgeClass = (status: string): string => {
     switch (status) {
       case 'Finalized':
-        return 'badge status-badge status-finalized';
+        return 'status-badge status-finalized';
       case 'Completed':
-        return 'badge status-badge status-completed';
+        return 'status-badge status-completed';
       case 'InProgress':
-        return 'badge status-badge status-in-progress';
+        return 'status-badge status-in-progress';
       case 'SetupComplete':
-        return 'badge status-badge status-setup';
+        return 'status-badge status-setup';
       default:
-        return 'badge status-badge status-setup';
+        return 'status-badge status-setup';
     }
   };
 

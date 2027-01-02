@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
+import { AlertTriangle } from '@lucide/vue';
 import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
 import { useStatusBadges } from '@/composables/useStatusBadges';
@@ -112,37 +113,35 @@ watch(() => props.roundId, loadRound);
 </script>
 
 <template>
-  <div class="mb-5">
-    <div v-if="isLoading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status"></div>
+  <div class="mb-8">
+    <div v-if="isLoading" class="flex justify-center py-10">
+      <span class="spinner-augusta" role="status"></span>
     </div>
 
     <div v-else-if="round">
-      <div class="card shadow-sm mb-4">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-          <h2 class="h4 mb-0">
+      <div class="card-augusta mb-5">
+        <div class="card-augusta-header py-3.5">
+          <h1 class="m-0 text-xl font-bold text-white md:text-2xl">
             {{ round.courseName }} &mdash; {{ formatDate(round.roundDate) }}
-          </h2>
+          </h1>
           <span :class="getStatusBadgeClass(round.status)">{{ formatStatusText(round.status) }}</span>
         </div>
-        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="card-augusta-body flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h5 class="mb-1 text-primary">{{ round.groupName }}</h5>
-            <div class="small text-muted tabular-nums">
+            <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-green)]">{{ round.groupName }}</h2>
+            <div class="text-sm text-slate-600 tabular-nums">
               {{ round.numPlayers }} Players &middot;
               Total Pot:
-              <strong class="text-dark">
-                {{ formatCurrency(round.totalPot) }}
-              </strong>
+              <strong class="text-[var(--clubhouse-ink)]">{{ formatCurrency(round.totalPot) }}</strong>
               &middot; CTH Hole {{ round.courseCthHoleNumber }}
             </div>
           </div>
-          <span v-if="!canScoreThisRound && !isFinalized" class="text-muted small">Read-only</span>
+          <span v-if="!canScoreThisRound && !isFinalized" class="text-xs font-medium text-slate-500">Read-only</span>
         </div>
       </div>
 
-      <div v-if="errorMessage" class="alert alert-danger py-2 d-flex align-items-center gap-2 mb-3">
-        <i class="bi bi-exclamation-triangle-fill"></i>
+      <div v-if="errorMessage" class="alert-augusta-danger mb-4 flex items-center gap-2 py-2.5">
+        <AlertTriangle class="h-4 w-4 shrink-0" />
         <span>{{ errorMessage }}</span>
       </div>
 
@@ -151,11 +150,11 @@ watch(() => props.roundId, loadRound);
         :round="round"
         :tied-team-ids="tiedTeamIds"
         :disabled="isFinalizing"
-        class="mb-4"
+        class="mb-5"
         @finalize-round="handleFinalize"
       />
 
-      <PayoutSummary v-if="isFinalized" :round="round" class="mb-4" />
+      <PayoutSummary v-if="isFinalized" :round="round" class="mb-5" />
 
       <Scorecard
         ref="scorecardRef"
@@ -168,6 +167,6 @@ watch(() => props.roundId, loadRound);
       />
     </div>
 
-    <div v-else class="alert alert-danger">{{ errorMessage || 'Round not found.' }}</div>
+    <div v-else class="alert-augusta-danger">{{ errorMessage || 'Round not found.' }}</div>
   </div>
 </template>

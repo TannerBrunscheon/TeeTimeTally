@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { CheckCircle2, Flag } from '@lucide/vue';
 import type { GetRoundByIdResponse } from '@/models';
 
 const props = withDefaults(
@@ -54,19 +55,22 @@ watch(
 </script>
 
 <template>
-  <div class="card shadow-sm">
-    <div class="card-header">
-      <i class="bi bi-flag-fill me-2"></i>Finalize Round
+  <div class="card-augusta">
+    <div class="card-augusta-header">
+      <span class="flex items-center gap-2">
+        <Flag class="h-4 w-4" />
+        <span>Finalize Round</span>
+      </span>
     </div>
-    <div class="card-body">
-      <div v-if="validationMessage" class="alert alert-warning py-2 mb-3">{{ validationMessage }}</div>
+    <div class="card-augusta-body">
+      <div v-if="validationMessage" class="alert-augusta-warning mb-4 py-2 text-sm">{{ validationMessage }}</div>
 
-      <div class="row align-items-end g-3">
-        <div class="col-md-5">
-          <label for="cth-winner" class="form-label fw-semibold">
+      <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
+        <div :class="isTieDetected ? 'md:col-span-5' : 'md:col-span-9'">
+          <label for="cth-winner" class="label-augusta">
             Closest to the Hole Winner (Hole {{ round.courseCthHoleNumber }})
           </label>
-          <select id="cth-winner" v-model="cthWinnerGolferId" class="form-select" :disabled="disabled">
+          <select id="cth-winner" v-model="cthWinnerGolferId" class="select-augusta" :disabled="disabled">
             <option disabled value="">Select a player...</option>
             <option v-for="player in allParticipants" :key="player.golferId" :value="player.golferId">
               {{ player.fullName }}
@@ -74,14 +78,14 @@ watch(
           </select>
         </div>
 
-        <div v-if="isTieDetected" class="col-md-5">
-          <label for="tie-breaker-winner" class="form-label fw-semibold text-danger">
+        <div v-if="isTieDetected" class="md:col-span-4">
+          <label for="tie-breaker-winner" class="label-augusta text-red-700">
             Resolve Tie for 1st Place
           </label>
           <select
             id="tie-breaker-winner"
             v-model="overallWinnerTeamIdOverride"
-            class="form-select border-danger"
+            class="select-augusta border-red-500"
             :disabled="disabled"
           >
             <option disabled value="">Select a winning team...</option>
@@ -91,9 +95,15 @@ watch(
           </select>
         </div>
 
-        <div class="col-md-2 d-grid">
-          <button class="btn btn-primary rounded-pill" :disabled="!canFinalize" @click="finalize">
-            <i class="bi bi-check-circle-fill me-1"></i>Finalize
+        <div class="md:col-span-3">
+          <button
+            type="button"
+            class="btn-augusta w-full rounded-full"
+            :disabled="!canFinalize"
+            @click="finalize"
+          >
+            <CheckCircle2 class="h-4 w-4" />
+            <span>Finalize</span>
           </button>
         </div>
       </div>
