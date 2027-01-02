@@ -79,13 +79,18 @@ watch(
         </div>
 
         <div v-if="isTieDetected" class="md:col-span-4">
-          <label for="tie-breaker-winner" class="label-augusta text-[var(--clubhouse-danger-text)]">
-            Resolve Tie for 1st Place
+          <label
+            for="tie-breaker-winner"
+            class="label-augusta"
+            :class="overallWinnerTeamIdOverride ? 'text-[var(--clubhouse-ink)]' : 'text-[var(--clubhouse-danger-text)]'"
+          >
+            {{ overallWinnerTeamIdOverride ? '1st Place Tie-Breaker' : 'Resolve Tie for 1st Place' }}
           </label>
           <select
             id="tie-breaker-winner"
             v-model="overallWinnerTeamIdOverride"
-            class="select-augusta border-red-500"
+            class="select-augusta"
+            :class="overallWinnerTeamIdOverride ? '' : 'border-[var(--clubhouse-danger-text)]!'"
             :disabled="disabled"
           >
             <option disabled value="">Select a winning team...</option>
