@@ -29,6 +29,7 @@
   --clubhouse-surface: light-dark(#ffffff, #16221c);
   --clubhouse-surface-muted: light-dark(#f8fafc, #1c2b23);
   --clubhouse-border: light-dark(#dce3dc, #2b3f35);
+  --clubhouse-control-border: light-dark(#7d8f86, #5f7a6c);
   --clubhouse-ink: light-dark(#1b2a22, #eef3f0);
   --clubhouse-muted: light-dark(#5c6f65, #a3b8ac);
   --clubhouse-danger-bg: light-dark(#fef2f2, #36191b);
@@ -87,7 +88,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--augusta-green);
+    outline: 2px solid var(--augusta-text);
     outline-offset: 2px;
   }
 }
@@ -373,7 +374,7 @@
     line-height: 1.4;
     color: var(--clubhouse-ink);
     background-color: var(--clubhouse-surface);
-    border: 1px solid var(--clubhouse-border);
+    border: 1px solid var(--clubhouse-control-border);
     border-radius: 0.25rem;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }

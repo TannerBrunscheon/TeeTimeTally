@@ -214,9 +214,9 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
 .subtotal-col {
   min-width: 48px;
   padding-inline: 0.45rem;
-  border-inline: 2px solid color-mix(in srgb, var(--augusta-green) 35%, var(--clubhouse-border));
-  background-color: var(--augusta-sage);
-  color: var(--augusta-pine-text);
+  border-inline: 1px solid var(--clubhouse-control-border);
+  background-color: var(--clubhouse-surface-muted);
+  color: var(--clubhouse-ink);
   text-align: center;
   vertical-align: middle;
 }
@@ -226,8 +226,8 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   z-index: 2;
   min-width: 60px;
   padding-inline: 0.5rem;
-  border-left: 2px solid var(--augusta-pine);
-  background-color: var(--augusta-green);
+  border-left: 2px solid var(--masters-gold-deep);
+  background-color: var(--augusta-pine);
   color: var(--masters-gold);
   font-size: 0.95rem;
   text-align: center;
@@ -235,7 +235,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   box-shadow: -2px 0 4px rgba(0, 0, 0, 0.14);
 }
 .scorecard-table thead th.total-col {
-  background-color: var(--augusta-green);
+  background-color: var(--augusta-pine);
   color: var(--masters-gold);
   font-size: 0.875rem;
 }
@@ -244,7 +244,7 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   color: #1b2a22;
 }
 .skin-winner-cell {
-  background-color: light-dark(rgba(242, 199, 92, 0.22), rgba(242, 199, 92, 0.18));
+  box-shadow: inset 0 -3px 0 0 var(--masters-gold);
 }
 .score-input-dirty {
   border-color: var(--masters-gold-deep);
@@ -256,16 +256,16 @@ defineExpose({ isDirty, saveAllChanges, markAsPristine });
   min-width: 32px;
   padding: 0.25rem 0.125rem;
   text-align: center;
-  border: 1px solid var(--clubhouse-border);
+  border: 1px solid var(--clubhouse-control-border);
   border-radius: 0.25rem;
-  background-color: var(--clubhouse-surface);
+  background-color: var(--clubhouse-cream);
   color: var(--clubhouse-ink);
   -moz-appearance: textfield;
 }
 .score-input:focus {
   outline: none;
   border-color: var(--augusta-text);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--augusta-green) 28%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--augusta-text) 30%, transparent);
 }
 .score-input[readonly] {
   background-color: var(--clubhouse-surface-muted);
