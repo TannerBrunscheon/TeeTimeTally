@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { createRouter, createWebHistory } from 'vue-router';
 import { authSession } from '@/lib/authSession';
 import HomeView from '@/views/HomeView.vue';
@@ -126,9 +127,33 @@ router.beforeResolve(async (to) => {
   return true;
 });
 
-router.afterEach((to) => {
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (updateCallback: () => void | Promise<void>) => { finished: Promise<void> };
+};
+
+function focusMainContent() {
+  const main = document.getElementById('main-content');
+  if (main) {
+    main.focus({ preventScroll: true });
+  }
+}
+
+router.afterEach((to, from) => {
   const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : '';
   document.title = pageTitle ? `${pageTitle} | TeeTimeTally` : 'TeeTimeTally';
+
+  if (from.matched.length === 0 || to.path === from.path) return;
+
+  const doc = document as ViewTransitionDoc;
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  if (typeof doc.startViewTransition === 'function' && !prefersReducedMotion) {
+    doc.startViewTransition(() => nextTick()).finished.finally(focusMainContent);
+  } else {
+    void nextTick().then(focusMainContent);
+  }
 });
 
 export default router;

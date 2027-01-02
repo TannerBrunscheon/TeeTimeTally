@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { ref, computed, watchEffect } from 'vue';
+import { Monitor, Moon, Sun } from '@lucide/vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
+import { useThemePreference, type ThemePreference } from '@/composables/useThemePreference';
 import { getErrorMessage } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 
 const currentUser = useCurrentUserStore();
+const { preference, systemIsDark, setPreference } = useThemePreference();
 const user = computed(() => currentUser.profile);
+
+const themeOptions = computed<Array<{ value: ThemePreference; label: string; icon: typeof Monitor }>>(() => [
+  { value: 'system', label: `System (${systemIsDark.value ? 'Dark' : 'Light'})`, icon: Monitor },
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+]);
 
 const editableFullName = ref('');
 const statusMessage = ref('');
@@ -110,6 +119,29 @@ async function handleProfileUpdate() {
             </dl>
 
             <hr class="my-5 border-0 border-t border-[var(--clubhouse-border)]" />
+
+            <fieldset class="m-0 mb-5 border-0 p-0">
+              <legend class="label-augusta mb-2">Appearance</legend>
+              <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Theme preference">
+                <button
+                  v-for="option in themeOptions"
+                  :key="option.value"
+                  type="button"
+                  role="radio"
+                  :aria-checked="preference === option.value"
+                  class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors"
+                  :class="
+                    preference === option.value
+                      ? 'border-[var(--augusta-green)] bg-[var(--augusta-sage)] text-[var(--augusta-pine-text)]'
+                      : 'border-[var(--clubhouse-border)] bg-transparent text-[var(--clubhouse-ink)] hover:bg-[var(--augusta-sage)]'
+                  "
+                  @click="setPreference(option.value)"
+                >
+                  <component :is="option.icon" class="h-4 w-4 shrink-0" />
+                  <span>{{ option.label }}</span>
+                </button>
+              </div>
+            </fieldset>
 
             <div class="flex justify-end">
               <button
