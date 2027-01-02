@@ -59,7 +59,7 @@ watch(() => props.groupId, loadHistory);
         <span class="spinner-augusta" role="status"></span>
       </div>
       <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
-      <div v-else-if="rounds.length === 0" class="py-4 text-center text-sm text-slate-500">
+      <div v-else-if="rounds.length === 0" class="py-4 text-center text-sm text-[var(--clubhouse-muted)]">
         No rounds played in this group yet.
       </div>
       <div v-else>

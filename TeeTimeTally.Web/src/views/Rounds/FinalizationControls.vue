@@ -79,7 +79,7 @@ watch(
         </div>
 
         <div v-if="isTieDetected" class="md:col-span-4">
-          <label for="tie-breaker-winner" class="label-augusta text-red-700">
+          <label for="tie-breaker-winner" class="label-augusta text-[var(--clubhouse-danger-text)]">
             Resolve Tie for 1st Place
           </label>
           <select

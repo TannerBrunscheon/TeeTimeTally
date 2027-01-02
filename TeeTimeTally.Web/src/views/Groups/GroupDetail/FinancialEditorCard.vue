@@ -198,16 +198,16 @@ async function handleSaveChanges() {
       <div v-if="props.mode === 'view'">
         <div v-if="props.group?.activeFinancialConfiguration" class="grid grid-cols-1 gap-3 tabular-nums md:grid-cols-3">
           <div>
-            <div class="text-xs text-slate-500">Buy-In Amount</div>
+            <div class="text-xs text-[var(--clubhouse-muted)]">Buy-In Amount</div>
             <div class="text-lg font-semibold">${{ props.group.activeFinancialConfiguration.buyInAmount.toFixed(2) }}</div>
           </div>
           <div>
-            <div class="text-xs text-slate-500">Skin Value Formula</div>
-            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-sm text-[var(--augusta-pine)]">{{ props.group.activeFinancialConfiguration.skinValueFormula }}</code>
+            <div class="text-xs text-[var(--clubhouse-muted)]">Skin Value Formula</div>
+            <code class="rounded bg-[var(--clubhouse-surface-muted)] px-1.5 py-0.5 text-sm text-[var(--augusta-pine-text)]">{{ props.group.activeFinancialConfiguration.skinValueFormula }}</code>
           </div>
           <div>
-            <div class="text-xs text-slate-500">CTH Payout Formula</div>
-            <code class="rounded bg-slate-100 px-1.5 py-0.5 text-sm text-[var(--augusta-pine)]">{{ props.group.activeFinancialConfiguration.cthPayoutFormula }}</code>
+            <div class="text-xs text-[var(--clubhouse-muted)]">CTH Payout Formula</div>
+            <code class="rounded bg-[var(--clubhouse-surface-muted)] px-1.5 py-0.5 text-sm text-[var(--augusta-pine-text)]">{{ props.group.activeFinancialConfiguration.cthPayoutFormula }}</code>
           </div>
         </div>
         <div v-else class="alert-augusta-warning">
@@ -231,8 +231,8 @@ async function handleSaveChanges() {
           </div>
         </div>
 
-        <p class="mb-3 text-xs text-slate-500">
-          Available variable: <code class="rounded bg-slate-100 px-1 py-0.5">[roundPlayers]</code> (validated across 6–30 players by the API).
+        <p class="mb-3 text-xs text-[var(--clubhouse-muted)]">
+          Available variable: <code class="rounded bg-[var(--clubhouse-surface-muted)] px-1 py-0.5 text-[var(--augusta-pine-text)]">[roundPlayers]</code> (validated across 6–30 players by the API).
         </p>
 
         <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -298,7 +298,7 @@ async function handleSaveChanges() {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in simulationRows" :key="row.playerCount" :class="{ 'bg-red-50': !row.isValid }">
+              <tr v-for="row in simulationRows" :key="row.playerCount" :class="{ 'bg-[var(--clubhouse-danger-bg)]': !row.isValid }">
                 <td>{{ row.playerCount }}</td>
                 <td class="text-right">${{ row.totalPot.toFixed(2) }}</td>
                 <td class="text-right">${{ row.calculatedSkinValue.toFixed(2) }}</td>
@@ -306,8 +306,8 @@ async function handleSaveChanges() {
                 <td class="text-right">${{ row.calculatedCthPayout.toFixed(2) }}</td>
                 <td class="text-right font-semibold">${{ row.remainingForWinner.toFixed(2) }}</td>
                 <td class="text-center">
-                  <CheckCircle2 v-if="row.isValid" class="mx-auto h-4 w-4 text-emerald-600" />
-                  <XCircle v-else class="mx-auto h-4 w-4 text-red-600" :title="row.errorMessage || 'Invalid'" />
+                  <CheckCircle2 v-if="row.isValid" class="mx-auto h-4 w-4 text-[var(--clubhouse-success-text)]" />
+                  <XCircle v-else class="mx-auto h-4 w-4 text-[var(--clubhouse-danger-text)]" :title="row.errorMessage || 'Invalid'" />
                 </td>
               </tr>
             </tbody>

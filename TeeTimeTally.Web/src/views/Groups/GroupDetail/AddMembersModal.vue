@@ -152,7 +152,7 @@ defineExpose({ openModal, closeModal });
         <div v-else-if="error" class="alert-augusta-danger py-2 text-sm">{{ error }}</div>
         <div
           v-else-if="displayableGolfers.length === 0"
-          class="rounded-lg border border-[var(--clubhouse-border)] p-4 text-center text-sm text-slate-600"
+          class="rounded-lg border border-[var(--clubhouse-border)] p-4 text-center text-sm text-[var(--clubhouse-muted)]"
         >
           No available golfers found matching your search.
         </div>
@@ -173,10 +173,10 @@ defineExpose({ openModal, closeModal });
               />
               <span>
                 <strong>{{ golfer.fullName }}</strong>
-                <span class="ml-1 text-xs text-slate-500">({{ golfer.email }})</span>
+                <span class="ml-1 text-xs text-[var(--clubhouse-muted)]">({{ golfer.email }})</span>
               </span>
             </label>
-            <CheckCircle2 v-if="isSelected(golfer.id)" class="h-4 w-4 shrink-0 text-[var(--augusta-green)]" aria-label="Selected" />
+            <CheckCircle2 v-if="isSelected(golfer.id)" class="h-4 w-4 shrink-0 text-[var(--augusta-text)]" aria-label="Selected" />
           </li>
         </ul>
       </div>

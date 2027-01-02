@@ -47,7 +47,7 @@ async function handleSubmit() {
         <form @submit.prevent="handleSubmit">
           <div class="mb-4">
             <label for="courseName" class="label-augusta">
-              Course Name <span class="text-red-600">*</span>
+              Course Name <span class="text-[var(--clubhouse-danger-text)]">*</span>
             </label>
             <input
               id="courseName"
@@ -61,7 +61,7 @@ async function handleSubmit() {
 
           <div class="mb-4">
             <label for="cthHoleNumber" class="label-augusta">
-              Closest to the Hole (CTH) # <span class="text-red-600">*</span>
+              Closest to the Hole (CTH) # <span class="text-[var(--clubhouse-danger-text)]">*</span>
             </label>
             <input
               id="cthHoleNumber"
@@ -73,7 +73,7 @@ async function handleSubmit() {
               max="18"
               placeholder="1–18"
             />
-            <p class="mt-1 text-xs text-slate-500">The designated par-3 hole number for the CTH contest.</p>
+            <p class="mt-1 text-xs text-[var(--clubhouse-muted)]">The designated par-3 hole number for the CTH contest.</p>
           </div>
 
           <div v-if="error" class="alert-augusta-danger mb-4">{{ error }}</div>

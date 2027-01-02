@@ -219,7 +219,7 @@ onMounted(async () => {
             </div>
             <div v-else>
               <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p class="m-0 text-xs text-slate-600">Select at least 6 golfers participating in today's round.</p>
+                <p class="m-0 text-xs text-[var(--clubhouse-muted)]">Select at least 6 golfers participating in today's round.</p>
                 <div class="flex gap-2">
                   <button
                     type="button"
@@ -272,7 +272,7 @@ onMounted(async () => {
               </button>
 
               <div v-if="selectedGolferIds.length >= 3" class="flex items-center gap-2 md:ml-2">
-                <label for="three-person-teams" class="whitespace-nowrap text-xs font-medium text-slate-600">
+                <label for="three-person-teams" class="whitespace-nowrap text-xs font-medium text-[var(--clubhouse-muted)]">
                   3-person teams:
                 </label>
                 <select
@@ -316,7 +316,7 @@ onMounted(async () => {
                 </ul>
               </div>
             </div>
-            <div v-else class="py-6 text-center text-sm text-slate-500">
+            <div v-else class="py-6 text-center text-sm text-[var(--clubhouse-muted)]">
               Select at least 6 players and click "Prepare Team Slots".
             </div>
           </div>

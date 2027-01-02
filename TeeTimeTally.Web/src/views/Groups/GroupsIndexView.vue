@@ -73,7 +73,7 @@ onMounted(loadGroups);
     <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
     <div v-else-if="groups.length === 0" class="card-augusta py-10 text-center">
-      <p class="mb-3 text-slate-600">You are not in any golf groups yet.</p>
+      <p class="mb-3 text-[var(--clubhouse-muted)]">You are not in any golf groups yet.</p>
       <button
         type="button"
         class="btn-augusta btn-augusta-sm px-4"
@@ -91,12 +91,12 @@ onMounted(loadGroups);
             class="block text-inherit no-underline"
           >
             <div class="mb-2 flex items-start justify-between gap-2">
-              <h2 class="m-0 text-xl font-semibold text-[var(--augusta-green)]">{{ group.name }}</h2>
-              <span v-if="currentUser.isScorerFor(group.id)" class="text-xs font-medium text-slate-500">
+              <h2 class="m-0 text-xl font-semibold text-[var(--augusta-text)]">{{ group.name }}</h2>
+              <span v-if="currentUser.isScorerFor(group.id)" class="text-xs font-medium text-[var(--clubhouse-muted)]">
                 {{ currentUser.isAdmin ? 'Admin' : 'Scorer' }}
               </span>
             </div>
-            <p class="m-0 mb-2 text-sm text-slate-600">
+            <p class="m-0 mb-2 text-sm text-[var(--clubhouse-muted)]">
               <span v-if="group.activeFinancialConfiguration" class="tabular-nums">
                 Buy-in: {{ formatCurrency(group.activeFinancialConfiguration.buyInAmount) }}
               </span>

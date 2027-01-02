@@ -102,7 +102,7 @@ async function handleSubmit() {
       <div class="card-augusta-body p-6">
         <form @submit.prevent="handleSubmit">
           <div class="mb-4">
-            <label for="groupName" class="label-augusta">Group Name <span class="text-red-600">*</span></label>
+            <label for="groupName" class="label-augusta">Group Name <span class="text-[var(--clubhouse-danger-text)]">*</span></label>
             <input id="groupName" v-model.trim="groupName" type="text" class="input-augusta" required />
           </div>
 

@@ -128,15 +128,15 @@ watch(() => props.roundId, loadRound);
         </div>
         <div class="card-augusta-body flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-green)]">{{ round.groupName }}</h2>
-            <div class="text-sm text-slate-600 tabular-nums">
+            <h2 class="m-0 mb-1 text-lg font-semibold text-[var(--augusta-text)]">{{ round.groupName }}</h2>
+            <div class="text-sm text-[var(--clubhouse-muted)] tabular-nums">
               {{ round.numPlayers }} Players &middot;
               Total Pot:
               <strong class="text-[var(--clubhouse-ink)]">{{ formatCurrency(round.totalPot) }}</strong>
               &middot; CTH Hole {{ round.courseCthHoleNumber }}
             </div>
           </div>
-          <span v-if="!canScoreThisRound && !isFinalized" class="text-xs font-medium text-slate-500">Read-only</span>
+          <span v-if="!canScoreThisRound && !isFinalized" class="text-xs font-medium text-[var(--clubhouse-muted)]">Read-only</span>
         </div>
       </div>
 

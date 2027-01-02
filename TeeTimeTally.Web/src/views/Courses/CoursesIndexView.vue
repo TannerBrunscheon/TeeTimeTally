@@ -86,9 +86,9 @@ onMounted(fetchCourses);
 
         <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
 
-        <div v-else-if="courses.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-slate-600">
+        <div v-else-if="courses.length === 0" class="rounded-lg border border-[var(--clubhouse-border)] py-8 text-center text-[var(--clubhouse-muted)]">
           No courses found.
-          <RouterLink v-if="currentUser.isAdmin && !searchTerm" :to="{ name: 'create-course' }" class="ml-1 text-[var(--augusta-green)]">
+          <RouterLink v-if="currentUser.isAdmin && !searchTerm" :to="{ name: 'create-course' }" class="ml-1 text-[var(--augusta-text)]">
             Create the first one
           </RouterLink>
         </div>
@@ -109,7 +109,7 @@ onMounted(fetchCourses);
                 <td class="font-medium">
                   <RouterLink
                     :to="{ name: 'course-overview', params: { courseId: course.id } }"
-                    class="text-[var(--augusta-green)] hover:underline"
+                    class="text-[var(--augusta-text)] hover:underline"
                   >
                     {{ course.name }}
                   </RouterLink>

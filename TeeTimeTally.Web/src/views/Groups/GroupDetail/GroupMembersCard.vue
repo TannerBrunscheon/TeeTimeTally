@@ -125,7 +125,7 @@ async function confirmToggleScorer() {
 
       <div
         v-if="props.groupMembers.length === 0"
-        class="rounded-lg border border-[var(--clubhouse-border)] py-6 text-center text-sm text-slate-600"
+        class="rounded-lg border border-[var(--clubhouse-border)] py-6 text-center text-sm text-[var(--clubhouse-muted)]"
       >
         No members in this group yet.
       </div>
@@ -138,8 +138,8 @@ async function confirmToggleScorer() {
         >
           <div class="text-sm">
             <strong>{{ member.fullName }}</strong>
-            <span class="ml-2 text-slate-500">{{ member.email }}</span>
-            <span v-if="member.isScorer" class="ml-2 text-slate-500">&middot; Scorer</span>
+            <span class="ml-2 text-[var(--clubhouse-muted)]">{{ member.email }}</span>
+            <span v-if="member.isScorer" class="ml-2 text-[var(--clubhouse-muted)]">&middot; Scorer</span>
           </div>
 
           <div v-if="canManageMembers && member.golferId !== currentUser.profile?.id" class="flex gap-2">

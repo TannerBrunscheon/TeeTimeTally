@@ -41,7 +41,7 @@ watch(() => props.groupId, loadYears);
         <span class="spinner-augusta" role="status"></span>
       </div>
       <div v-else-if="error" class="alert-augusta-danger">{{ error }}</div>
-      <div v-else-if="years.length === 0" class="py-4 text-center text-sm text-slate-500">
+      <div v-else-if="years.length === 0" class="py-4 text-center text-sm text-[var(--clubhouse-muted)]">
         No finalized rounds yet for year-end reports.
       </div>
       <div v-else class="flex flex-wrap gap-2">

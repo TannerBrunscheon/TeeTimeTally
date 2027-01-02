@@ -73,11 +73,11 @@ defineExpose({ openModal, closeModal });
     <form @submit.prevent="handleCreate">
       <div class="p-5">
         <div class="mb-4">
-          <label for="newGolferName" class="label-augusta">Full Name <span class="text-red-600">*</span></label>
+          <label for="newGolferName" class="label-augusta">Full Name <span class="text-[var(--clubhouse-danger-text)]">*</span></label>
           <input id="newGolferName" v-model.trim="fullName" type="text" autocomplete="name" class="input-augusta" required />
         </div>
         <div class="mb-2">
-          <label for="newGolferEmail" class="label-augusta">Email <span class="text-red-600">*</span></label>
+          <label for="newGolferEmail" class="label-augusta">Email <span class="text-[var(--clubhouse-danger-text)]">*</span></label>
           <input id="newGolferEmail" v-model.trim="email" type="email" autocomplete="email" class="input-augusta" required />
         </div>
         <div v-if="error" class="alert-augusta-danger mt-3 py-2 text-sm">{{ error }}</div>
