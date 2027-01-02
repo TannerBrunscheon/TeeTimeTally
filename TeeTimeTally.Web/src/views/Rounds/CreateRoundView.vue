@@ -6,8 +6,9 @@ import * as groupsApi from '@/api/groups';
 import * as coursesApi from '@/api/courses';
 import * as roundsApi from '@/api/rounds';
 import { useCurrentUserStore } from '@/stores/currentUser';
+import { useRoundTeamBuilder } from '@/composables/useRoundTeamBuilder';
 import { getErrorMessage } from '@/lib/api';
-import type { CourseSummary, Group, GroupMember, TeamDefinitionRequest } from '@/models';
+import type { CourseSummary, Group, GroupMember } from '@/models';
 import AddMembersModal from '@/views/Groups/GroupDetail/AddMembersModal.vue';
 
 const route = useRoute();
@@ -27,88 +28,37 @@ const selectedGroupId = ref('');
 const selectedCourseId = ref('');
 const roundDate = ref(new Date().toISOString().split('T')[0]);
 const selectedGolferIds = ref<string[]>([]);
-const teams = ref<TeamDefinitionRequest[]>([]);
-const numberOfThreePersonTeams = ref(0);
+
+const {
+  teams,
+  numberOfThreePersonTeams,
+  selectedGolfers,
+  threePersonTeamOptions,
+  areTeamsValid,
+  availableOptionsFor,
+  prepareTeamSlots,
+  randomizeTeams,
+  resetTeams,
+} = useRoundTeamBuilder(groupMembers, selectedGolferIds, errorMessage);
 
 const scorableGroups = computed(() => userGroups.value.filter((g) => currentUser.isScorerFor(g.id)));
 const selectedGroup = computed(() => scorableGroups.value.find((g) => g.id === selectedGroupId.value));
 const hasFinancialConfig = computed(() => !!selectedGroup.value?.activeFinancialConfiguration);
 const hasEnoughMembers = computed(() => groupMembers.value.length >= 6);
 
-const selectedGolfers = computed(() =>
-  groupMembers.value.filter((m) => selectedGolferIds.value.includes(m.golferId)),
+const isFormValid = computed(
+  () =>
+    !!selectedGroupId.value &&
+    !!selectedCourseId.value &&
+    hasFinancialConfig.value &&
+    areTeamsValid.value,
 );
-
-const unassignedGolfers = computed(() => {
-  const assigned = new Set(teams.value.flatMap((t) => t.golferIdsInTeam));
-  return selectedGolfers.value.filter((g) => !assigned.has(g.golferId));
-});
-
-const isFormValid = computed(() => {
-  if (!selectedGroupId.value || !selectedCourseId.value || !hasFinancialConfig.value) return false;
-  if (selectedGolfers.value.length < 6 || teams.value.length === 0) return false;
-  const assigned = teams.value.flatMap((t) => t.golferIdsInTeam);
-  return assigned.length === selectedGolfers.value.length && !assigned.includes('');
-});
-
-const threePersonTeamOptions = computed(() => {
-  const numPlayers = selectedGolferIds.value.length;
-  if (numPlayers < 3) return [0];
-  const max = Math.floor(numPlayers / 3);
-  const options: number[] = [];
-  for (let i = 0; i <= max; i++) {
-    if (numPlayers - i * 3 >= 0 && (numPlayers - i * 3) % 2 === 0) {
-      options.push(i);
-    }
-  }
-  return options;
-});
-
-function availableOptionsFor(currentGolferIdInSlot: string): GroupMember[] {
-  const options = [...unassignedGolfers.value];
-  if (currentGolferIdInSlot && !options.some((g) => g.golferId === currentGolferIdInSlot)) {
-    const current = selectedGolfers.value.find((g) => g.golferId === currentGolferIdInSlot);
-    if (current) {
-      options.push(current);
-      options.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    }
-  }
-  return options;
-}
 
 function resetRoundDetails() {
   selectedCourseId.value = selectedGroup.value?.defaultCourseId || '';
   selectedGolferIds.value = [];
-  teams.value = [];
+  resetTeams();
   errorMessage.value = null;
-}
-
-function prepareTeamSlots() {
-  errorMessage.value = null;
-  const numPlayers = selectedGolferIds.value.length;
-  const numThree = numberOfThreePersonTeams.value;
-
-  if (numPlayers < 6) {
-    errorMessage.value = 'Please select at least 6 players to form teams.';
-    return;
-  }
-
-  const remaining = numPlayers - numThree * 3;
-  if (remaining < 0 || remaining % 2 !== 0) {
-    errorMessage.value = `${numThree} team(s) of 3 leaves ${remaining} player(s), which cannot form pairs.`;
-    teams.value = [];
-    return;
-  }
-
-  const newTeams: TeamDefinitionRequest[] = [];
-  let teamNumber = 1;
-  for (let i = 0; i < numThree; i++) {
-    newTeams.push({ teamNameOrNumber: `Team ${teamNumber++}`, golferIdsInTeam: Array(3).fill('') });
-  }
-  for (let i = 0; i < remaining / 2; i++) {
-    newTeams.push({ teamNameOrNumber: `Team ${teamNumber++}`, golferIdsInTeam: Array(2).fill('') });
-  }
-  teams.value = newTeams;
 }
 
 function selectAllMembers() {
@@ -117,28 +67,6 @@ function selectAllMembers() {
 
 function clearSelectedMembers() {
   selectedGolferIds.value = [];
-}
-
-function randomizeTeams() {
-  if (selectedGolferIds.value.length < 6) return;
-
-  const currentSlotCount = teams.value.reduce((sum, t) => sum + t.golferIdsInTeam.length, 0);
-  if (teams.value.length === 0 || currentSlotCount !== selectedGolferIds.value.length) {
-    prepareTeamSlots();
-  }
-  if (teams.value.length === 0) return;
-
-  const shuffled = [...selectedGolferIds.value];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-
-  let idx = 0;
-  teams.value = teams.value.map((team) => ({
-    ...team,
-    golferIdsInTeam: team.golferIdsInTeam.map(() => shuffled[idx++] ?? ''),
-  }));
 }
 
 async function handleCreateRound() {
@@ -184,14 +112,6 @@ watch(selectedGroupId, async (newGroupId) => {
   } finally {
     isLoading.value = false;
   }
-});
-
-watch(selectedGolferIds, (newSelection) => {
-  const numPlayers = newSelection.length;
-  if (!threePersonTeamOptions.value.includes(numberOfThreePersonTeams.value)) {
-    numberOfThreePersonTeams.value = numPlayers % 2 !== 0 && numPlayers >= 3 ? 1 : 0;
-  }
-  teams.value = [];
 });
 
 onMounted(async () => {

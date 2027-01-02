@@ -11,7 +11,7 @@
 | **Pipeline Phase** | Idle |
 | **Coordination Files** | (none) |
 | **Session Count** | 5 |
-| **Last Architecture Sweep** | 0 |
+| **Last Architecture Sweep** | 5 |
 | **Authorized Scope** | `(none)` |
 
 ---

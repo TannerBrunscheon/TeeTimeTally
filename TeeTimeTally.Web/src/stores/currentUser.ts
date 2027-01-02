@@ -1,23 +1,21 @@
 import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
-import { useAuth0 } from '@auth0/auth0-vue';
 import * as golfersApi from '@/api/golfers';
 import { getErrorMessage } from '@/lib/api';
+import { authSession } from '@/lib/authSession';
 import type { MyGolferProfile } from '@/models';
 
 export const useCurrentUserStore = defineStore('currentUser', () => {
-  const auth0 = useAuth0();
-
   const profile = ref<MyGolferProfile | null>(null);
   const isLoadingProfile = ref(false);
   const isUpdatingProfile = ref(false);
   const profileError = ref<string | null>(null);
   let inflightLoad: Promise<MyGolferProfile | null> | null = null;
 
-  const isAuthLoading = computed(() => auth0.isLoading.value);
-  const isLoading = computed(() => auth0.isLoading.value || isLoadingProfile.value);
-  const isAuthenticated = computed(() => auth0.isAuthenticated.value && profile.value !== null);
-  const profileImage = computed(() => auth0.user.value?.picture);
+  const isAuthLoading = computed(() => authSession.isLoading.value);
+  const isLoading = computed(() => authSession.isLoading.value || isLoadingProfile.value);
+  const isAuthenticated = computed(() => authSession.isAuthenticated.value && profile.value !== null);
+  const profileImage = computed(() => authSession.userPicture.value);
 
   const isAdmin = computed(() => profile.value?.isSystemAdmin === true);
   const isAnyScorerOrAdmin = computed(
@@ -35,7 +33,7 @@ export const useCurrentUserStore = defineStore('currentUser', () => {
   }
 
   async function loadProfile(force = false): Promise<MyGolferProfile | null> {
-    if (!auth0.isAuthenticated.value) {
+    if (!authSession.isAuthenticated.value) {
       profile.value = null;
       return null;
     }
@@ -85,22 +83,16 @@ export const useCurrentUserStore = defineStore('currentUser', () => {
   }
 
   function login(returnTo?: string): Promise<void> {
-    return auth0.loginWithRedirect({
-      appState: returnTo ? { target: returnTo } : undefined,
-    });
+    return authSession.login(returnTo);
   }
 
   function register(): Promise<void> {
-    return auth0.loginWithRedirect({
-      authorizationParams: { screen_hint: 'signup' },
-    });
+    return authSession.register();
   }
 
   function logout(): Promise<void> {
     profile.value = null;
-    return auth0.logout({
-      logoutParams: { returnTo: window.location.origin },
-    });
+    return authSession.logout();
   }
 
   return {

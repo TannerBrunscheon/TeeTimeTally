@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { authGuard } from '@auth0/auth0-vue';
+import { authSession } from '@/lib/authSession';
 import HomeView from '@/views/HomeView.vue';
 import { useCurrentUserStore } from '@/stores/currentUser';
 
@@ -16,14 +16,14 @@ const router = createRouter({
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
-      beforeEnter: authGuard,
+      beforeEnter: authSession.routeGuard,
       meta: { title: 'Profile' },
     },
     {
       path: '/admin',
       name: 'admin-dashboard',
       component: () => import('@/views/Admin/AdminDashboardView.vue'),
-      beforeEnter: authGuard,
+      beforeEnter: authSession.routeGuard,
       meta: { requiresAdmin: true, title: 'Admin Dashboard' },
     },
     {
@@ -33,14 +33,14 @@ const router = createRouter({
           path: '',
           name: 'courses-index',
           component: () => import('@/views/Courses/CoursesIndexView.vue'),
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Golf Courses' },
         },
         {
           path: 'new',
           name: 'create-course',
           component: () => import('@/views/Courses/CreateCourseView.vue'),
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { requiresAdmin: true, title: 'Create Course' },
         },
         {
@@ -48,7 +48,7 @@ const router = createRouter({
           name: 'course-overview',
           component: () => import('@/views/Courses/CourseOverviewView.vue'),
           props: true,
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Course Details' },
         },
       ],
@@ -60,14 +60,14 @@ const router = createRouter({
           path: '',
           name: 'groups-index',
           component: () => import('@/views/Groups/GroupsIndexView.vue'),
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Groups' },
         },
         {
           path: 'create',
           name: 'create-group',
           component: () => import('@/views/Groups/CreateGroupView.vue'),
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Create Group' },
         },
         {
@@ -75,7 +75,7 @@ const router = createRouter({
           name: 'group-detail',
           component: () => import('@/views/Groups/GroupDetailView.vue'),
           props: true,
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Group Details' },
         },
         {
@@ -83,7 +83,7 @@ const router = createRouter({
           name: 'group-year-report',
           component: () => import('@/views/Groups/GroupYearEndReport.vue'),
           props: true,
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Year-End Report' },
         },
       ],
@@ -95,7 +95,7 @@ const router = createRouter({
           path: 'new',
           name: 'create-round',
           component: () => import('@/views/Rounds/CreateRoundView.vue'),
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Start New Round' },
         },
         {
@@ -103,7 +103,7 @@ const router = createRouter({
           name: 'round-overview',
           component: () => import('@/views/Rounds/RoundOverviewView.vue'),
           props: true,
-          beforeEnter: authGuard,
+          beforeEnter: authSession.routeGuard,
           meta: { title: 'Round Scorecard' },
         },
       ],

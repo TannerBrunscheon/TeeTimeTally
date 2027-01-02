@@ -107,6 +107,7 @@ builder.Services.AddNpgsqlDataSource(dbConnectionString);
 builder.Services.AddScoped<ICurrentGolferService, CurrentGolferService>();
 builder.Services.AddScoped<IAuthorizationHandler, AdminAuthorizationHandler>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<RoundOperations>();
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
